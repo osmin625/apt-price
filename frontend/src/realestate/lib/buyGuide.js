@@ -30,6 +30,15 @@
  * - `when: { 갈림길: [답…] }` — 열쇠가 여럿이면 모두 맞아야 하고, 한 열쇠 안에서는 하나라도 맞으면 된다.
  *   여럿 고르는 갈림길(`multi`)은 고른 답 중 하나라도 들어 있으면 맞다. 갈림길에도 `when` 을 단다
  *   (갈아타기 순서는 '지금 집이 내 집' 일 때만 묻는다).
+ * - **기간(`kind: 'range'`)** 은 손잡이 둘의 범위다(2026-11-30 요청). 답은 `[짧은 쪽, 긴 쪽]` 숫자 둘이고,
+ *   조건은 `when: { horizon: { lo: { lte: 3 } } }` 처럼 **어느 손잡이**인지를 적는다. 짧은 쪽은 '일찍 팔게
+ *   될 때 무엇이 걸리나'(양도세·중도상환수수료·감면 추징), 긴 쪽은 '그때까지 무엇을 기다릴 수 있나'(재건축·
+ *   장기보유공제·교체 시점)에 쓴다. 범위가 여러 구간에 걸쳐도 내용마다 한쪽만 보므로, 1~15년처럼 넓게 잡아도
+ *   전부 뜨지는 않는다. 처음에는 고르지 않은 상태다 — 다른 갈림길처럼 움직여야 딸린 것이 나타난다.
+ *   `notes` 는 고른 기간의 '알아 둘 것'(조건이 맞는 줄만)이다. 다른 갈림길 답의 `warn` 은 기간과 어긋날 때
+ *   그 선택지에 붙는 주의다 — 고르는 것을 막지는 않는다. 어긋남은 사람이 판단한다.
+ *   경계(2년·3년·5년·10년)는 양도세 보유 기간, 흔한 중도상환수수료 기간, 혼합형 고정 기간, 장기보유공제가
+ *   커지는 기간에서 왔다. 법·상품이 바뀌면 경계도 고친다.
  * - 갈림길 id 도 항목 id 처럼 저장 열쇠다. 답 값(`v`)을 바꾸면 그 답을 고른 기록이 사라진다.
  *
  * ## 무엇을 적지 않았나 — 바뀌는 숫자
@@ -44,8 +53,10 @@
  * ## 모양
  *
  * - 항목: `{ id, t: 한 줄, d?: [ⓘ 에 접을 설명], go?: [탭 id, 탭 이름], when? }`
+ * - 기간: `{ kind: 'range', id, short, q: { 목적: 묻는 말 }, ends: { 목적: [짧은 쪽 이름, 긴 쪽 이름] }, min, max, start,
+ *   hint?, when?, notes: [{ when, t, d?, go?, tone? }] }`
  * - 갈림길: `{ kind: 'decision', id, short: 요약 칩 이름, q: 묻는 말, multi?, hint?, when?,
- *   options: [{ v, label, sub?, only?, info?: [문장 | { t, d }] }] }`. `only` 는 여럿 고르는 갈림길에서
+ *   options: [{ v, label, sub?, only?, warn?: { when, t }, info?: [문장 | { t, d }] }] }`. `only` 는 여럿 고르는 갈림길에서
  *   다른 답과 함께 고를 수 없는 답이다('대출 없이' 와 '정책 대출' 을 같이 고르면 둘 다 틀린 흐름이 나온다).
  * - 단계: `{ id, title, hint?, when?, items }`. 단계 id 는 카드 링크(`#buy-guide/<id>`)도 된다.
  */
@@ -84,7 +95,33 @@ export const PHASES = [
           }),
           { id: 'sit-gap-risk', t: '전세가가 떨어져도 보증금을 돌려줄 여유를 계산한다', when: { purpose: ['invest'] } },
           { id: 'sit-tax-multi', t: '집이 늘었을 때의 세금을 미리 계산한다', when: { purpose: ['invest'] }, d: ['취득세 중과 여부, 종합부동산세, 양도세 중과를 세무사와 함께 본다. 기준이 자주 바뀐다.'] },
-          { id: 'sit-horizon', t: '얼마나 살지 — 원하는 기간과 가장 길게 살 기간', d: ['기간이 짧으면 재건축처럼 오래 기다려야 하는 매물은 맞지 않는다. 대출 거치·상환 기간을 고를 때도 이 기간이 기준이 된다.'] },
+          {
+            kind: 'range', id: 'horizon', short: '기간', when: { purpose: ['live', 'invest'] },
+            q: { live: '얼마나 살 건가요?', invest: '얼마나 가지고 있을 건가요?' },
+            ends: { live: ['원하는 기간', '가장 길게'], invest: ['짧으면', '길면'] },
+            min: 1, max: 15, start: [3, 6],
+            hint: [
+              '짧은 쪽은 \'일찍 팔게 될 때 무엇이 걸리나\', 긴 쪽은 \'그때까지 무엇을 기다릴 수 있나\' 를 정한다.',
+              '15년은 15년 넘게로 본다. 그 뒤로는 고려할 것이 거의 같다.',
+            ],
+            notes: [
+              { when: { horizon: { lo: { lt: 2 } } }, tone: 'warn', t: '2년 안에 팔면 양도세가 무겁고 1주택 비과세를 받을 수 없다.', d: ['보유 기간이 짧을수록 높은 세율이 붙는다. 취득세·중개보수·이사비까지 더하면 그 기간에는 사는 것보다 전세가 나을 수 있다.'], go: ['tenure', '매매·전세·월세'] },
+              { when: { horizon: { lo: { gte: 2, lt: 3 } } }, t: '1주택 비과세의 2년 요건을 넘기는 날짜를 확인한다.', d: ['보유 기간은 잔금일과 등기일 중 빠른 날부터 센다. 조정대상지역에서 산 집은 2년 거주 요건도 붙는다.'] },
+              { when: { horizon: { lo: { lte: 3 } }, loan: ['policy', 'company', 'bank', 'extra'] }, t: '3년 안에 갚으면 중도상환수수료가 붙는 대출이 많다.' },
+              { when: { horizon: { lo: { lte: 3 } }, first: ['never'] }, t: '생애최초 감면은 정해진 기간 안에 팔거나 세를 놓으면 감면받은 세금을 다시 낸다.' },
+              { when: { horizon: { lo: { lte: 3 } }, loan: ['policy', 'company'] }, t: '정책·회사 대출은 실거주 의무 기간 안에 팔거나 세를 놓으면 대출을 갚아야 한다.' },
+              { when: { horizon: { hi: { lte: 5 } }, loan: ['bank'] }, t: '고정 기간이 사는 기간을 덮는 혼합형이면 사는 동안 금리가 바뀌지 않는다.' },
+              { when: { horizon: { hi: { gt: 5 } }, loan: ['bank'] }, t: '혼합형이면 고정 기간이 끝난 뒤의 금리로도 감당되는지 본다.' },
+              { when: { horizon: { hi: { gte: 5 } }, purpose: ['live'] }, t: '가족·아이 진학이 바뀔 수 있는 기간이다 — 방 수와 학교를 한 단계 앞을 보고 고른다.' },
+              { when: { horizon: { hi: { gte: 5 } }, purpose: ['live'] }, t: '수리·인테리어에 쓴 돈을 누릴 시간이 있다.' },
+              { when: { horizon: { hi: { gte: 10 } } }, t: '오래 가질수록 양도세의 장기보유특별공제가 커진다.', d: ['1주택은 보유 기간과 거주 기간을 따로 쳐서 공제한다. 공제율은 법이 바뀌면 달라진다.'] },
+              { when: { horizon: { hi: { gte: 10 } } }, t: '재건축·리모델링처럼 오래 기다리는 매물도 견줄 수 있다.' },
+              { when: { horizon: { hi: { gte: 10 } } }, t: '지은 지 오래된 집이면 그동안 배관·샷시 교체 시점이 온다.' },
+              { when: { purpose: ['invest'] }, t: '가지고 있는 동안 전세 만기가 몇 번 오는지 센다 — 만기마다 보증금 반환과 재계약이 걸린다.', d: ['전세는 보통 2년이고 세입자는 계약갱신을 한 번 요구할 수 있다.'] },
+            ],
+          },
+          { id: 'sit-tax-date', t: '비과세 2년 요건을 채우는 날을 달력에 적는다', when: { horizon: { lo: { gte: 2, lt: 3 } } } },
+          { id: 'sit-lease-cycles', t: '가지고 있는 동안의 전세 만기마다 계획을 세운다', when: { purpose: ['invest'], horizon: { hi: { gte: 1 } } } },
           { id: 'sit-must', t: '꼭 지킬 조건과 양보할 조건을 나눈다', d: ['출퇴근 시간, 학교, 방 수, 층·향 같은 것을 둘로 나눠 적어 두면 임장에서 흔들리지 않는다.'] },
           D({
             id: 'home', short: '지금 집', q: '지금 사는 집은?',
@@ -210,7 +247,7 @@ export const PHASES = [
           D({
             id: 'rate', short: '금리', q: '주담대 금리 유형은?', when: { loan: ['bank'] },
             options: [
-              { v: 'fixed', label: '고정', sub: '만기까지 같은 금리', info: ['월 상환이 확정돼 계획이 쉽다.', '처음 금리가 변동보다 높은 경우가 많다.', '금리가 내려 갈아타려면 중도상환수수료가 든다.'] },
+              { v: 'fixed', label: '고정', sub: '만기까지 같은 금리', warn: { when: { horizon: { hi: { lte: 3 } } }, t: '기간이 짧으면 금리를 묶는 이점이 작고 처음 금리만 높다' }, info: ['월 상환이 확정돼 계획이 쉽다.', '처음 금리가 변동보다 높은 경우가 많다.', '금리가 내려 갈아타려면 중도상환수수료가 든다.'] },
               { v: 'mixed', label: '혼합', sub: '몇 년 고정 뒤 변동', info: ['처음 몇 년은 고정이라 초기 계획이 쉽다.', '고정 기간이 끝난 뒤의 금리로 다시 계산해 본다.'] },
               {
                 v: 'variable', label: '변동', sub: '기준금리를 따라 바뀐다',
@@ -224,6 +261,8 @@ export const PHASES = [
           }),
           { id: 'bud-stack', t: '대출을 여러 개 겹치면 DSR 을 다시 계산한다', when: { loan: ['extra'] } },
           { id: 'bud-source', t: '현금 출처를 증빙할 서류를 모은다', when: { loan: ['none'] }, d: ['예금 잔고, 처분한 집의 매매계약서, 증여 신고서 같은 것.'] },
+          { id: 'bud-prepay', t: '중도상환수수료가 붙는 기간을 견주고 짧은 쪽을 고른다', when: { loan: ['policy', 'company', 'bank', 'extra'], horizon: { lo: { lte: 3 } } } },
+          { id: 'bud-rent-compare', t: '같은 기간 전세로 살 때의 비용과 견준다', go: ['tenure', '매매·전세·월세'], when: { horizon: { lo: { lt: 2 } } }, d: ['취득세·중개보수·이사비·대출 이자를 가질 기간으로 나눈 값과 전세 보증금의 기회비용을 견준다.'] },
           { id: 'bud-extra', t: '부대비용을 예산에 넣는다', d: ['취득세(지방교육세 등 포함), 중개보수, 법무사 보수와 등기 비용(국민주택채권 할인·인지세), 대출 부대비용, 이사비, 수리·인테리어비, 선수관리비.', '취득세율은 주택 수·가격·면적에 따라 다르다 — 위택스나 지자체 계산기로 본다.'] },
         ],
       },
@@ -233,7 +272,7 @@ export const PHASES = [
         items: [
           D({
             id: 'kind', short: '유형', q: '어떤 집을 사나요?',
-            hint: ['실거주 기간이 짧으면 기다려야 하는 유형(재건축·분양권)은 맞지 않는다. 앞에서 정한 기간과 견준다.'],
+            hint: ['기다려야 하는 유형(재건축·분양권)은 앞에서 정한 기간과 어긋나면 선택지에 주의가 붙는다.'],
             options: [
               {
                 v: 'new', label: '신축', sub: '준공된 지 몇 년 안 된 아파트',
@@ -245,6 +284,7 @@ export const PHASES = [
               },
               {
                 v: 'presale', label: '분양권·입주권', sub: '아직 짓고 있는 아파트',
+                warn: { when: { horizon: { hi: { lt: 5 } } }, t: '준공을 기다리는 동안이 잡은 기간을 먹는다' },
                 info: [
                   '전매 제한 기간이 지났는지 먼저 본다.',
                   { t: '분양가 외에 웃돈과 남은 중도금·잔금을 계산한다.', d: ['중도금 대출은 넘겨받아야 하고, 잔금 대출은 준공 뒤 시세·감정가로 정해져 그때 한도가 모자랄 수 있다.'] },
@@ -260,6 +300,7 @@ export const PHASES = [
               },
               {
                 v: 'rebuild', label: '재건축·재개발', sub: '부수고 새로 지을 단지',
+                warn: { when: { horizon: { hi: { lt: 10 } } }, t: '가장 길게 잡은 기간 안에 사업이 끝나지 않을 수 있다' },
                 info: [
                   '기다리는 동안 낡은 집에 살고, 이주 기간에는 다른 집이 필요하다.',
                   '분담금이 생기고 사업이 늦어질수록 커진다.',
@@ -268,6 +309,7 @@ export const PHASES = [
               },
               {
                 v: 'remodel', label: '리모델링', sub: '뼈대를 두고 고쳐 짓는 단지',
+                warn: { when: { horizon: { hi: { lt: 10 } } }, t: '가장 길게 잡은 기간 안에 사업이 끝나지 않을 수 있다' },
                 info: [
                   '기존 구조(베이 수, 층고, 동 배치)를 거의 그대로 둔다.',
                   '빈 땅에 새로 짓는 별동이 구조가 좋아, 새로 들어오는 사람이 더 좋은 집을 가져가기도 한다.',
@@ -308,6 +350,8 @@ export const PHASES = [
           { id: 'lst-station', t: '역까지 걸어서 갈 수 있는지' },
           { id: 'lst-commute', t: '출퇴근 시간을 문 앞에서 문 앞까지 잰다', when: { purpose: ['live'] }, d: ['10분·30분·1시간처럼 구간을 정해 후보를 거른다. 회사 셔틀 노선이 있으면 같이 본다.'] },
           { id: 'lst-price', t: '후보 단지의 적정가를 견준다', go: ['ranking', '호가 분석'], d: ['같은 조건의 다른 단지보다 비싼지 싼지를 본다. 요인별로 왜 그런지는 매물 분석·분해 모델 탭에 있다.'] },
+          { id: 'lst-family', t: '방 수를 가족 계획에 맞춘다', when: { purpose: ['live'], horizon: { hi: { gte: 5 } } } },
+          { id: 'lst-school', t: '아이가 다닐 학교를 미리 본다', when: { purpose: ['live'], horizon: { hi: { gte: 5 } } } },
           { id: 'lst-unit', t: '동·향·층을 정한다', d: ['같은 단지 안에서도 향·층·조망에 따라 값과 되팔기가 다르다.'] },
         ],
       },
@@ -320,6 +364,7 @@ export const PHASES = [
           { id: 'vis-leak', t: '누수·결로·곰팡이를 본다', d: ['천장·베란다·욕실 주변 얼룩, 아래층에 물 샌 흔적이 있었는지 묻는다.'] },
           { id: 'vis-water', t: '물을 틀어 녹물·수압·배수를 본다', d: ['오래된 단지는 배관 녹물이 흔하다.'] },
           { id: 'vis-fixtures', t: '샷시·보일러·전기 상태를 본다', d: ['샷시 교체 여부와 보일러 연식은 수리비가 크게 갈리는 곳이다.'] },
+          { id: 'vis-pipe-plan', t: '그동안 올 배관·샷시 교체의 시기와 비용을 알아본다', when: { kind: ['old'], horizon: { hi: { gte: 10 } } }, d: ['관리사무소에 배관 교체 이력과 장기수선계획을 묻는다.'] },
           { id: 'vis-repair', t: '인테리어 견적을 받아 수리 상태를 가격으로 바꾼다', d: ['\'올수리\' 매물과 수리할 매물의 값 차이가 수리비보다 큰지 작은지 본다.'] },
           { id: 'vis-table', t: '본 매물을 한 표로 적는다', d: ['동·호, 평형, 가격, 샷시, 누수, 녹물, 수리 여부, 입주 가능일을 같은 칸에 적으면 비교가 쉽다.'] },
           D({
@@ -611,6 +656,8 @@ export const PHASES = [
           { id: 'aft-first-keep', t: '생애최초 감면의 거주 의무를 지킨다', when: { first: ['never'] }, d: ['정해진 기간 안에 전입하지 않거나 일찍 팔거나 세를 놓으면 감면받은 세금을 다시 낸다.'] },
           { id: 'aft-sell-old', t: '기존 집을 처분 기한 안에 판다', when: { order: ['buy-first'] } },
           { id: 'aft-deposit-plan', t: '세입자 만기에 돌려줄 보증금을 준비한다', when: { tenant: ['keep'] } },
+          { id: 'aft-duty-dates', t: '대출 실거주 의무 기간이 끝나는 날을 달력에 적는다', when: { horizon: { lo: { lte: 3 } }, loan: ['policy', 'company'] } },
+          { id: 'aft-first-date', t: '생애최초 감면 의무 기간이 끝나는 날을 달력에 적는다', when: { horizon: { lo: { lte: 3 } }, first: ['never'] } },
           { id: 'aft-registered', t: '등기부에 내 이름이 올랐는지 확인한다' },
           { id: 'aft-certificate', t: '등기필정보를 잘 보관한다', d: ['다시 발급되지 않는다. 팔 때 필요하다.'] },
           { id: 'aft-receipts', t: '취득 서류와 수리 영수증을 모아 둔다', d: ['계약서, 취득세 영수증, 중개보수·법무사 영수증, 샷시·확장 같은 공사 영수증은 팔 때 양도세에서 필요경비로 뺄 수 있다.'] },
@@ -624,26 +671,47 @@ export const PHASES = [
   },
 ]
 
-/** 고른 답(`{ 갈림길: [답…] }`)에 비춰 `when` 이 맞나. 아직 안 고른 갈림길에 매인 것은 맞지 않는다. */
+// 기간 조건 하나 — `{ lt, lte, gt, gte }` 를 모두 만족하나.
+const within = (x, t) =>
+  (t.lt === undefined || x < t.lt) && (t.lte === undefined || x <= t.lte) &&
+  (t.gt === undefined || x > t.gt) && (t.gte === undefined || x >= t.gte)
+
+/** 고른 답(`{ 갈림길: [답…] }`)에 비춰 `when` 이 맞나. 아직 안 고른 갈림길에 매인 것은 맞지 않는다.
+ *  값이 배열이면 답 중 하나와 맞으면 되고, 객체면 기간(`[짧은 쪽, 긴 쪽]`)의 `lo`·`hi` 조건이다. */
 export function applies(when, choices) {
   if (!when) return true
-  return Object.entries(when).every(([k, vs]) => (choices[k] || []).some((v) => vs.includes(v)))
+  return Object.entries(when).every(([k, cond]) => {
+    const got = choices[k] || []
+    if (Array.isArray(cond)) return got.some((v) => cond.includes(v))
+    if (got.length !== 2) return false
+    return (!cond.lo || within(got[0], cond.lo)) && (!cond.hi || within(got[1], cond.hi))
+  })
 }
+
+/** 사람이 정하는 칸 — 고르는 갈림길과 기간. 체크 항목이 아니다. */
+export const isChoice = (it) => it.kind === 'decision' || it.kind === 'range'
 
 const allEntries = () =>
   PHASES.flatMap((p) => p.steps.flatMap((s) => s.items.map((it) => ({ it, step: s, phase: p }))))
 
 /** 모든 항목 id — 저장된 체크 중 사라진 항목을 거를 때 쓴다. */
-export const ALL_ITEM_IDS = allEntries().filter((e) => e.it.kind !== 'decision').map((e) => e.it.id)
+export const ALL_ITEM_IDS = allEntries().filter((e) => !isChoice(e.it)).map((e) => e.it.id)
 
-/** 갈림길 id → { 답 값 집합 } — 저장된 답 중 사라진 것을 거를 때 쓴다. */
-export const DECISION_VALUES = Object.fromEntries(
+/** 갈림길 id → 저장된 답을 걸러 주는 함수 — 사라진 답·범위 밖 기간을 버린다. */
+export const CLEANERS = Object.fromEntries(
   allEntries()
-    .filter((e) => e.it.kind === 'decision')
-    .map((e) => [e.it.id, new Set(e.it.options.map((o) => o.v))]),
+    .filter((e) => isChoice(e.it))
+    .map(({ it }) => {
+      if (it.kind === 'range') {
+        const ok = (x) => Number.isInteger(x) && x >= it.min && x <= it.max
+        return [it.id, (vs) => (vs.length === 2 && ok(vs[0]) && ok(vs[1]) && vs[0] <= vs[1] ? vs : [])]
+      }
+      const live = new Set(it.options.map((o) => o.v))
+      return [it.id, (vs) => vs.filter((v) => live.has(v))]
+    }),
 )
 
 /** 흐름 순서대로의 갈림길과 그것이 놓인 시기·단계 — 머리의 '내 선택' 줄이 쓴다. */
 export const DECISIONS = allEntries()
-  .filter((e) => e.it.kind === 'decision')
+  .filter((e) => isChoice(e.it))
   .map((e) => ({ ...e.it, stepWhen: e.step.when, phaseWhen: e.phase.when }))
