@@ -37,6 +37,7 @@
 |---|---|
 | `index-analysis` · 지수 분석 | 경제지표가 S&P 500·KOSPI 에 미친 영향(맨 위, 지표마다 카드)과 다음 1·3개월 수익률 구간(접힌 카드). 옛 id `indices`(지수 예측)는 별칭으로 남겼다 |
 | `long-term` · 장기 투자 / `short-term` · 단기 매매 | 주식의 기법 저장소 두 탭. 목록은 `frontend/src/stock/techniques/long.js`·`short.js`, 화면은 둘 다 `TechniqueView`. '단타' 라 부르기도 하지만 일봉이라 며칠~몇 주가 중심이다 |
+| `reports` · 보고서 | 경제·투자 보고서의 공식 링크 모음. 목록은 `frontend/src/stock/reports/catalog.js`, 화면은 `ReportView`. `kind` 가 `regular`(정기 — 시리즈 목록으로 잇는다)·`once`(단발 — 원문으로 잇는다), `see` 는 같은 것을 재는 이 앱의 다른 탭 |
 | 평소 폭 | 지표 1년 움직임의 표준편차. 영향 막대는 '이만큼 움직일 때 지수 몇 %' 다 |
 | 발표 시차 `pub_lag` | 그 달 값을 몇 달 뒤에 알 수 있나. '그 뒤' 수익률은 그때부터 센다 |
 | `kind` (지표) | `diff` 1년 변화 %p · `growth` 1년 상승률 % · `level` 수준(장단기 금리차·VIX·신용 스프레드·금융여건지수) |
