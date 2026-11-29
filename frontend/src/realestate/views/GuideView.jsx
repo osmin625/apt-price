@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import ChartLink from '../../shared/ChartLink'
 import Hint from '../../shared/Hint'
-import { ALL_ITEM_IDS, DECISION_VALUES, DECISIONS, PHASES, applies } from '../lib/buyGuide'
+import { ALL_ITEM_IDS, CLEANERS, DECISIONS, PHASES, applies, isChoice } from '../lib/buyGuide'
 
 /**
  * 집 구하기 — 사기 전 준비부터 입주 후까지 단계별 할 일 목록(2026-11-14 요청)과 그 안의 갈림길(11-15).
@@ -64,20 +64,127 @@ const cleanChecked = (ids) => {
 const cleanChoices = (obj) => {
   const out = {}
   for (const [k, vs] of Object.entries(obj || {})) {
-    const ok = DECISION_VALUES[k]
-    const keep = ok && Array.isArray(vs) ? vs.filter((v) => ok.has(v)) : []
+    const clean = CLEANERS[k]
+    const keep = clean && Array.isArray(vs) ? clean(vs) : []
     if (keep.length) out[k] = keep
   }
   return out
 }
 
-const isDecision = (it) => it.kind === 'decision'
+const isDecision = isChoice
 const decisionOf = Object.fromEntries(DECISIONS.map((d) => [d.id, d]))
 
 /** `when` 가운데 아직 안 고른 갈림길 — 감춘 자리에 '무엇을 정하면 나타나나' 를 적는 데 쓴다. */
 const pending = (when, choices) => Object.keys(when || {}).filter((k) => !(choices[k] || []).length)
 
-function DecisionBlock({ d, chosen, onPick, compact }) {
+/** 고른 답을 사람이 읽는 말로 — 칩과 접은 줄이 쓴다. */
+function answerText(d, picked) {
+  if (!picked?.length) return ''
+  if (d.kind === 'range') return rangeText(picked, d.max)
+  return d.options.filter((o) => picked.includes(o.v)).map((o) => o.label).join(' · ')
+}
+const yearText = (x, max) => (x >= max ? `${max}년 넘게` : `${x}년`)
+const rangeText = ([lo, hi], max) => (lo === hi ? yearText(lo, max) : `${lo}~${yearText(hi, max)}`)
+
+/**
+ * 기간 — 손잡이 둘의 범위 슬라이더(2026-11-30 요청).
+ *
+ * 브라우저에는 손잡이 둘짜리 range 입력이 없다. 같은 자리에 range 둘을 겹치고 트랙은 감춘 채 손잡이만 누를
+ * 수 있게 한다(`pointer-events`). 두 손잡이가 엇갈리면 짧은 쪽이 긴 쪽을 넘지 못하게 막는다.
+ * 키보드로는 손잡이마다 따로 Tab·화살표로 움직인다 — 입력이 둘이라 저절로 된다.
+ *
+ * 정하기 전에는 기본 위치(`start`)를 흐리게 보여 주고 고른 것으로 치지 않는다. 손잡이를 한 번 움직이거나
+ * '이 범위로 정하기' 를 누르면 정해진다 — 안 정한 값이 정한 것처럼 흐름을 바꾸지 않게.
+ */
+function RangeBlock({ d, chosen, purpose, onSet, compact, choices }) {
+  const set = chosen?.length === 2
+  const [lo, hi] = set ? chosen : d.start
+  const q = d.q[purpose] || d.q.live
+  const [loName, hiName] = d.ends[purpose] || d.ends.live
+  if (compact && set) {
+    return (
+      <li className="buy-decision is-compact" id={`buy-dec-${d.id}`}>
+        <span className="buy-q-mark" aria-hidden="true">◆</span>
+        <span className="buy-body">
+          <span className="buy-q">{q}</span> <strong>{rangeText(chosen, d.max)}</strong>
+        </span>
+      </li>
+    )
+  }
+  const pct = (x) => ((x - d.min) / (d.max - d.min)) * 100
+  const move = (which, v) => {
+    const x = Number(v)
+    onSet(d, which === 'lo' ? [Math.min(x, hi), hi] : [lo, Math.max(x, lo)])
+  }
+  const notes = set ? d.notes.filter((n) => applies(n.when, choices)) : []
+  const ticks = [1, 3, 5, 10, 15].filter((t) => t >= d.min && t <= d.max)
+  return (
+    <li className={`buy-decision${set ? ' is-answered' : ''}`} id={`buy-dec-${d.id}`}>
+      <span className="buy-q-mark" aria-hidden="true">◆</span>
+      <div className="buy-body">
+        <div className="buy-q">
+          {q}
+          {d.hint && <Hint wide notes={d.hint} />}
+        </div>
+        <div className={`buy-range${set ? '' : ' is-unset'}`}>
+          <div className="buy-range-track">
+            <i style={{ left: `${pct(lo)}%`, width: `${pct(hi) - pct(lo)}%` }} />
+          </div>
+          {/* 두 손잡이가 오른쪽 끝에서 겹치면 위에 놓인 긴 쪽만 잡혀 짧은 쪽을 못 움직인다 — 그때는 짧은 쪽을 위로. */}
+          <input type="range" min={d.min} max={d.max} step={1} value={lo} aria-label={loName}
+                 style={{ zIndex: lo === d.max ? 2 : 1 }}
+                 onChange={(e) => move('lo', e.target.value)} />
+          <input type="range" min={d.min} max={d.max} step={1} value={hi} aria-label={hiName}
+                 onChange={(e) => move('hi', e.target.value)} />
+          <div className="buy-range-ticks" aria-hidden="true">
+            {ticks.map((t) => (
+              <span key={t} style={{ left: `${pct(t)}%` }}>{t === d.max ? `${t}+` : t}</span>
+            ))}
+          </div>
+        </div>
+        <div className="buy-range-read">
+          {set ? (
+            <>
+              {loName} <b>{yearText(lo, d.max)}</b> · {hiName} <b>{yearText(hi, d.max)}</b>
+            </>
+          ) : (
+            <>
+              아직 안 정했습니다{' '}
+              <button type="button" className="linklike buy-range-ok" onClick={() => onSet(d, [lo, hi])}>
+                이 범위({rangeText([lo, hi], d.max)})로 정하기
+              </button>
+            </>
+          )}
+          {set && (
+            <button type="button" className="linklike buy-range-clear" onClick={() => onSet(d, [])}>
+              지우기
+            </button>
+          )}
+        </div>
+        {notes.length > 0 && (
+          <div className="buy-info">
+            <div className="buy-info-title">이 기간이면 알아 둘 것</div>
+            <ul>
+              {notes.map((n, i) => (
+                <li key={i} className={n.tone === 'warn' ? 'is-warn' : ''}>
+                  {n.t}
+                  {n.d && <Hint wide notes={n.d} />}
+                  {n.go && (
+                    <a className="buy-go" href={`#${n.go[0]}`}>
+                      {n.go[1]} <span aria-hidden="true">→</span>
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function DecisionBlock({ d, chosen, onPick, compact, choices }) {
   const picked = chosen || []
   if (compact && picked.length) {
     return (
@@ -114,6 +221,7 @@ function DecisionBlock({ d, chosen, onPick, compact }) {
               >
                 <span className="buy-option-label">{o.label}</span>
                 {o.sub && <span className="buy-option-sub">{o.sub}</span>}
+                {o.warn && applies(o.warn.when, choices) && <span className="buy-option-warn">{o.warn.t}</span>}
               </button>
             )
           })}
@@ -194,6 +302,14 @@ export default function GuideView() {
       return out
     })
 
+  const setRange = (d, v) =>
+    setChoices((prev) => {
+      const out = { ...prev }
+      if (v.length === 2) out[d.id] = v
+      else delete out[d.id]
+      return out
+    })
+
   const reset = () => {
     if ((checked.size || Object.keys(choices).length) && window.confirm('체크와 고른 답을 모두 지울까요?')) {
       setChecked(new Set())
@@ -249,16 +365,15 @@ export default function GuideView() {
         <div className="buy-choices" aria-label="내 선택">
           <span className="buy-choices-label">내 선택</span>
           {liveDecisions.map((d) => {
-            const picked = choices[d.id] || []
-            const labels = d.options.filter((o) => picked.includes(o.v)).map((o) => o.label)
+            const text = answerText(d, choices[d.id])
             return (
               <button
                 key={d.id}
                 type="button"
-                className={`buy-chip${labels.length ? '' : ' is-open'}`}
+                className={`buy-chip${text ? '' : ' is-open'}`}
                 onClick={() => jumpTo(`buy-dec-${d.id}`)}
               >
-                {d.short} <b>{labels.length ? labels.join('·') : '?'}</b>
+                {d.short} <b>{text ? text.replaceAll(' · ', '·') : '?'}</b>
               </button>
             )
           })}
@@ -338,13 +453,24 @@ export default function GuideView() {
                       </h2>
                       <ul className="buy-items">
                         {shown.map((it) =>
-                          isDecision(it) ? (
+                          it.kind === 'range' ? (
+                            <RangeBlock
+                              key={it.id}
+                              d={it}
+                              chosen={choices[it.id]}
+                              purpose={(choices.purpose || [])[0]}
+                              onSet={setRange}
+                              compact={hideDone}
+                              choices={choices}
+                            />
+                          ) : isDecision(it) ? (
                             <DecisionBlock
                               key={it.id}
                               d={it}
                               chosen={choices[it.id]}
                               onPick={pick}
                               compact={hideDone}
+                              choices={choices}
                             />
                           ) : (
                             // 배지·ⓘ·탭 링크는 label 밖에 둔다 — 안에 두면 ⓘ 를 누를 때 체크까지 바뀐다.
