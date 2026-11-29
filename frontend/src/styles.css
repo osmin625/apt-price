@@ -776,6 +776,9 @@ tr.is-deleting td { opacity: 0.4; }
 .ch-search { width: 100%; max-width: 420px; margin-top: 8px; padding: 7px 10px; font: inherit; font-size: 13px;
   color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
 .badge.is-muted { color: var(--text-muted); }
+/* 보고서 탭(stock/views/ReportView.jsx) — 원문으로 나가는 단추. 배지 꼴이되 강조색이라 누를 수 있는 것이 보인다. */
+.badge.rp-out { margin-left: auto; text-decoration: none; border-color: var(--accent); color: var(--accent); }
+.badge.rp-out:hover { background: var(--accent); color: var(--surface-1); }
 .tq-tiles { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .tq-tile { cursor: pointer; display: flex; flex-direction: column; }
 .tq-tile:hover, .tq-tile:focus-visible { border-color: var(--accent); outline: none; }

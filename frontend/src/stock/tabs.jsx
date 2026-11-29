@@ -4,6 +4,7 @@ import * as STOCK from './techniques/longStock'
 import * as SHORT from './techniques/short'
 import ChartView from './views/ChartView'
 import IndexView from './views/IndexView'
+import ReportView from './views/ReportView'
 import TechniqueView from './views/TechniqueView'
 
 /**
@@ -48,4 +49,7 @@ export const TABS = [
   },
   // 차트 — 앱의 차트 유형·오버레이·보조지표를 보는 법(2026-11-27 요청, docs/stock/charts.md). 백엔드를 부르지 않는다.
   { id: 'charts', label: '차트', static: true, render: () => <ChartView /> },
+  // 보고서 — 시장이 자주 인용하는 경제·투자 보고서의 공식 링크(2026-11-29 요청, docs/stock/reports.md). 백엔드를 부르지
+  // 않는다. 맨 뒤인 것은 이 앱이 계산한 것이 아니라 바깥으로 잇는 목록이어서다.
+  { id: 'reports', label: '보고서', static: true, render: () => <ReportView /> },
 ]
