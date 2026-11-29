@@ -129,6 +129,7 @@ backend/
     verify_stock_facts.py   12개월 이익(4분기 차·고쳐진 값·빠진 분기)·베타·실제 12개월 합 = 10-K 연간 값
     verify_picks.py         종목 비교 — DCF 표·역 DCF·기준 판정의 '모름'·시장 몫 빼기·화면과 기법 목록 짝·미래 재무를 안 보는지
     verify_charts.py        차트 탭 — 목록 id·단기 매매 연결·그림 선 길이·지표 12개 = 파이썬 식·지그재그가 꺾이는지
+    verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기 · probe_report_links.py 는 링크가 사는지(손으로)
     verify_valuation.py     지수 평가가 미래(발표 시차 포함)를 안 보는지·범위가 5% 안팎인지·CAPE 가 실러 열과 같은지
     export_static.py        정적 사이트용 스냅샷
     build_sgg_shapes.py     행정동 경계 → 시군구 지도 경로(frontend/src/realestate/topics/sgg_shapes.json)
@@ -168,6 +169,8 @@ frontend/
   src/stock/components/LiveSection.jsx    창의 '실제 지수에서' — 지금 상태·신호 뒤 성적·규칙대로 vs 사서 들고 있기
   src/stock/charts/          차트 탭 — calc.js(지표 식)·sample.js(같은 합성 가격)·types·trend·volume.js(항목)·catalog.js(묶음·검색)
   src/stock/views/ChartView.jsx   차트 탭 화면 — 찾는 칸·묶음별 카드·설명 창(예시 그림)
+  src/stock/reports/catalog.js    보고서 탭의 목록 — 묶음·지역·보고서(공식 주소·읽는 법)·검색
+  src/stock/views/ReportView.jsx  보고서 탭 화면 — 찾는 칸·묶음별 카드(원문 단추)·읽는 법 창
   src/stock/pick.jsx        탭 위의 종목 고르기(주소 ?sym=) · 고른 종목의 재료를 한 번 받아 둔다
   src/stock/techniques/longStock.js   장기 기법을 고른 종목에 — 그림 스펙·계산 표·카드 한 줄, 해당 없음과 그 까닭
   src/stock/components/ValuationSection.jsx   장기 지수 평가 창의 '실제 지수에서' — 지금 값·역사 백분위·백분위 칸별 뒤 5·10년 수익
