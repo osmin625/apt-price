@@ -132,6 +132,7 @@ backend/
     verify_stock_facts.py   12개월 이익(4분기 차·고쳐진 값·빠진 분기)·베타·실제 12개월 합 = 10-K 연간 값
     verify_picks.py         종목 비교 — DCF 표·역 DCF·기준 판정의 '모름'·시장 몫 빼기·화면과 기법 목록 짝·미래 재무를 안 보는지
     verify_charts.py        차트 탭 — 목록 id·단기 매매 연결·그림 선 길이·지표 12개 = 파이썬 식·지그재그가 꺾이는지
+    verify_guide.py         집 구하기 탭 — 결정·링크 목록 필드·정적 탭·정책 숫자 · probe_guide_links.py 는 링크가 사는지(손으로)
     verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기 · probe_report_links.py 는 링크가 사는지(손으로)
     verify_valuation.py     지수 평가가 미래(발표 시차 포함)를 안 보는지·범위가 5% 안팎인지·CAPE 가 실러 열과 같은지
     export_static.py        정적 사이트용 스냅샷
@@ -163,8 +164,7 @@ frontend/
                             / 호가 입력 / 호가 분석 / 지도 / 분해 모델 / 집 구하기
                             큰 화면은 탭 id 폴더(macro/·regime/·supply/·tenure/) — index.jsx 가 받기·배치, 카드별 파일이 그림.
                             카드를 여럿 그리는 큰 화면은 폴더로 나눈다. 시군구 가격은 카드 창을 Modals.jsx 에 따로 둔다.
-                            집 구하기는 다른 작업이 이어지는 중이라 아직 한 파일이다
-  src/realestate/lib/buyGuide.js            집 구하기 탭의 단계·항목 목록 — 출처와 일부러 안 적은 숫자가 머리 주석에
+  src/realestate/guide/catalog.js           집 구하기 탭의 결정 목록 — 결정마다 블로그 글 주소 또는 임시 바깥 자료(공식·글·영상)
   src/realestate/components/ScatterFit.jsx   산점도 + 적합 곡선 + 신뢰밴드 + 시드 참값 점선
   src/realestate/components/KakaoMap.jsx     카카오맵 래퍼 (CustomOverlay 마커 → 다크모드 자동)
   src/realestate/components/ModelFormula.jsx 분해 모델 맨 위 수식 — 항을 누르면 그 항의 계수·추정 방법

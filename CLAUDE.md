@@ -116,8 +116,8 @@
   큰지), 백엔드 기법 = 화면 기법, 어느 달 뒤에 실린 재무를 흔들어도 그 전 달 값이 같은지
 - `scripts/verify_charts.py` — 차트 탭 목록의 id·단기 매매 연결, 예시 그림의 선 길이·빈 값, 지표 12개가 파이썬으로 따로 쓴
   식과 같은지(단순 평균 ATR 은 걸리는지), 지그재그·카기가 실제로 꺾이는지
-- `scripts/verify_reports.py` — 보고서 탭 목록의 묶음·지역·날짜·https 주소·이어 보기 탭, 묶음 안에서 미국이 먼저인지,
-  '미란보고서' 처럼 붙여 써도 찾는지(틀린 목록을 넣으면 걸리는지까지). 링크가 사는지는 `scripts/probe_report_links.py` 를 손으로
+- `scripts/verify_guide.py` — 집 구하기 탭 목록(묶음·종류·https·정적 탭·정책 숫자), 틀리면 걸리는지. 링크는 `scripts/probe_guide_links.py` 를 손으로
+- `scripts/verify_reports.py` — 보고서 탭 목록의 묶음·지역·날짜·https 주소·이어 보기 탭, 묶음 안에서 미국이 먼저인지, '미란보고서' 처럼 붙여 써도 찾는지(틀린 목록을 넣으면 걸리는지까지). 링크가 사는지는 `scripts/probe_report_links.py` 를 손으로
 - `scripts/verify_valuation.py` — 장기 지수 평가가 뒤 달·발표 시차 안의 값을 흔들어도 그대로인지, 관계가 없을 때 범위 밖이 5% 안팎인지(옛 범위 둘은 너무 자주 걸린다), CAPE 가 실러 열과 같은지
 - `scripts/verify_docs.py` — 문서 링크·앵커, 라우팅 표가 문서를 다 덮는지, docs 가 묶음 한 단계인지,
   코드 주석이 가리키는 `docs/…` 경로와 `'절 제목'` 이 아직 있는지
