@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 
 import { api } from '../../../api'
+import Card from '../../../shared/Card'
 import { fmt } from '../../../shared/Charts'
+import ErrorState from '../../../shared/ErrorState'
 import PanelCard from '../../../shared/PanelCard'
-import Hint from '../../../shared/Hint'
 import RegionMap from '../../topics/RegionMap'
 import TopicModal from '../../topics/TopicModal'
 import { topicFor } from '../../topics/registry'
-import ChartLink from '../../../shared/ChartLink'
+import useApi from '../../../shared/useApi'
 import { CycleChart, DepthBars, RallyChart, SpreadBars, VolumeChart } from './Charts'
 import { GapChart } from './Gap'
 import { CycleModal, DepthModal, GapModal, RallyModal, SpreadModal, VolumeModal } from './Modals'
@@ -30,7 +31,7 @@ import { CycleModal, DepthModal, GapModal, RallyModal, SpreadModal, VolumeModal 
  * 숫자가 KB 와 다른 것은 정상이다. 조사 주체와 표본이 다르다.
  */
 export default function MacroView() {
-  const [meta, setMeta] = useState(null)
+  const { data: meta, error: metaError, retry: retryMeta } = useApi(() => api.macroMetrics())
   const [since, setSince] = useState('202001')
   /* 지표를 **칩으로 고르게 하지 않는다.** 몇 개 안 되고 카드 축소판은 한 장이
      작으므로, 고르는 수고를 시키느니 전부 깔고 눈으로 훑게 하는 쪽이 빠르다.
@@ -38,17 +39,11 @@ export default function MacroView() {
 
      `series` 는 지표 키 -> 응답. 기간을 바꾸면 전부 한꺼번에 다시 받는다. */
   const [series, setSeries] = useState({})
-  const [error, setError] = useState(null)
   const [hidden, setHidden] = useState(() => new Set())
 
-  const [ins, setIns] = useState(null)
+  const { data: ins, error: insError, retry: retryIns } = useApi(() => api.macroInsights())
   // 어떤 카드를 창으로 띄웠나. null 이면 격자만 보인다.
   const [open, setOpen] = useState(null)
-
-  useEffect(() => {
-    api.macroMetrics().then(setMeta).catch(() => setMeta(null))
-    api.macroInsights().then(setIns).catch(() => setIns(null))
-  }, [])
 
   // 카드를 두는 지표만. `card: False` 인 것(평균·중위 매매가격)은 '구 안의 가격 편차'
   // 카드가 둘을 직접 견주므로 따로 그리지 않는다 — 데이터 하나에 카드 하나.
@@ -57,7 +52,6 @@ export default function MacroView() {
   useEffect(() => {
     if (!metrics.length) return
     let alive = true
-    setError(null)
     setSeries({})
     /* 지표마다 따로 받고 **오는 대로 그린다.** 전부 Promise.all 로 묶으면 제일
        느린 하나가 전부를 잡는데, 정적 사이트에서는 지표마다 파일 하나라 그럴 이유가 없다.
@@ -84,29 +78,20 @@ export default function MacroView() {
       return n
     })
 
-  if (error) {
-    return (
-      <div className="card">
-        <h2>매크로</h2>
-        <p className="empty">{error}</p>
-      </div>
-    )
-  }
+  // 지표 목록이나 해석을 못 받으면 머리 카드에 알린다. 예전에는 null 로 삼켜 카드가 '불러오는 중' 에 멈춰 있었다.
+  // 지표 시계열 하나가 실패하는 것은 그 카드만 비운다(아래 받기 주석).
+  const headError = metaError || insError
 
   return (
     <>
-      <div className="card">
-        <h2>
-          경기 남부 시군구를 한 화면에
-          <Hint
-            notes={[
-              '한국부동산원이 공표하는 아파트 통계입니다. 다른 탭은 우리 모델이 낸 값이지만 이 탭만 바깥에서 가져온 공표 통계라, 모델을 견주어 볼 바깥 기준이 됩니다.',
-              'KB 등 다른 기관 수치와 다를 수 있습니다 — 조사 주체와 표본이 다릅니다.',
-            ]}
-          />
-          <ChartLink id="metrics" />
-        </h2>
-
+      <Card
+        title="경기 남부 시군구를 한 화면에"
+        hint={[
+          '한국부동산원이 공표하는 아파트 통계입니다. 다른 탭은 우리 모델이 낸 값이지만 이 탭만 바깥에서 가져온 공표 통계라, 모델을 견주어 볼 바깥 기준이 됩니다.',
+          'KB 등 다른 기관 수치와 다를 수 있습니다 — 조사 주체와 표본이 다릅니다.',
+        ]}
+        linkId="metrics"
+      >
         <div className="filters">
           <div className="field">
             <label htmlFor="mc-since">기간</label>
@@ -117,8 +102,8 @@ export default function MacroView() {
             </select>
           </div>
         </div>
-
-      </div>
+        {headError && <ErrorState error={headError} onRetry={() => { if (metaError) retryMeta(); if (insError) retryIns() }} />}
+      </Card>
 
       <div className="macro-grid">
         <PanelCard
