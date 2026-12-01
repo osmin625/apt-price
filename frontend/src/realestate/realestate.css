@@ -557,162 +557,23 @@ p.cx-rental { margin-top: 10px; }
    '역까지 도보' 가 한 글자씩 세로로 쪼개졌다. */
 .mf-detail .coef td, .mf-detail .coef th { white-space: nowrap; }
 
-/* 집 구하기 — 단계별 할 일 목록(realestate/views/GuideView.jsx).
-   진척 막대는 데이터가 아니라 장식이라 `--accent` 를 쓴다 — 오름·내림의 초록·빨강과 섞이지 않게.
-   이름은 `buy-` 로 시작한다 — `guide-*` 는 시군구 가격의 '읽는 법' 이 먼저 쓰고 있어, 처음에 같은 이름을 썼다가
-   그쪽 상자 테두리가 이 목록에 씌워졌다.
-   끝낸 단계는 흐리게만 한다. 초록으로 칠하면 화면의 다른 초록('올랐다')과 뜻이 겹친다. */
-.buy-progress { display: flex; align-items: center; gap: 10px; margin: 12px 0 10px; max-width: 520px; }
-.buy-bar { flex: 1; height: 8px; background: color-mix(in srgb, var(--border) 60%, transparent); }
-.buy-bar i { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
-.buy-count { font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
-.buy-phases { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
-.buy-phase {
-  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: var(--fs-sm); cursor: pointer;
-  padding: 5px 10px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: transparent; color: var(--text-primary);
-}
-.buy-phase:hover { border-color: var(--accent); color: var(--accent); }
-.buy-phase.is-done { color: var(--text-muted); }
-.buy-phase-no {
-  display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
-  border-radius: 50%; font-size: var(--fs-2xs); font-weight: 600; background: var(--accent); color: var(--on-accent);
-}
-.buy-phase-count, .buy-step-count { font-size: var(--fs-2xs); color: var(--text-muted); font-variant-numeric: tabular-nums; font-weight: 400; }
-.buy-tools { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
-.buy-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-secondary); cursor: pointer; }
-.buy-section { scroll-margin-top: 12px; }
-.buy-section-title { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); margin: 22px 0 10px; }
-/* 카드 높이가 항목 수만큼 제각각이라 줄마다 늘이지 않는다(align-items: start). */
-/* 줄 사이는 gap 이 띄운다. 카드가 바깥 여백을 갖던 때 마지막 줄 아래에도 16px 이 있었다 — 그 몫은 격자의 padding 이 맡는다. */
-.buy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; padding-bottom: 16px; align-items: start; }
-.buy-step > h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.buy-step > h2 .chart-link { margin-left: 0; }
-.buy-step-count { margin-left: auto; }
-.buy-step-no { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.buy-step.is-done > h2 { color: var(--text-muted); }
-.buy-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.buy-items > li { display: grid; grid-template-columns: 15px 1fr; gap: 8px; padding: 5px 0; border-top: 1px solid var(--grid); font-size: var(--fs-sm); line-height: 1.5; }
-.buy-items > li:first-child { border-top: 0; }
-.buy-items input[type='checkbox'] { margin: 3px 0 0; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
-.buy-items > li:not(.buy-decision) .buy-body > * + * { margin-left: 6px; }
-.buy-text { cursor: pointer; }
-.buy-items li.is-checked .buy-text { color: var(--text-muted); text-decoration: line-through; }
-.buy-go { font-size: var(--fs-xs); color: var(--accent); text-decoration: none; white-space: nowrap; }
-.buy-go:hover { text-decoration: underline; }
-.buy-all-done { margin: 0; }
-/* 갈림길 — 정해야 하는 것. 체크 칸 자리에 ◆ 를 두어 '고르는 일' 임을 할 일과 가른다. */
-.buy-items > li.buy-decision { padding: 9px 0 10px; }
-.buy-q-mark { font-size: var(--fs-2xs); line-height: 1.9; color: var(--accent); text-align: center; }
-.buy-q { font-weight: 600; }
-.buy-decision.is-compact .buy-q { font-weight: 400; color: var(--text-secondary); }
-/* 답한 갈림길은 저절로 한 줄로 접힌다(GuideView 머리 주석). 접힌 줄 전체가 펼치는 단추다. */
-.buy-items > li.buy-decision.is-compact { padding: 5px 0; }
-.buy-compact {
-  font: inherit; font-size: var(--fs-sm); text-align: left; color: inherit; cursor: pointer;
-  background: none; border: 0; padding: 0; width: 100%; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
-}
-.buy-compact:hover .buy-q, .buy-compact:focus-visible .buy-q { color: var(--accent); }
-.buy-compact-more { margin-left: auto; font-size: var(--fs-3xs); color: var(--text-muted); }
-.buy-compact-warn { margin-top: 3px; padding-left: 6px; border-left: 2px solid var(--warning); font-size: var(--fs-xs); line-height: 1.45; color: var(--text-secondary); }
-.buy-fold { margin-left: 8px; font-size: var(--fs-2xs); font-weight: 400; color: var(--text-muted); }
-/* 생애최초 판정 — 고르는 칸이 아니라 앞의 답에서 계산한 결과라 표식을 ✦ 로 가른다. */
-.buy-verdict .buy-q-mark, .buy-decision.is-compact .buy-q-mark { line-height: 1.9; }
-.buy-verdict.is-no .buy-q { color: var(--text-secondary); }
-.buy-verdict-why { margin: 4px 0 0; padding-left: 16px; font-size: var(--fs-xs); color: var(--text-secondary); }
-p.buy-verdict-why { padding-left: 0; }
-.buy-verdict-why a { color: var(--accent); }
-.buy-info ul.buy-verdict-warns { margin-bottom: 8px; }
-/* 꼭·양보 나누기 — 칩 하나를 눌러 돌린다. 꼭은 accent 로 채우고 양보는 점선, 상관없음은 흐린 테두리. */
-.buy-sort { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
-.buy-sort-chip {
-  font: inherit; font-size: var(--fs-xs); padding: 3px 9px; cursor: pointer; color: var(--text-secondary);
-  border: 1px solid var(--border); border-radius: 999px; background: transparent; display: inline-flex; gap: 4px; align-items: baseline;
-}
-.buy-sort-chip:hover { border-color: var(--accent); }
-.buy-sort-chip b { font-size: var(--fs-3xs); font-weight: 600; }
-.buy-sort-chip.is-must { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface-1)); color: var(--text-primary); }
-.buy-sort-chip.is-must b { color: var(--accent); }
-.buy-sort-chip.is-flex { border-style: dashed; color: var(--text-primary); }
-.buy-sort-read { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); }
-.buy-recall .buy-body > * + * { margin-left: 4px; }
-/* 계산 칸 — 입력은 두 열, 결과는 '이름 … 값' 한 줄씩. */
-.buy-calc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 6px 10px; margin-top: 7px; }
-.buy-calc-field { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-secondary); }
-.buy-calc-input { display: flex; align-items: center; gap: 5px; }
-.buy-calc-input input {
-  font: inherit; font-size: var(--fs-sm); width: 100%; min-width: 0; padding: 4px 7px; color: var(--text-primary);
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); font-variant-numeric: tabular-nums;
-}
-.buy-calc-input input:focus { outline: none; border-color: var(--accent); }
-.buy-calc-unit { white-space: nowrap; font-size: var(--fs-2xs); color: var(--text-muted); }
-.buy-calc-out { list-style: none; margin: 8px 0 0; padding: 8px 11px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface-1)); font-size: var(--fs-xs); }
-.buy-calc-out li { margin: 2px 0; }
-.buy-calc-out li > span { color: var(--text-secondary); }
-.buy-calc-out li.is-strong b { font-size: var(--fs-sm); }
-.buy-calc-out li.is-warn { padding-left: 8px; border-left: 2px solid var(--warning); }
-.buy-calc-out .hint { margin-left: 4px; }
-.buy-multi { margin-left: 6px; font-size: var(--fs-2xs); font-weight: 400; color: var(--text-muted); }
-.buy-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin: 7px 0 0; }
-.buy-option {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; cursor: pointer;
-  font: inherit; padding: 6px 9px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: transparent; color: var(--text-primary);
-}
-.buy-option:hover { border-color: var(--accent); }
-.buy-option.is-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
-.buy-option-label { font-size: var(--fs-sm); font-weight: 600; }
-.buy-option-sub { font-size: var(--fs-2xs); color: var(--text-secondary); line-height: 1.4; }
-.buy-info { margin-top: 8px; padding: 8px 11px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface-1)); font-size: var(--fs-xs); }
-.buy-info > div + div { margin-top: 8px; }
-.buy-info-title { font-size: var(--fs-2xs); font-weight: 600; color: var(--text-secondary); margin-bottom: 2px; }
-.buy-info ul { margin: 0; padding-left: 16px; }
-.buy-info li { margin: 2px 0; }
-.buy-info .hint { margin-left: 4px; }
-.buy-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 10px; }
-.buy-choices-label { font-size: var(--fs-xs); color: var(--text-muted); margin-right: 2px; }
-.buy-chip {
-  font: inherit; font-size: var(--fs-xs); padding: 3px 8px; cursor: pointer; color: var(--text-secondary);
-  border: 1px solid var(--border); border-radius: 999px; background: transparent;
-}
-.buy-chip b { color: var(--text-primary); font-weight: 600; }
-.buy-chip.is-open { border-style: dashed; }
-.buy-chip.is-open b { color: var(--accent); }
-.buy-chip:hover { border-color: var(--accent); }
-.buy-chip-verdict.is-warn { border-color: var(--warning); }
-.buy-phase.is-off { opacity: 0.5; }
-.buy-waiting { font-size: var(--fs-xs); color: var(--text-muted); margin: 0 0 16px; }
-.buy-waiting a { color: var(--accent); }
-.buy-step.is-waiting > h2 { color: var(--text-muted); }
-.buy-step.is-waiting .buy-waiting { margin: 0; }
-.buy-decision { scroll-margin-top: 80px; }
-
-/* 기간 — 손잡이 둘의 범위 슬라이더. range 입력 둘을 겹치고 손잡이만 누를 수 있게 한다(GuideView RangeBlock). */
-.buy-range { position: relative; height: 34px; margin: 10px 4px 0; max-width: 420px; }
-.buy-range.is-unset { opacity: 0.55; }
-.buy-range-track { position: absolute; left: 0; right: 0; top: 8px; height: 4px; background: var(--border); }
-.buy-range-track i { position: absolute; top: 0; bottom: 0; background: var(--accent); }
-.buy-range input[type='range'] {
-  position: absolute; left: 0; top: 0; width: 100%; height: 20px; margin: 0;
-  background: none; pointer-events: none; -webkit-appearance: none; appearance: none;
-}
-.buy-range input[type='range']::-webkit-slider-runnable-track { background: none; }
-.buy-range input[type='range']::-moz-range-track { background: none; }
-.buy-range input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; pointer-events: auto; cursor: pointer;
-  width: 16px; height: 16px; border-radius: 50%; background: var(--surface-1); border: 2px solid var(--accent);
-}
-.buy-range input[type='range']::-moz-range-thumb {
-  pointer-events: auto; cursor: pointer;
-  width: 12px; height: 12px; border-radius: 50%; background: var(--surface-1); border: 2px solid var(--accent);
-}
-.buy-range input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
-.buy-range-ticks { position: absolute; left: 0; right: 0; top: 20px; font-size: var(--fs-3xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.buy-range-ticks span { position: absolute; transform: translateX(-50%); }
-.buy-range-read { margin-top: 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
-.buy-range-read b { color: var(--text-primary); }
-.buy-range-read .linklike { color: var(--accent); margin-left: 6px; }
-/* 기간과 어긋나는 선택지·기간 경고 — '눈여겨볼 칸' 의 `--warning`. 빨강은 '내렸다' 로 읽힌다(conventions.md). */
-.buy-option-warn { margin-top: 3px; padding-left: 6px; border-left: 2px solid var(--warning); font-size: var(--fs-2xs); line-height: 1.4; color: var(--text-secondary); }
-.buy-info li.is-warn { list-style: none; margin-left: -16px; padding-left: 8px; border-left: 2px solid var(--warning); }
-.buy-info .buy-go { margin-left: 6px; }
+/* 집 구하기 — 결정마다 카드 하나, 그 안에 블로그 글 또는 임시 바깥 자료(realestate/views/GuideView.jsx).
+   이름은 `gd-` 로 시작한다 — `guide-*` 는 시군구 가격의 '읽는 법' 이 먼저 쓰고 있다(옛 체크리스트가 같은 이름을 썼다가
+   그쪽 상자 테두리가 씌워진 적이 있다). 자료 종류 배지는 색을 쓰지 않는다 — 초록·빨강은 오름·내림이다. */
+.gd-search { width: 100%; max-width: 420px; margin-top: 8px; padding: 7px 10px; font: inherit; font-size: var(--fs-sm);
+  border: 1px solid var(--border); background: var(--page); color: inherit; }
+.gd-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.gd-jump .chip { text-decoration: none; }
+.gd-group { scroll-margin-top: 96px; margin-bottom: 16px; }
+.gd-group-head { margin: 0 0 8px; font-size: var(--fs-md); color: var(--text-secondary); }
+.gd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.gd-one { margin: 4px 0 10px; font-size: var(--fs-sm); line-height: 1.55; color: var(--text-secondary); }
+.gd-pending { font-size: var(--fs-2xs); color: var(--text-muted); margin-bottom: 4px; }
+.gd-links { list-style: none; margin: 0; padding: 0; }
+.gd-link { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border); }
+.gd-link .badge { flex: none; min-width: 34px; text-align: center; }
+.gd-link a { font-size: var(--fs-sm); text-decoration: none; }
+.gd-link a:hover { text-decoration: underline; }
+.gd-link .small { line-height: 1.45; margin-top: 1px; }
+.gd-post { font-size: var(--fs-sm); padding: 5px 12px; text-decoration: none; }
+.gd-see { margin-top: 10px; color: var(--text-secondary); }

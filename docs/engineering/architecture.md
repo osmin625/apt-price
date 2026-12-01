@@ -163,8 +163,7 @@ frontend/
                             / 호가 입력 / 호가 분석 / 지도 / 분해 모델 / 집 구하기
                             큰 화면은 탭 id 폴더(macro/·regime/·supply/·tenure/) — index.jsx 가 받기·배치, 카드별 파일이 그림.
                             카드를 여럿 그리는 큰 화면은 폴더로 나눈다. 시군구 가격은 카드 창을 Modals.jsx 에 따로 둔다.
-                            집 구하기는 다른 작업이 이어지는 중이라 아직 한 파일이다
-  src/realestate/lib/buyGuide.js            집 구하기 탭의 단계·항목 목록 — 출처와 일부러 안 적은 숫자가 머리 주석에
+  src/realestate/guide/catalog.js           집 구하기 탭의 결정 목록 — 결정마다 블로그 글 주소 또는 임시 바깥 자료(공식·글·영상)
   src/realestate/components/ScatterFit.jsx   산점도 + 적합 곡선 + 신뢰밴드 + 시드 참값 점선
   src/realestate/components/KakaoMap.jsx     카카오맵 래퍼 (CustomOverlay 마커 → 다크모드 자동)
   src/realestate/components/ModelFormula.jsx 분해 모델 맨 위 수식 — 항을 누르면 그 항의 계수·추정 방법
