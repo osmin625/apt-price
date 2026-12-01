@@ -158,7 +158,7 @@ frontend/
   src/realestate/views/     단지 요인 / 시군구 가격 / 공급 / 거시 / 매매·전세·월세 / 단지 상세
                             / 호가 입력 / 호가 분석 / 지도 / 분해 모델 / 집 구하기
                             큰 화면은 탭 id 폴더(macro/·regime/·supply/·tenure/) — index.jsx 가 받기·배치, 카드별 파일이 그림.
-                            카드를 여럿 그리는 큰 화면은 폴더로 나눈다. 시군구 가격 index.jsx 는 본체 하나가 길어 아직 길고,
+                            카드를 여럿 그리는 큰 화면은 폴더로 나눈다. 시군구 가격은 카드 창을 Modals.jsx 에 따로 둔다.
                             집 구하기는 다른 작업이 이어지는 중이라 아직 한 파일이다
   src/realestate/lib/buyGuide.js            집 구하기 탭의 단계·항목 목록 — 출처와 일부러 안 적은 숫자가 머리 주석에
   src/realestate/components/ScatterFit.jsx   산점도 + 적합 곡선 + 신뢰밴드 + 시드 참값 점선

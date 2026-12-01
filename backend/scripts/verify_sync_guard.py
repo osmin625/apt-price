@@ -170,14 +170,14 @@ CASES = [
     ("CSS 이름 — 공통 클래스는 둔다(통과해야 함)", "frontend/src/stock/views/ChartView.jsx",
      lambda s: s.replace('className="stat-tiles tq-tiles"', 'className="stat-tiles tq-tiles tiles"', 1), None),
     # 화면 문구에 그때 잰 값을 얼린 모양 — 실제로 있던 것 그대로('순위상관이 0.352').
-    ("문구 — 화면 문구에 얼린 상관", "frontend/src/realestate/views/macro/index.jsx",
+    ("문구 — 화면 문구에 얼린 상관", "frontend/src/realestate/views/macro/Modals.jsx",
      lambda s: s.replace("'올랐는데 거래는 평상시보다 적다.'",
                          "'순위상관이 0.352 밖에 안 된다.'", 1),
      "얼린 값"),
     ("문구 — note 에 얼린 건수", "backend/app/realestate/routers/supply.py",
      lambda s: s.replace("적정 공급량은 가구", "미분양 14,509호. 적정 공급량은 가구", 1), "얼린 값"),
     # **걸리지 말아야 할 때** — 템플릿에서 계산해 넣는 값은 얼린 것이 아니다.
-    ("문구 — 계산해 넣는 값은 둔다(통과해야 함)", "frontend/src/realestate/views/macro/index.jsx",
+    ("문구 — 계산해 넣는 값은 둔다(통과해야 함)", "frontend/src/realestate/views/macro/Modals.jsx",
      lambda s: s.replace("'올랐는데 거래는 평상시보다 적다.'",
                          "`순위상관 ${fmt(0.352, 3)} 이다.`", 1),
      None),
