@@ -1,27 +1,37 @@
 import { useEffect, useState } from 'react'
 
 import { api } from '../../api'
+import Card from '../../shared/Card'
 import { RangeDotChart, fmt } from '../../shared/Charts'
-import Hint from '../../shared/Hint'
+import ErrorState from '../../shared/ErrorState'
 import Loading from '../../shared/Loading'
+import useApi from '../../shared/useApi'
 
 export default function ComplexDetail({ complexId, months, onClose }) {
-  const [data, setData] = useState(null)
+  const { data, error, loading, retry } = useApi(() => api.complex(complexId, { months }), [complexId, months])
   const [openType, setOpenType] = useState(null)
   const [dongs, setDongs] = useState(null)
 
+  // 동 정보는 따로 받는다. 적합이 있으면 동별 프리미엄까지 오고, 없으면 거리만 온다. 민간임대 표시를 바꾸면
+  // 이 값을 그 자리에서 고치므로(DongPanel 의 onChange) useApi 가 아니라 상태로 둔다. 실패하면 동 카드만 뺀다.
   useEffect(() => {
-    setData(null)
-    api.complex(complexId, { months }).then(setData).catch(() => setData(null))
-  }, [complexId, months])
-
-  // 동 정보는 따로 받는다. 적합이 있으면 동별 프리미엄까지 오고, 없으면 거리만 온다.
-  useEffect(() => {
+    let alive = true
     setDongs(null)
-    api.dongs(complexId).then(setDongs).catch(() => setDongs(null))
+    api.dongs(complexId).then((d) => alive && setDongs(d)).catch(() => alive && setDongs(null))
+    return () => {
+      alive = false
+    }
   }, [complexId])
 
-  if (!data) return <Loading label="단지 상세를 불러오는 중" compact />
+  if (error) {
+    return (
+      <div className="card">
+        <ErrorState error={error} onRetry={retry} />
+      </div>
+    )
+  }
+  // 다른 단지·기간으로 다시 받는 동안 옛 단지를 보여 주지 않는다 — 이름과 숫자가 어긋난 채 보인다.
+  if (!data || loading) return <Loading label="단지 상세를 불러오는 중" compact />
 
   const cx = data.complex
 
@@ -68,14 +78,12 @@ export default function ComplexDetail({ complexId, months, onClose }) {
 
       {dongs && dongs.items.length > 0 && <DongPanel complexId={complexId} data={dongs} onChange={setDongs} />}
 
-      <section className="card">
-        <h2>층별 전용 평당가</h2>
+      <Card title="층별 전용 평당가">
         <p className="sub">이 단지 안에서의 층 구간별 분포</p>
         <RangeDotChart rows={data.by_floor} />
-      </section>
+      </Card>
 
-      <section className="card">
-        <h2>평형(전용면적 타입)별 평당가</h2>
+      <Card title="평형(전용면적 타입)별 평당가">
         <p className="sub">행을 클릭하면 해당 평형의 층별 분포가 펼쳐집니다</p>
         <div className="table-wrap">
           <table>
@@ -103,13 +111,9 @@ export default function ComplexDetail({ complexId, months, onClose }) {
             </tbody>
           </table>
         </div>
-      </section>
+      </Card>
 
-      <section className="card">
-        <h2>
-          실거래 내역
-          <Hint notes={['시점 보정가는 과거 거래를 최신 월 시세 수준으로 환산한 값입니다.', '단위는 만원입니다.']} />
-        </h2>
+      <Card title="실거래 내역" hint={['시점 보정가는 과거 거래를 최신 월 시세 수준으로 환산한 값입니다.', '단위는 만원입니다.']}>
         <div className="table-wrap cx-trades">
           <table>
             <thead>
@@ -145,7 +149,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
             </tbody>
           </table>
         </div>
-      </section>
+      </Card>
     </>
   )
 }
@@ -241,16 +245,13 @@ function DongPanel({ complexId, data, onChange }) {
   const marked = data.rental_dongs.length
 
   return (
-    <section className="card">
-      <h2>
-        동<span className="muted small"> {data.items.length}개</span>
-        <Hint
-          notes={[
-            '누르면 민간임대로 표시되고, 다시 누르면 해제됩니다. 표시한 동의 매물은 호가 분석의 비고에 자동으로 따라붙습니다.',
-            '동 번호에 마우스를 올리면 역까지 도보시간이 보입니다.',
-          ]}
-        />
-      </h2>
+    <Card
+      title={<>동<span className="muted small"> {data.items.length}개</span></>}
+      hint={[
+        '누르면 민간임대로 표시되고, 다시 누르면 해제됩니다. 표시한 동의 매물은 호가 분석의 비고에 자동으로 따라붙습니다.',
+        '동 번호에 마우스를 올리면 역까지 도보시간이 보입니다.',
+      ]}
+    >
       {err && <p className="paste-warn">{err}</p>}
 
       <div className="dong-chips">
@@ -279,6 +280,6 @@ function DongPanel({ complexId, data, onChange }) {
           민간임대 <b>{data.rental_dongs.join(' · ')}</b>
         </p>
       )}
-    </section>
+    </Card>
   )
 }
