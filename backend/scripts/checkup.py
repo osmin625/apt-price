@@ -419,7 +419,8 @@ def check_fresh(rep: Report, today: dt.date) -> None:
 # 3) 군살 — 뺀 기능의 잔재는 쌓이고, 이름이 겹치면 멀쩡한 것을 망가뜨린다
 # ──────────────────────────────────────────────────────────
 def dead_css() -> tuple[int, int, list[str]]:
-    css = (FRONT / "styles.css").read_text(encoding="utf-8")
+    # CSS 는 styles/(공통)와 자산 폴더(realestate.css·stock.css)에 나뉘어 있다 — 전부 읽는다.
+    css = "\n".join(p.read_text(encoding="utf-8") for p in sorted(FRONT.rglob("*.css")))
     # **주석을 먼저 벗긴다.** 안 그러면 규칙은 이미 지웠는데 설명 주석에만 남은
     # 이름이 '죽은 클래스' 로 영영 잡힌다. z-index 사다리 주석이 `.map-dock`·
     # `.chart-tooltip` 을 언급하는데, 그중 `.map-dock` 은 규칙이 없다.

@@ -1,0 +1,110 @@
+/* 테마·토큰 — 색(라이트·다크)과 글자 크기. 다른 CSS 는 여기 정의된 변수만 쓴다. */
+/* ── 테마 ──────────────────────────────────────────────────────────────
+   osmin625.github.io 와 같은 느낌으로 맞췄다 — 미니멀, 라이트는 흰 바탕에 파랑,
+   다크는 검은 바탕에 빨강. 값은 그 사이트의 CSS 에서 그대로 읽어 왔다
+   (light: #fff · black · #ddd · accent #2463e0 / dark: rgb(27,27,30) ·
+   rgb(200,200,200) · #2d333b · accent #ff4d4d).
+
+   **`--accent` 와 `--series-*` 를 나눈다.** 다크의 강조색이 빨강인데, 차트에서
+   빨강은 이미 '음수·고점'(`--neg`, heat-hi)이라는 뜻이 있다. 강조색을 데이터
+   색에 그대로 쓰면 다크에서 양수 막대와 음수 막대가 같은 빨강이 되고, 저점·고점
+   색이 둘 다 빨강이 된다. 그래서 탭·버튼·링크·호버·포커스 같은 **화면 장식만**
+   `--accent` 를 쓰고, 그래프의 색은 뜻을 지키도록 그대로 둔다.
+
+   모서리는 `--radius: 0` 이다. 참고 사이트가 각진 상자에 1px 선만 쓴다. 배지
+   (999px)·점(50%)처럼 모양 자체가 뜻인 것은 남겼다. */
+:root {
+  color-scheme: light;
+  --surface-1: #ffffff;
+  --page: #ffffff;
+  --text-primary: #000000;
+  --text-secondary: #4a4a4a;
+  --text-muted: #8a8a8a;
+  --grid: #ececec;
+  --axis: #dddddd;
+  --border: #dddddd;
+  --accent: #2463e0;
+  --on-accent: #ffffff;
+
+  --series-1: #2463e0;
+  --series-1-wash: #d3e0fa;
+  --series-2: #eb6834;
+  /* 세 번째 계열. 공급 파이프라인(인허가·착공·준공)이 쓴다.
+     없는 채로 `var(--series-3)` 을 쓰다가 **준공선이 통째로 안 보였다** —
+     stroke 가 무효가 되면 SVG 기본값 none 으로 떨어져 조용히 사라진다.
+     파랑·주황과 구분되면서 --good(초록)·--neg(빨강)의 뜻과도 겹치지 않는 청록. */
+  --series-3: #1f9e8c;
+  /* 넷째 — 거시 탭 겹친 그림의 금리 그룹. 그룹 넷을 색으로 가르려고 더했다(2026-10-19). */
+  --series-4: #8b5cf6;
+  /* 그림 위 기간 띠(금리 인상기). 선 색을 가리지 않도록 아주 옅게 — 격자선보다 한 단계 짙다. */
+  --band: rgba(139, 92, 246, 0.09);
+  /* 정권처럼 빈틈없이 이어지는 기간을 한 칸 걸러 칠하는 무채색. 색을 넣으면 진영처럼 읽힌다. */
+  --era: rgba(0, 0, 0, 0.04);
+  /* 정당 진영(2026-10-22 요청 — 민주당 연한 파랑, 보수 연한 빨강). 바탕은 선을 가리지 않게 아주 옅게,
+     -strong 은 얇은 띠·범례용. 둘이 같은 색상이어야 '띠와 바탕이 같은 색' 을 견줄 수 있다. */
+  --camp-dem: rgba(37, 99, 235, 0.09);
+  --camp-con: rgba(220, 38, 38, 0.08);
+  --camp-none: rgba(128, 128, 128, 0.07);
+  --camp-dem-strong: rgba(37, 99, 235, 0.42);
+  --camp-con-strong: rgba(220, 38, 38, 0.38);
+  --camp-none-strong: rgba(128, 128, 128, 0.35);
+  --neg: #e34948;
+  --good: #0ca30c;
+  --warning: #fab219;
+  --serious: #ec835a;
+  --critical: #d03b3b;
+
+  --radius: 0;
+
+  /* 글자 크기 아홉 단(docs/screens/conventions.md '글자 크기는 토큰으로'). 열다섯으로 흩어져 있던 것을
+     접었다 — 새 크기를 적지 말고 여기서 고른다. 맨 px 는 verify_sync 가 잡는다. 테마와 무관해 다크에서 다시 두지 않는다. */
+  --fs-3xs: 10.5px;
+  --fs-2xs: 11.5px;
+  --fs-xs: 12.5px;
+  --fs-sm: 13px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  font-family: Pretendard, system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+}@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --surface-1: #1b1b1e;
+    --page: #1b1b1e;
+    --text-primary: #e6e6e6;
+    --text-secondary: #c8c8c8;
+    /* 참고 사이트의 3차 색(#646464)은 이 배경에서 대비 2.9 라 작은 글씨가
+       흐려진다. 축 눈금·각주에 쓰는 자리라 #8c8c8c(5.1)로 밝혔다. 강조 바탕 위
+       글자는 라이트 흰색/파랑 5.3, 다크 바탕색/빨강 5.3 이다(재서 확인). */
+    --text-muted: #8c8c8c;
+    --grid: #2d333b;
+    --axis: #3d444e;
+    --border: #2d333b;
+    --accent: #ff4d4d;
+    --on-accent: #1b1b1e;
+    --series-1: #4a86f0;
+    --series-1-wash: #1f3a6b;
+    --series-2: #d95926;
+    --series-3: #35b7a2;
+    --series-4: #a78bfa;
+    --band: rgba(167, 139, 250, 0.12);
+    --era: rgba(255, 255, 255, 0.045);
+    --camp-dem: rgba(96, 165, 250, 0.12);
+    --camp-con: rgba(248, 113, 113, 0.11);
+    --camp-none: rgba(160, 160, 160, 0.09);
+    --camp-dem-strong: rgba(96, 165, 250, 0.5);
+    --camp-con-strong: rgba(248, 113, 113, 0.48);
+    --camp-none-strong: rgba(160, 160, 160, 0.4);
+    --neg: #ff6b6b;
+  }
+}/* 지금이 저점과 고점 사이 어디인가를 카드 색으로 — **탭 공통**(shared/heat.js).
+   0% 쪽(저점)은 파랑, 100% 쪽(고점)은 빨강, 가운데(50%)는 칠하지 않는다. 진하기는
+   가운데에서 얼마나 멀리 갔는가다. 거시 탭 요인 카드, 공급 탭 미분양 카드가 쓰고
+   시군구 가격 국면 그림은 같은 색으로 점을 칠한다.
+   **좋다·나쁘다가 아니다** — 미분양이 고점이어도, 금리가 저점이어도 같은 규칙이다.
+   방향(상승·하락 압력)은 거시 탭의 그룹 화살표가 따로 말한다.
+   색은 JSX 가 `--heat-c`·`--heat-mix`·`--heat-edge` 로 넘긴다. 여기 기본값을 두는
+   것은 넘기지 않은 카드가 무효 속성으로 조용히 떨어지지 않게 하려는 것이다. */
+:root { --heat-lo: var(--series-1); --heat-hi: var(--neg); }

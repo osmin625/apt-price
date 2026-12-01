@@ -148,6 +148,7 @@ backend/
 frontend/
   src/App.jsx               머리말·자산 고르기 — 자산마다의 탭을 조립만 한다(ASSETS)
   src/api.js                API 호출 + 정적 모드의 스냅샷 경로(snapshotPath — export_static 과 같은 규칙)
+  src/styles/               공통 CSS — tokens.css(색·글자 크기)·base.css(틀·GNB·LNB)·components.css(공통 부품). 자산 CSS 는 src/<자산>/<자산>.css
   src/shared/               자산과 무관한 화면 부품 — 자산 폴더는 여기를 쓰고, 여기는 자산 폴더를 모른다
   src/shared/Charts.jsx     IQR 범위+중앙값 점, 층 프리미엄 막대, 추이 선
   src/shared/heat.js        평균 대비 위치(z)의 색·말 — 탭 공통의 자 (백엔드 regime.hist_z 와 같은 공식)

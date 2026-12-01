@@ -10,7 +10,7 @@ import { kakaoKeyMissing, loadKakaoMaps } from '../lib/kakaoMap'
  *  - Marker 는 색마다 MarkerImage 가 필요해 20개 변형을 만들어야 한다.
  *  - Circle 은 반지름이 미터 단위라 줌에 따라 크기가 변한다.
  *  - CustomOverlay 는 그냥 DOM 노드라 기존 CSS 커스텀 프로퍼티를 상속한다.
- *    styles.css 의 prefers-color-scheme 블록이 그대로 적용되어
+ *    styles/tokens.css 의 prefers-color-scheme 블록이 그대로 적용되어
  *    **다크모드가 공짜로 따라온다.** 테마 어댑터가 필요 없다.
  */
 export default function KakaoMap({

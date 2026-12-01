@@ -1,0 +1,47 @@
+/* 주식 화면만 쓰는 규칙. 공통 부품은 styles/components.css — 여기서 같은 선택자를 다시 쓰지 않는다. */
+/* 주식 — 탭 위의 종목 고르기(stock/pick.jsx). 탭과 같은 줄 폭을 쓰고, 좁으면 단추 줄만 가로로 민다. */
+.stock-pick { display: flex; align-items: center; gap: 8px; margin-top: 14px; min-width: 0; }
+.stock-pick .seg { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.stock-pick .seg::-webkit-scrollbar { display: none; }
+/* 주식 지수 분석 — 지표 카드. 거시 탭 요인 카드(.rg-tile)를 빌리고, 왼쪽 띠를 잰 값의 부호로 칠한다
+   (+ 초록 · − 빨강 · 뚜렷하지 않으면 무채색, 화면 공통 규칙). 카드 안 띠는 가운데 0 의 작은 막대. */
+.ix-tiles { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
+.ix-tile[role='button'] { cursor: pointer; }
+.ix-tile[role='button']:hover, .ix-tile[role='button']:focus-visible { border-color: var(--accent); outline: none; }
+.ix-tile.is-pos { border-left-color: var(--good); }
+.ix-tile.is-neg { border-left-color: var(--neg); }
+.ix-dir { display: flex; align-items: baseline; gap: 6px; margin: 3px 0 2px; }
+.ix-strip { position: relative; height: 12px; margin: 4px 0 3px; }
+.ix-zero { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--axis); }
+.ix-range { position: absolute; top: 5px; height: 2px; }
+.ix-bar { position: absolute; top: 1px; bottom: 1px; }
+.ix-agree { font-size: var(--fs-xs); font-weight: 600; }
+.ix-agree.is-unclear { font-weight: 400; color: var(--text-secondary); }
+.ix-agree.is-no { color: var(--warning); }
+.ix-flip { color: var(--warning); }
+/* 주식 기법 저장소(장기 투자·단기 매매) — 기법 카드와 설명 창. 카드는 요인 카드(.rg-tile)를 빌린다. */
+.tq-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tq-jump .chip { text-decoration: none; }
+/* 차트 탭(stock/views/ChartView.jsx) — 이름으로 찾는 칸, 그림 없는 항목의 배지. */
+.ch-search { width: 100%; max-width: 420px; margin-top: 8px; padding: 7px 10px; font: inherit; font-size: var(--fs-sm);
+  color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
+.badge.rp-out:hover { background: var(--accent); color: var(--surface-1); }
+.tq-tiles { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.tq-tile { cursor: pointer; display: flex; flex-direction: column; }
+.tq-tile:hover, .tq-tile:focus-visible { border-color: var(--accent); outline: none; }
+.tq-one { margin: 5px 0 6px; font-size: var(--fs-xs); line-height: 1.5; color: var(--text-secondary); flex: 1; }
+.tq-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.tq-state { list-style: none; margin: 0 0 6px; padding: 0; font-size: var(--fs-xs); line-height: 1.55; }
+/* 고른 종목의 지금 값 — 지수 줄보다 위, 한 줄. 종목 하나에는 뜻이 없는 기법은 카드째 흐리게. */
+.tq-pick { font-size: var(--fs-xs); line-height: 1.55; margin: 0 0 4px; font-weight: 600; }
+.tq-tile.is-na { opacity: 0.55; }
+
+.tq-now { font-size: var(--fs-sm); margin: 8px 0 4px; }
+.tq-summary { font-weight: 600; }
+.tq-list { margin: 4px 0 8px; padding-left: 20px; line-height: 1.6; }
+.tq-calc { margin: 8px 0; }
+.tq-read { font-size: var(--fs-sm); color: var(--text-secondary); border-left: 3px solid var(--border); padding-left: 10px; }
+.tq-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+@media (max-width: 640px) { .tq-two { grid-template-columns: 1fr; } }
+.ex-chart { margin: 6px 0; }
+.ex-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-xs); color: var(--text-secondary); margin: 2px 0; }
