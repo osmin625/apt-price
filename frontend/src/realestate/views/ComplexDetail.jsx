@@ -28,10 +28,10 @@ export default function ComplexDetail({ complexId, months, onClose }) {
   return (
     <>
       <div className="card">
-        <button className="ghost" onClick={onClose} style={{ marginBottom: 12 }}>
+        <button className="ghost cx-back" onClick={onClose}>
           ← 목록으로
         </button>
-        <h2 style={{ fontSize: 'var(--fs-lg)' }}>{cx.name}</h2>
+        <h2 className="cx-title">{cx.name}</h2>
         <p className="sub">
           {cx.sgg_name} {cx.umd_nm} · {cx.build_year ?? '—'}년 준공 · 최고 {cx.max_floor ?? '—'}층
         </p>
@@ -47,7 +47,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
           </div>
           <div className="tile">
             <div className="label">입지</div>
-            <div className="value" style={{ fontSize: 'var(--fs-lg)' }}>
+            <div className="value is-text">
               {cx.station_name ?? '정보 없음'}
             </div>
             <div className="note">
@@ -58,7 +58,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
           </div>
           <div className="tile">
             <div className="label">매물 컨디션</div>
-            <div className="value" style={{ fontSize: 'var(--fs-lg)' }}>
+            <div className="value is-text">
               {cx.age_band}
             </div>
             <div className="note">{cx.build_year ?? '—'}년 준공</div>
@@ -110,7 +110,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
           실거래 내역
           <Hint notes={['시점 보정가는 과거 거래를 최신 월 시세 수준으로 환산한 값입니다.', '단위는 만원입니다.']} />
         </h2>
-        <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+        <div className="table-wrap cx-trades">
           <table>
             <thead>
               <tr>
@@ -129,7 +129,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
                   <td>{t.deal_date}</td>
                   <td className="num">
                     {t.exclusive_area}㎡
-                    <span style={{ color: 'var(--text-muted)' }}> ({t.pyeong}평)</span>
+                    <span className="cx-pyeong"> ({t.pyeong}평)</span>
                   </td>
                   <td className="num">{t.floor}</td>
                   <td>
@@ -137,7 +137,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
                   </td>
                   <td className="num">{fmt(t.deal_amount)}</td>
                   <td className="num">{fmt(t.ppp)}</td>
-                  <td className="num" style={{ color: 'var(--text-secondary)' }}>
+                  <td className="num cx-adj">
                     {fmt(t.adjusted_ppp)}
                   </td>
                 </tr>
@@ -154,25 +154,25 @@ function FragmentRow({ type, open, onToggle }) {
   return (
     <>
       <tr className="clickable" onClick={onToggle}>
-        <td style={{ fontWeight: 600 }}>
+        <td className="cx-strong">
           {open ? '▾' : '▸'} {type.exclusive_area}㎡
         </td>
         <td className="num">{type.pyeong}</td>
         <td>
           <span className="badge">{type.area_band}</span>
         </td>
-        <td className="num" style={{ fontWeight: 600 }}>
+        <td className="num cx-strong">
           {fmt(type.stats?.median)}
         </td>
-        <td className="num" style={{ color: 'var(--text-secondary)', fontSize: 'var(--fs-xs)' }}>
+        <td className="num cx-range">
           {fmt(type.stats?.p25)}~{fmt(type.stats?.p75)}
         </td>
         <td className="num">{type.stats?.count}</td>
       </tr>
       {open && (
         <tr>
-          <td colSpan={6} style={{ background: 'var(--page)' }}>
-            <div style={{ padding: '10px 4px' }}>
+          <td colSpan={6} className="cx-floor-cell">
+            <div className="cx-floor-chart">
               <RangeDotChart
                 rows={type.by_floor}
                 emptyText="이 평형은 층별로 나눌 만큼 표본이 없습니다"
@@ -275,7 +275,7 @@ function DongPanel({ complexId, data, onChange }) {
       </div>
 
       {marked > 0 && (
-        <p className="muted small" style={{ marginTop: 10 }}>
+        <p className="muted small cx-rental">
           민간임대 <b>{data.rental_dongs.join(' · ')}</b>
         </p>
       )}

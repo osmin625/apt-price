@@ -260,6 +260,20 @@ tr.is-deleting td { opacity: 0.4; }
   border-color: color-mix(in srgb, var(--warning) 55%, var(--border));
   color: var(--text-primary); font-weight: 600;
 }
+/* 단지 상세(ComplexDetail.jsx). 화면 안에 고정값 인라인 style 로 있던 것을 옮겼다 — 글자 크기를 토큰으로
+   맞춘 뒤에도 style 속성은 CSS 를 거치지 않아 테마·검사가 닿지 않았다. 값은 그때 그대로다. */
+button.ghost.cx-back { margin-bottom: 12px; }
+.card > h2.cx-title { font-size: var(--fs-lg); }
+/* 입지·컨디션 타일은 숫자가 아니라 글자라 큰 숫자 크기(--fs-2xl)를 쓰지 않는다. */
+.tile .value.is-text { font-size: var(--fs-lg); }
+.table-wrap.cx-trades { max-height: 420px; overflow-y: auto; }
+.cx-pyeong { color: var(--text-muted); }
+td.cx-adj { color: var(--text-secondary); }
+td.cx-strong { font-weight: 600; }
+td.cx-range { color: var(--text-secondary); font-size: var(--fs-xs); }
+td.cx-floor-cell { background: var(--page); }
+.cx-floor-chart { padding: 10px 4px; }
+p.cx-rental { margin-top: 10px; }
 /* ── 메모 사전 ────────────────────────────────────────────────────────
    동 버튼과 **같은 모양**을 쓴다. 하는 일이 같기 때문이다 — 목록을 한눈에 보고
    눌러서 켜고 끈다. 새 모양을 만들면 같은 동작을 두 가지로 배우게 된다.
