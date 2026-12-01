@@ -131,7 +131,10 @@ def search_checks() -> None:
 def main() -> int:
     src = CATALOG.read_text(encoding="utf-8")
     groups, regions = ids_of(src, "GROUPS"), ids_of(src, "REGIONS")
-    tabs = set(re.findall(r"\bid: '([a-z-]+)', label:", TABS.read_text(encoding="utf-8")))
+    # 탭 목록 뒤의 `id:` 만 센다. 예전에는 `id: '…', label:` 으로 붙여 찾았는데, 묶음(`group`)이 둘 사이에
+    # 들어오자(2026-12-01) 탭이 하나도 안 잡혀 '이어 보기' 검사가 멀쩡한 목록에서 실패했다.
+    tab_src = TABS.read_text(encoding="utf-8").split("export const TABS", 1)[1]
+    tabs = set(re.findall(r"\bid: '([a-z-]+)',", tab_src))
     items = parse(src)
 
     print("1. 목록")

@@ -3,9 +3,9 @@ import { useMemo } from 'react'
 import { fmt, niceTicks, useMeasure, useTooltip } from '../../shared/Charts'
 
 /**
- * 시군구 17곳을 한 축에 — 가격 분석의 지표(매매지수·전세가율·거래량 …).
+ * 시군구 17곳을 한 축에 — 시군구 가격의 지표(매매지수·전세가율·거래량 …).
  *
- * 카드 축소판(`compact`)은 가격 분석 탭이, 전체는 주제 창(`TopicModal`)이 쓴다.
+ * 카드 축소판(`compact`)은 시군구 가격 탭이, 전체는 주제 창(`TopicModal`)이 쓴다.
  * 원래 `realestate/views/MacroView.jsx` 안에 있던 것을 그대로 옮겼다.
  */
 

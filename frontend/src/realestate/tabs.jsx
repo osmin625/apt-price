@@ -35,11 +35,32 @@ import TenureView from './views/TenureView'
  *
  * ## 순서 — 큰 틀에서 상세로
  *
- * 2026-10-22 요청으로 다시 줄 세웠다: 거시 분석이 첫째, 탭을 넘길수록 범위가 좁아져 호가 분석이 마지막.
+ * 2026-10-22 요청으로 다시 줄 세웠다: 거시(당시 '거시 분석')가 첫째, 탭을 넘길수록 범위가 좁아져 호가 분석이 마지막.
  * 전국·경기의 거시 요인 → 공급 → 경기 남부 평균의 매매·전세·월세 → 시군구별 공표 가격 → 단지 가격을 움직이는
  * 요인(매물 분석·분해 모델) → 단지 하나하나(지도) → 매물 하나하나(호가 입력·분석). 예전에는 매물 분석이
  * 첫 탭이라, 무엇을 보는 사이트인지 알기 전에 단지 요인부터 나왔다. 첫 화면은 이 목록의 첫 탭이다.
  */
+
+/**
+ * ## 묶음 — LNB 첫 줄
+ *
+ * 2026-12-01 요청으로 탭을 묶었다. 맨 위(GNB)는 자산, 그 아래 두 줄(LNB)의 첫 줄이 묶음, 둘째 줄이 그 묶음의 탭이다.
+ * 탭이 열 개가 되자 '○○ 분석' 이 다섯(거시·공급·가격·매물·호가)이라 이름만 보고는 어느 탭인지 몰랐다. 묶음이 대상을
+ * 말하고 탭은 관점만 말하게 하면서 이름을 줄였다 — 거시 분석→거시, 공급 분석→공급, 가격 분석→시군구 가격,
+ * 매물 분석→단지 요인. 마지막 둘은 이름이 내용과 어긋나 있었다('매물 분석' 은 단지 요인별 보정계수였다).
+ *
+ * 묶음은 탭의 `group` 한 곳이 정한다. 묶음 목록은 순서와 이름만 든다 — 어느 탭이 어느 묶음인지를 두 곳에 적으면
+ * 어긋난다. 주소에는 묶음을 넣지 않는다(`#탭` 그대로) — 이미 나눈 링크를 지키려고. 탭이 하나뿐인 묶음은 둘째 줄을
+ * 숨긴다(App.jsx). 정적 사이트의 '매물' 처럼 걸러져 하나가 남는 묶음도 같은 규칙을 탄다.
+ *
+ * 순서 원칙(큰 틀에서 상세로)은 묶음에도 그대로다 — 시장 → 단지 → 매물 → 가이드.
+ */
+export const GROUPS = [
+  { id: 'market', name: '시장' },
+  { id: 'complex', name: '단지' },
+  { id: 'listing', name: '매물' },
+  { id: 'guide', name: '가이드' },
+]
 
 // 분해 모델·지도·호가는 기간이 12개월보다 짧으면 적합 표본이 너무 얇다.
 const atLeast12 = (ctx) => Math.max(ctx.filters.months, 12)
@@ -48,43 +69,43 @@ export const TABS = [
   // 공급은 여섯 요인 중 하나다. 나머지(수요·통화량·금리·정책·세금)까지 한 화면에
   // 놓고 **어느 쪽으로 미는지**를 본다. 공급 탭과 겹치는 것은 준공·미분양뿐이고,
   // 거기서는 '얼마나 모자라나', 여기서는 '그래서 어느 쪽인가' 를 묻는다.
-  { id: 'regime', label: '거시 분석', static: true, render: () => <RegimeView /> },
+  { id: 'regime', group: 'market', label: '거시', static: true, render: () => <RegimeView /> },
   // 공급은 2~3년 전에 정해져 지금 나타난다. 가격 추이와 같은 축에 놓으면
   // 둘 다 안 읽혀서 탭을 따로 뒀다.
-  { id: 'supply', label: '공급 분석', static: true, render: () => <SupplyView /> },
+  { id: 'supply', group: 'market', label: '공급', static: true, render: () => <SupplyView /> },
   // 거시 탭이 '가격을 어느 쪽으로 미나' 라면, 여기는 '수요가 어느 점유 형태로 옮겨 가나' 다.
   // 같은 금리가 매매·전세·월세에 다르게 닿는 것을 보려면 세 가격이 한 화면에 있어야 한다.
-  { id: 'tenure', label: '매매·전세·월세', static: true, render: () => <TenureView /> },
-  // 한 탭 안에 섹션으로 합쳐 봤다가 **되돌렸다.** 둘(가격 분석·매물 분석)은 같은 질문의 두 축이지만,
+  { id: 'tenure', group: 'market', label: '매매·전세·월세', static: true, render: () => <TenureView /> },
+  // 한 탭 안에 섹션으로 합쳐 봤다가 **되돌렸다.** 둘(지금의 시군구 가격·단지 요인)은 같은 질문의 두 축이지만,
   // 각자 카드가 예닐곱 장이라 한 화면에 올리면 좌우 2단으로 쪼개도 빽빽했다.
-  // 겹쳐 봐야 하는 것은 '모델과 어긋나는 곳' 한 장뿐이고, 그건 가격 분석 쪽에 이미 있다.
+  // 겹쳐 봐야 하는 것은 '모델과 어긋나는 곳' 한 장뿐이고, 그건 시군구 가격 쪽에 이미 있다.
   // 이름을 두 번 바꿨다. '시장 분석' → '미시 분석' → '매물 분석' 이고,
-  // '매크로' → '거시 분석' → '가격 분석' 이다. 바꾼 이유는 같다 — '미시/거시' 가
+  // '매크로' → '거시 분석' → '가격 분석' 이다(2026-12-01 에 묶음을 만들며 각각 '단지 요인'·'시군구 가격'). 바꾼 이유는 같다 — '미시/거시' 가
   // 무엇을 보는 탭인지 말해 주지 않았다. 지금 이름은 **대상**을 가리킨다.
-  { id: 'macro', label: '가격 분석', static: true, render: () => <MacroView /> },
+  { id: 'macro', group: 'market', label: '시군구 가격', static: true, render: () => <MacroView /> },
   {
-    id: 'micro', label: '매물 분석', static: true,
+    id: 'micro', group: 'complex', label: '단지 요인', static: true,
     render: (ctx) => <MarketView filters={ctx.filters} setFilters={ctx.setFilters} meta={ctx.meta} />,
   },
   // 적합 결과(`/model/fit`)와 묶어 보기(`/model/groups`)를 정적으로도 내보낸다.
   // 맨 위 수식(`ModelFormula`)이 탭의 입구다.
   {
-    id: 'model', label: '분해 모델', static: true,
+    id: 'model', group: 'complex', label: '분해 모델', static: true,
     render: (ctx) => <ModelView months={atLeast12(ctx)} onSelect={ctx.onSelect} />,
   },
   {
-    id: 'map', label: '지도', static: STATIC_MAP,
+    id: 'map', group: 'complex', label: '지도', static: STATIC_MAP,
     render: (ctx) => <MapView months={atLeast12(ctx)} onSelect={ctx.onSelect} />,
   },
   // '매물 분석' 이었다. 붙여넣어 읽는 것만 하던 탭에 **메모 사전 관리**가
   // 들어오면서, 하는 일이 분석보다 관리에 가까워졌다.
   // 둘은 짝이다 — 한쪽에 붙여넣고 다른 쪽에서 본다. 이름도 짝으로 맞췄다.
   {
-    id: 'compare', label: '호가 입력',
+    id: 'compare', group: 'listing', label: '호가 입력',
     render: (ctx) => <CompareView months={atLeast12(ctx)} incoming={ctx.pasted} />,
   },
   {
-    id: 'ranking', label: '호가 분석', static: true,
+    id: 'ranking', group: 'listing', label: '호가 분석', static: true,
     render: (ctx) => (
       <RankingView
         months={atLeast12(ctx)}
@@ -96,5 +117,5 @@ export const TABS = [
   // 앞의 탭들이 '얼마가 맞나' 를 보여 준다면, 여기는 '그래서 사려면 무엇을 하나' 다. 분석이 아니라 할 일
   // 목록이라 순서 원칙(큰 틀에서 상세로)의 끝 — 매물 하나하나를 본 다음 — 에 둔다. 서버를 부르지 않아
   // 정적 사이트에도 그대로 실린다(export_static 에 더할 응답이 없다).
-  { id: 'buy-guide', label: '집 구하기', static: true, render: () => <GuideView /> },
+  { id: 'buy-guide', group: 'guide', label: '집 구하기', static: true, render: () => <GuideView /> },
 ]

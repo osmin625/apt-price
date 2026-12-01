@@ -23,10 +23,10 @@
 | [docs/model/factors.md](docs/model/factors.md) | 모델에 어떤 요인이 왜 들어 있나 | 요인을 더하거나 뺄 때 |
 | [docs/data/pipeline.md](docs/data/pipeline.md) | 공공 API 적재와 그 함정, 대상 지역 넓히기 | 데이터를 채우거나 지역을 늘릴 때 |
 | [docs/data/listings.md](docs/data/listings.md) | 붙여넣은 매물을 단지·평형에 맞추기, 중개사 메모 | 매물이 엉뚱한 단지에 붙거나 안 붙을 때 |
-| [docs/data/reb.md](docs/data/reb.md) | 한국부동산원·한국은행 공표 통계 (가격 분석 탭, 거시 요인) | 공표 통계를 건드릴 때 |
+| [docs/data/reb.md](docs/data/reb.md) | 한국부동산원·한국은행 공표 통계 (시군구 가격 탭, 거시 요인) | 공표 통계를 건드릴 때 |
 | [docs/data/south-supply.md](docs/data/south-supply.md) | 공표 통계가 없는 경기 남부 공급·멸실을 직접 세기 (K-apt·건축물대장 전수, 해마다 스냅샷) | 경기 남부 공급·멸실 자료를 건드릴 때 |
-| [docs/analysis/supply.md](docs/analysis/supply.md) | 적정 공급량·파이프라인·노후 압력 (공급 분석 탭) | 공급을 건드릴 때 |
-| [docs/analysis/macro.md](docs/analysis/macro.md) | 요인의 지금 상태와 과거 비슷했던 때 그 뒤 (거시 분석 탭) | 요인을 더하거나 사례 분석을 바꿀 때 |
+| [docs/analysis/supply.md](docs/analysis/supply.md) | 적정 공급량·파이프라인·노후 압력 (공급 탭) | 공급을 건드릴 때 |
+| [docs/analysis/macro.md](docs/analysis/macro.md) | 요인의 지금 상태와 과거 비슷했던 때 그 뒤 (거시 탭) | 요인을 더하거나 사례 분석을 바꿀 때 |
 | [docs/analysis/macro-model.md](docs/analysis/macro-model.md) | 요인을 합친 모델 — 반영 분해(방향 고정)와 걷은 예측 기록 | 반영 분해를 바꾸거나 예측을 다시 세우려 할 때 |
 | [docs/analysis/tenure.md](docs/analysis/tenure.md) | 같은 집의 매매·전세·월세 월 비용과 금리에 따른 수요 이동 (매매·전세·월세 탭) | 그 탭의 계산·그림을 바꿀 때 |
 | [docs/stock/indices.md](docs/stock/indices.md) | 주식 지수 구간 예측 — 출처·후보·평가 장치 (지수 분석 탭 아래 접힌 카드) | 주식 출처·예측 후보·평가를 건드릴 때 |
@@ -57,9 +57,9 @@ cd ../frontend && npm install && npm run dev
 [docs/data/pipeline.md](docs/data/pipeline.md) 에 있다. 키가 없어도 막히지는 않는다 — TMap 키가 없으면
 도보거리는 직선×1.25 추정치로, 카카오 키가 없으면 단지에 저장된 역거리로 폴백한다.
 
-## 가격 분석 — 바깥 기준
+## 시군구 가격 — 바깥 기준
 
-다른 탭은 전부 우리 모델이 낸 값이다. **가격 분석 탭만 한국부동산원 공표 통계**다.
+다른 탭은 전부 우리 모델이 낸 값이다. **시군구 가격 탭만 한국부동산원 공표 통계**다.
 경기 남부 17개 시군구의 아파트 매매·전세 가격지수, 전세가율, 평당/평균/중위
 매매가격을 월 단위로 한 화면에 놓는다.
 
@@ -88,7 +88,7 @@ python -m scripts.ingest_reb     # 적재 (2012-01~)
 cd frontend; npm run preview:static   # http://localhost:4173/apt-price/
 ```
 
-내보내면 매물 분석·가격 분석·공급 분석·호가 분석이 파이썬 없이 열린다. 호가 입력은
+내보내면 단지 요인·시군구 가격·공급·호가 분석이 파이썬 없이 열린다. 호가 입력은
 붙여넣은 텍스트를 그 자리에서 평가하므로 정적으로는 성립하지 않는다.
 
 **지도 탭은 기본으로 꺼져 있다.** 데이터는 늘 내보내지만, 카카오 JS 키가 공개 번들에

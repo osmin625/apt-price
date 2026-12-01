@@ -33,7 +33,7 @@ import { ALL_ITEM_IDS, CLEANERS, DECISIONS, PHASES, applies, isChoice } from '..
  * 시기 하나를 카드 하나로 두면 '사기 전' 이 마흔 줄 가까워 한 칸이 화면 몇 장이 된다(conventions.md
  * '내용이 칸보다 크면 창으로'). 단계마다 카드를 두고 시기는 카드 묶음의 머리로만 둔다.
  *
- * CSS 는 `buy-*` 다. `guide-*` 는 가격 분석의 '읽는 법' 이 먼저 쓰고 있다.
+ * CSS 는 `buy-*` 다. `guide-*` 는 시군구 가격의 '읽는 법' 이 먼저 쓰고 있다.
  */
 
 const STORE_KEY = 'buy-guide-checked-v1'

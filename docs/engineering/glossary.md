@@ -10,7 +10,7 @@
 
 - **자산 이름을 도메인 개념에 쓰지 않는다.** `stock` 은 주식 자산(`app/stock`,
   `src/stock`, `stock.db`)의 이름이다. 부동산의 '주택 재고' 는 `housing_stock` 이다.
-  공급 분석의 교차검증 값이 `stock_delta` 였던 것을 `housing_stock_delta` 로 바꿨다 —
+  공급 탭의 교차검증 값이 `stock_delta` 였던 것을 `housing_stock_delta` 로 바꿨다 —
   주식 패키지가 생기면 `grep stock` 의 절반이 엉뚱한 것을 가리킬 자리였다.
   `verify_sync` 가 부동산 폴더 안의 맨 `stock` 이름을 잡는다.
 - **화면 이름은 바뀌어도 탭 id 는 안 바꾼다.** 링크(`#macro/overlay`)와 정적 파일 경로가
@@ -25,7 +25,7 @@
 | 자산(asset) | 분석 대상의 큰 갈래. 패키지 `app/<자산>`, 화면 `src/<자산>`, DB 파일 하나씩. 자산끼리는 import 하지 않는다 |
 | `realestate` | 부동산 자산 — 경기 남부 아파트 |
 | `stock` | 주식 자산. 주택 재고가 아니다 |
-| `macro` (패키지) | 자산을 건너 쓰는 거시 계열(`app/macro`, `macro.db`). 부동산 탭 id `macro`('가격 분석')와 다르다 |
+| `macro` (패키지) | 자산을 건너 쓰는 거시 계열(`app/macro`, `macro.db`). 부동산 탭 id `macro`('시군구 가격')와 다르다 |
 | `core` | 자산이 같이 쓰는 설정·DB 엔진·DB 파일(`core/config.py`, `core/db.py`, `core/dbfile.py`) |
 | `shared` | 자산과 무관한 화면 부품(`src/shared/`). 자산 폴더를 모른다 |
 | 정적 사이트 · 스냅샷 | 응답을 미리 JSON 파일로 내보낸 공개 사이트(`export_static.py`). 서버 없이 뜬다 |
@@ -48,13 +48,16 @@
 
 ## 부동산 — 탭 id 와 화면 이름
 
+묶음(LNB 첫 줄, 탭의 `group`)은 `market` 시장 · `complex` 단지 · `listing` 매물 · `guide` 가이드다.
+주식은 `market` 시장 · `technique` 기법 · `reference` 자료. 묶음 id 는 주소에 나오지 않는다.
+
 | id | 화면 이름 | 무엇 |
 |---|---|---|
-| `regime` | 거시 분석 | 거시 요인이 가격을 어느 쪽으로 미나(거시 국면) |
-| `supply` | 공급 분석 | 준공·인허가·착공·멸실 대 적정 공급 |
+| `regime` | 거시 | 거시 요인이 가격을 어느 쪽으로 미나(거시 국면) |
+| `supply` | 공급 | 준공·인허가·착공·멸실 대 적정 공급 |
 | `tenure` | 매매·전세·월세 | 점유 형태별 가격과 월 비용 |
-| `macro` | 가격 분석 | 한국부동산원 공표 가격을 시군구로 — **id 가 '거시' 가 아니다** |
-| `micro` | 매물 분석 | 단지 가격을 움직이는 요인 |
+| `macro` | 시군구 가격 | 한국부동산원 공표 가격을 시군구로 — **id 가 '거시' 가 아니다** |
+| `micro` | 단지 요인 | 단지 가격을 움직이는 요인 |
 | `model` | 분해 모델 | 헤도닉 적합 결과 |
 | `map` | 지도 | 단지 하나하나 |
 | `compare` | 호가 입력 | 붙여넣은 매물을 읽어 평가 |

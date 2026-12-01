@@ -61,7 +61,7 @@ backend/
     realestate/routers/quotes.py       쌓인 호가의 순위·삭제·비고·메모 사전
     realestate/routers/map.py          지도 마커·역·도보 경로
     realestate/routers/macro.py        한국부동산원 공표 통계
-    realestate/routers/supply.py       공급 분석
+    realestate/routers/supply.py       공급 탭
     realestate/routers/regime.py       거시 국면
     realestate/routers/tenure.py       매매·전세·월세
 
@@ -97,7 +97,7 @@ backend/
     cv_model.py             Stage 2 교차검증 — 요인을 넣을지 정하는 자
     cv_macro.py             거시 합산 모델(화면에서 걷음) — 같은 백테스트 + DM 검정
     cv_reflect.py           반영 분해 — 이론 시차 판과 같은 달 판을 나란히
-    verify_supply_cum.py    거시 '누적 공급'(월별) vs 공급 분석 누적 차이(연별) 대조
+    verify_supply_cum.py    거시 '누적 공급'(월별) vs 공급 탭 누적 차이(연별) 대조
     verify_reflect.py       반영 분해의 부호 제약 최소제곱(순수 파이썬) vs scipy nnls
     verify_tenure.py        매매·전세·월세의 이어 붙인 가격 수준에 표본 개편 튐이 없는지
     verify_macro_store.py   macro.db 가 없을 때 빈 파일을 만들지 않고 시끄럽게 실패하는지 · 쓴 값 그대로 읽는지
@@ -153,14 +153,14 @@ frontend/
   src/shared/heat.js        평균 대비 위치(z)의 색·말 — 탭 공통의 자 (백엔드 regime.hist_z 와 같은 공식)
   src/realestate/CLAUDE.md  백엔드 쪽 부동산 지침서를 `@` 로 가져오는 한 줄
   src/realestate/tabs.jsx   부동산의 탭 — 이름·순서·정적 여부와 각 탭이 그리는 화면(render)이 한 곳에
-  src/realestate/views/     매물 분석 / 가격 분석 / 공급 분석 / 거시 분석 / 매매·전세·월세 / 단지 상세
+  src/realestate/views/     단지 요인 / 시군구 가격 / 공급 / 거시 / 매매·전세·월세 / 단지 상세
                             / 호가 입력 / 호가 분석 / 지도 / 분해 모델 / 집 구하기
   src/realestate/lib/buyGuide.js            집 구하기 탭의 단계·항목 목록 — 출처와 일부러 안 적은 숫자가 머리 주석에
   src/realestate/components/ScatterFit.jsx   산점도 + 적합 곡선 + 신뢰밴드 + 시드 참값 점선
   src/realestate/components/KakaoMap.jsx     카카오맵 래퍼 (CustomOverlay 마커 → 다크모드 자동)
   src/realestate/components/ModelFormula.jsx 분해 모델 맨 위 수식 — 항을 누르면 그 항의 계수·추정 방법
   src/realestate/topics/    같은 주제는 창 하나 — registry.js 가 주제와 그 집(탭)을 정한다
-  src/realestate/topics/RegionMap.jsx        시군구 지도 — 가격 분석 지표를 한 달의 색으로(경계는 sgg_shapes.json)
+  src/realestate/topics/RegionMap.jsx        시군구 지도 — 시군구 가격 지표를 한 달의 색으로(경계는 sgg_shapes.json)
   src/stock/CLAUDE.md       백엔드 쪽 주식 지침서를 `@` 로 가져오는 한 줄
   src/stock/tabs.jsx        주식의 탭 — 지수 분석(옛 id indices 는 App.jsx TAB_ALIAS)
   src/stock/techniques/      기법 저장소 — long.js·short.js(기법 목록·글·예시), synth.js(합성 가격·지표 계산)

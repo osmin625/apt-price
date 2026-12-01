@@ -22,7 +22,7 @@
 
 | 묶음 | 하려는 일 | 읽을 것 |
 |---|---|---|
-| `screens/` 화면 | 새 카드·그림·창을 만든다(색·로딩·창·카드를 둘 탭) | [screens/conventions.md](docs/screens/conventions.md) |
+| `screens/` 화면 | 새 탭·카드·그림·창을 만든다(탭 묶음·색·로딩·창·카드를 둘 탭) | [screens/conventions.md](docs/screens/conventions.md) |
 | `engineering/` 코드 다루기 | 코드 위치를 찾는다 | [engineering/architecture.md](docs/engineering/architecture.md) |
 | | 코드 이름의 뜻을 찾거나 새 이름을 짓는다 | [engineering/glossary.md](docs/engineering/glossary.md) |
 | | 느려진 것을 고친다 | [engineering/performance.md](docs/engineering/performance.md) |
@@ -98,7 +98,7 @@
   말하는 값을 기대값으로. 지금 출력을 얼리지 않는다 — 그러면 지금의 버그가 정답이 된다
 - `scripts/verify_payloads.py` — 적합 페이로드가 정말 JSON 이 되는지
 - `scripts/verify_tenure.py` — 지수로 이어 붙인 가격 수준에 표본 개편 튐이 없는지(원래 평균가는 잡는지)
-- `scripts/verify_supply_cum.py` — 거시 '누적 공급'(월별) vs 공급 분석 누적 차이(연별), 12월 값 대조
+- `scripts/verify_supply_cum.py` — 거시 '누적 공급'(월별) vs 공급 탭 누적 차이(연별), 12월 값 대조
 - `scripts/verify_reflect.py` — 반영 분해의 부호 제약 최소제곱(순수 파이썬) vs scipy `nnls` (1e-12)
 - `scripts/verify_fit_orphan.py` — 부모 프로세스를 강제로 끝내면 적합 워커도 끝나는지
 - `scripts/verify_fit_cache_key.py` — 적합 캐시 키가 표본을 정하는 것(거래·날짜)을 다 담는지

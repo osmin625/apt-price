@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { api, snapshotMeta, STATIC_MODE } from './api'
 import { scrollToChart, TabContext } from './shared/ChartLink'
 import Hint from './shared/Hint'
 import ComplexDetail from './realestate/views/ComplexDetail'
-import { TABS as REALESTATE_TABS } from './realestate/tabs'
+import { GROUPS as REALESTATE_GROUPS, TABS as REALESTATE_TABS } from './realestate/tabs'
 import { StockPicker } from './stock/pick'
-import { TABS as STOCK_TABS } from './stock/tabs'
+import { GROUPS as STOCK_GROUPS, TABS as STOCK_TABS } from './stock/tabs'
 
 /**
  * 자산 — 제목 자리에서 고른다. 탭은 자산마다 따로 있다.
@@ -20,10 +20,14 @@ import { TABS as STOCK_TABS } from './stock/tabs'
  * 빈 화면만 낸다 — 무엇을 넓히려는지가 제목에서 보이는 편이 낫다고 봤다.
  */
 const ASSETS = [
-  { id: 'realestate', label: '부동산', tabs: REALESTATE_TABS },
-  // header — 탭 위에 두는 그 자산의 공통 머리. 주식은 종목 고르기(탭마다 같은 종목을 본다).
-  { id: 'stock', label: '주식', tabs: STOCK_TABS, header: () => <StockPicker /> },
-].map((a) => ({ ...a, tabs: STATIC_MODE ? a.tabs.filter((t) => t.static) : a.tabs }))
+  { id: 'realestate', label: '부동산', tabs: REALESTATE_TABS, groups: REALESTATE_GROUPS },
+  // header — 탭 위에 두는 그 자산의 공통 머리. 주식은 종목 고르기 — `picker` 를 단 탭에서만 띄운다(stock/tabs.jsx).
+  { id: 'stock', label: '주식', tabs: STOCK_TABS, groups: STOCK_GROUPS, header: () => <StockPicker /> },
+].map((a) => {
+  const tabs = STATIC_MODE ? a.tabs.filter((t) => t.static) : a.tabs
+  // 걸러져 탭이 하나도 안 남은 묶음은 뺀다 — 눌러도 열 것이 없다.
+  return { ...a, tabs, groups: a.groups.filter((g) => tabs.some((t) => t.group === g.id)) }
+})
 
 /** 탭 id 는 자산을 건너 겹치지 않는다 — 그래서 주소에 자산을 따로 적지 않아도 탭에서 자산이 나온다. */
 const assetOfTab = (id) => ASSETS.find((a) => a.tabs.some((t) => t.id === id))
@@ -70,7 +74,7 @@ export default function App() {
 
   /* 대시보드 **아무 곳에서나** Ctrl+V 하면 매물로 읽는다.
    *
-   * 북마클릿으로 담은 뒤 '매물 분석 탭으로 가서 입력칸을 누르고 붙여넣기' 를 거쳐야
+   * 북마클릿으로 담은 뒤 '단지 요인 탭으로 가서 입력칸을 누르고 붙여넣기' 를 거쳐야
    * 했는데, 그 세 걸음이 전체 과정에서 제일 번거로웠다. 창을 바꾸고 Ctrl+V 하면 끝나게 한다.
    *
    * 입력칸 안에서 누른 붙여넣기는 건드리지 않는다 — 비고를 적다가 붙여넣는 것까지
@@ -113,6 +117,25 @@ export default function App() {
       window.removeEventListener('popstate', onHash)
     }
   }, [])
+  const cur = ASSETS.find((a) => a.id === asset)
+  const curTab = cur.tabs.find((t) => t.id === tab)
+  const groupTabs = curTab ? cur.tabs.filter((t) => t.group === curTab.group) : []
+
+  /* 묶음·자산을 누르면 **그 창에서 마지막에 본 탭**이 열린다(2026-12-01 합의). 단지›지도를 보다 시장으로 갔다
+   * 오면 다시 지도다. 처음이면 첫 탭. 창을 닫으면 잊는다 — 저장해 두면 공유한 첫 화면이 사람마다 달라진다. */
+  const lastTab = useRef({})
+  useEffect(() => {
+    const t = cur.tabs.find((x) => x.id === tab)
+    if (!t) return
+    lastTab.current[`${asset}/${t.group}`] = t.id
+    lastTab.current[asset] = t.id
+  }, [asset, tab])
+  const goGroup = (gid) => {
+    const inGroup = cur.tabs.filter((t) => t.group === gid)
+    const last = lastTab.current[`${asset}/${gid}`]
+    goTab(inGroup.some((t) => t.id === last) ? last : inGroup[0].id)
+  }
+
   const goTab = (id) => {
     // 같은 자산 안에서 탭을 옮기면 `?` 뒤(주식의 고른 종목)를 그대로 넘긴다 — 탭마다 같은 종목을 본다.
     const q = assetOfTab(id)?.id === readHash().asset ? window.location.hash.split('?')[1] : null
@@ -121,18 +144,16 @@ export default function App() {
     setTab(id)
     setDetailId(null)
   }
-  // 자산을 바꾸면 그 자산의 첫 탭으로 간다. 탭이 없으면 주소에 자산 이름만 남긴다.
+  // 자산을 바꾸면 그 자산에서 마지막에 본 탭, 처음이면 첫 탭으로 간다. 탭이 없으면 주소에 자산 이름만 남긴다.
   const goAsset = (id) => {
     if (id === asset) return
-    const first = ASSETS.find((x) => x.id === id).tabs[0]?.id
+    const first = lastTab.current[id] ?? ASSETS.find((x) => x.id === id).tabs[0]?.id
     setAsset(id)
     if (first) return goTab(first)
     window.history.pushState(null, '', `#${id}`)
     setTab(null)
     setDetailId(null)
   }
-  const cur = ASSETS.find((a) => a.id === asset)
-
   const openDetail = (id) => {
     setDetailId(id)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -201,22 +222,31 @@ export default function App() {
         </div>
       )}
 
-      {cur.header?.()}
-
-      {cur.tabs.length > 0 && (
-      <nav className="tabs">
-        {cur.tabs.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => goTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      {/* LNB — 첫 줄은 묶음, 둘째 줄은 그 묶음의 탭(2026-12-01). 스크롤해도 위에 붙는다 — 카드가 길게 내려가
+          탭을 바꾸려면 맨 위까지 올라가야 했다. 제목·자산 줄(GNB)은 같이 붙이지 않는다: 세 줄이 붙으면 좁은
+          화면의 위를 너무 차지한다. 탭이 하나뿐인 묶음은 둘째 줄을 숨긴다 — 눌러도 바뀔 게 없는 단추다. */}
+      {cur.groups.length > 0 && (
+      <div className="lnb">
+        <nav className="tabs lnb-groups" aria-label={`${cur.label} 묶음`}>
+          {cur.groups.map((g) => (
+            <button key={g.id} role="tab" aria-selected={curTab?.group === g.id} onClick={() => goGroup(g.id)}>
+              {g.name}
+            </button>
+          ))}
+        </nav>
+        {groupTabs.length > 1 && (
+        <nav className="tabs lnb-tabs" aria-label="탭">
+          {groupTabs.map((t) => (
+            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => goTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        )}
+      </div>
       )}
+
+      {curTab?.picker && cur.header?.()}
 
       <TabContext.Provider value={tab}>
       {!tab ? (

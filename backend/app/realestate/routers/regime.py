@@ -1,4 +1,4 @@
-"""거시 분석 — 공급·수요·통화량·금리·정책·세금이 지금 어느 쪽으로 미는가."""
+"""거시 탭 — 공급·수요·통화량·금리·정책·세금이 지금 어느 쪽으로 미는가."""
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select

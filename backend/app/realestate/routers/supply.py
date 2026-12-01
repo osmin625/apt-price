@@ -1,4 +1,4 @@
-"""공급 분석 — 적정 공급량과 실제 공급(서울·경기)."""
+"""공급 탭 — 적정 공급량과 실제 공급(서울·경기)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select

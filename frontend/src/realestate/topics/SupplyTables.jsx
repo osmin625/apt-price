@@ -2,7 +2,7 @@ import { fmt, useMeasure, useTooltip } from '../../shared/Charts'
 import Hint from '../../shared/Hint'
 
 /**
- * 공급 분석의 표 둘 — 미분양·파이프라인.
+ * 공급 탭의 표 둘 — 미분양·파이프라인.
  *
  * 원래 `realestate/views/SupplyView.jsx` 의 창 안에 있던 것을 그대로 옮겼다. 이제 주제 창
  * (`TopicModal`)이 그래프와 함께 띄운다.

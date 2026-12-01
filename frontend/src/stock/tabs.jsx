@@ -37,19 +37,33 @@ const SHORT_NOTES = [
   '기법 설명이지 투자 권유가 아닙니다. 거래 비용을 빼면 잦은 매매일수록 남는 것이 줄어듭니다.',
 ]
 
+/**
+ * 묶음 — LNB 첫 줄(realestate/tabs.jsx 의 GROUPS 와 같은 모양, 2026-12-01). 시장(지수 분석) → 기법(장기·단기) →
+ * 자료(차트·보고서). 차트는 이 앱이 계산한 것이 아니라 보는 법이고 보고서는 바깥 링크라 '자료' 다.
+ *
+ * `picker` — 탭 위에 종목 고르기를 띄우는 탭. 고른 종목을 실제로 쓰는 탭만 단다. 예전에는 모든 탭 위에 있어서
+ * 차트·보고서에서도 눌리는데 아무것도 안 바뀌었다. 고른 종목은 주소(`?sym=`)에 남으므로 picker 가 없는 탭을
+ * 다녀와도 그대로다.
+ */
+export const GROUPS = [
+  { id: 'market', name: '시장' },
+  { id: 'technique', name: '기법' },
+  { id: 'reference', name: '자료' },
+]
+
 export const TABS = [
-  { id: 'index-analysis', label: '지수 분석', static: true, render: () => <IndexView /> },
+  { id: 'index-analysis', group: 'market', label: '지수 분석', static: true, picker: true, render: () => <IndexView /> },
   {
-    id: 'long-term', label: '장기 투자', static: true,
+    id: 'long-term', group: 'technique', label: '장기 투자', static: true, picker: true,
     render: () => <TechniqueView title="장기 투자 — 가치평가 기법" notes={LONG_NOTES} catalog={LONG} load={api.stockLongTerm} stock={STOCK} />,
   },
   {
-    id: 'short-term', label: '단기 매매', static: true,
+    id: 'short-term', group: 'technique', label: '단기 매매', static: true,
     render: () => <TechniqueView title="단기 매매 — 차트 기법" notes={SHORT_NOTES} catalog={SHORT} load={api.stockShortTerm} />,
   },
   // 차트 — 앱의 차트 유형·오버레이·보조지표를 보는 법(2026-11-27 요청, docs/stock/charts.md). 백엔드를 부르지 않는다.
-  { id: 'charts', label: '차트', static: true, render: () => <ChartView /> },
+  { id: 'charts', group: 'reference', label: '차트', static: true, render: () => <ChartView /> },
   // 보고서 — 시장이 자주 인용하는 경제·투자 보고서의 공식 링크(2026-11-29 요청, docs/stock/reports.md). 백엔드를 부르지
   // 않는다. 맨 뒤인 것은 이 앱이 계산한 것이 아니라 바깥으로 잇는 목록이어서다.
-  { id: 'reports', label: '보고서', static: true, render: () => <ReportView /> },
+  { id: 'reports', group: 'reference', label: '보고서', static: true, render: () => <ReportView /> },
 ]
