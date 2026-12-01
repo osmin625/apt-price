@@ -103,6 +103,7 @@
 - `scripts/verify_fit_orphan.py` — 부모 프로세스를 강제로 끝내면 적합 워커도 끝나는지
 - `scripts/verify_fit_cache_key.py` — 적합 캐시 키가 표본을 정하는 것(거래·날짜)을 다 담는지
 - `scripts/verify_macro_store.py` — macro.db 가 없으면 빈 파일을 만들지 않고 시끄럽게 실패하는지, 쓴 값을 그대로 읽는지
+- `scripts/verify_apt_db.py` — apt.db 도 같은지(없으면 `AptDbMissing`, 만드는 것은 `allow_create()` 를 부른 적재 스크립트만)
 - `scripts/verify_lookahead.py` — 지수 예측이 기점 뒤 값(종가·금리)을 바꿔도 그대로인지, 기점 달 안을 바꾸면 달라지는지
 - `scripts/verify_index_effects.py` — 지표 영향의 95% 범위가 합성 참값을 덮는지(300·120개월), 관계가 없을 때 '뚜렷함' 이 드문지, 발표 시차
 - `scripts/verify_short_rules.py` — 단기 기법·패턴 신호가 잘라 낸 계열에서도 같은지(미래를 안 보나), 엿보는 규칙이 걸리는지, 비용·체결, 기저율 범위, 지표가 화면 쪽 `synth.js` 와 같은지
@@ -173,6 +174,8 @@
 - **남은 작업 폴더.** `.claude/` 는 gitignore 라 Grep 도구는 건너뛰지만 `grep -r` 는 들어간다
   — 2026-10-18 에 결과의 절반이 `.claude/wt-*` 의 옛 CLAUDE.md·옛 코드였다. 작업이 끝나면
   워크트리를 치우고, 검진이 남은 것을 `[!]` 로 알린다(지울지는 사람이).
+  **`node_modules` 정션부터 `cmd /c rmdir` 로 끊는다** — `Remove-Item -Recurse` 는 정션을 따라가 본 체크아웃
+  파일을 지운다(2026-12-01 배포가 `'vite' is not recognized` 로 실패했다).
 - **메모리 색인.** `MEMORY.md` 의 한 줄 요약은 본문 파일을 고쳐도 따라가지 않는다.
   메모리를 고치면 색인 줄도 같이 고친다.
 - **스킬.** 두 번 넘게 되풀이한 절차는 `.claude/skills/<이름>/SKILL.md` — 순서·끝난 기준만, 내용은 docs 로.

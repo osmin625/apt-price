@@ -242,6 +242,11 @@ CASES = [
     ("거시 — macro.db 존재 확인을 뺌", "backend/app/core/dbfile.py",
      lambda s: s.replace("        if p is not None and not p.exists():", "        if False:", 1),
      "실제: OperationalError", False, ["-m", "scripts.verify_macro_store"]),
+    # apt.db 도 같은 모양 — 확인을 빼면 없는 경로를 열 때 빈 파일이 생긴다. 워크트리에 그렇게 생긴 4KB 파일로
+    # 머지 관문이 'no such table: trades' 에 막힌 적이 있다(app/core/db.py).
+    ("apt.db — 존재 확인을 뺌", "backend/app/core/db.py",
+     lambda s: s.replace("    if _APT is not None and not _create_ok and not _APT.exists():", "    if False:", 1),
+     "그때 빈 파일을 만들지 않는다 — 있음", False, ["-m", "scripts.verify_apt_db"]),
     # 지수 예측이 미래를 보는 두 모양 — 학습에 끝이 기점 너머인 수익률을 넣음, 지금 변동성을
     # 다음 달에서 읽음. 둘 다 백테스트 점수를 좋게 만들 뿐 오류를 내지 않는다(app/stock/forecast.py).
     ("주식 — 학습 범위가 기점을 넘음", "backend/app/stock/forecast.py",

@@ -44,7 +44,7 @@ from sqlalchemy import select  # noqa: E402
 
 from app.realestate import pricing  # noqa: E402
 from app.core.config import BASE_DIR  # noqa: E402
-from app.core.db import SessionLocal, engine  # noqa: E402
+from app.core.db import SessionLocal, allow_create, engine  # noqa: E402
 from app.realestate.models import (  # noqa: E402
     Base,
     Complex,
@@ -275,6 +275,8 @@ def seed(months: int, reset: bool, recreate: bool, seed_value: int, use_tmap: bo
         # 몇 초면 재생성되므로 PoC에서는 이게 정답이다.
         print("스키마 재생성 (drop_all → create_all)")
         Base.metadata.drop_all(engine)
+    # 처음부터 만드는 스크립트라 apt.db 가 없어도 된다(app/core/db.py — 없으면 다른 곳은 실패한다).
+    allow_create()
     Base.metadata.create_all(engine)
 
     with SessionLocal() as db:
