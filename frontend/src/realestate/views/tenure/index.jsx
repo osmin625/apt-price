@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../../../api'
 import Hint from '../../../shared/Hint'
 import Card from '../../../shared/Card'
+import ErrorState from '../../../shared/ErrorState'
+import useApi from '../../../shared/useApi'
 import { BuyVsJeonse, Cost, EmpBar, PriceBar, scaleRows } from './Cost'
 import { Order } from './Order'
 import { Prices } from './Prices'
@@ -27,33 +29,30 @@ import { RentTilt } from './Tilt'
  * 다른 까닭(대출 규제·전세 사기·입주 물량)이 같이 움직였을 수 있다 — 호버에 적는다.
  */
 export default function TenureView() {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState(null)
+  const { data, error, retry } = useApi(() => api.tenureOverview())
   const [ltv, setLtv] = useState(null)
   const [emp, setEmp] = useState(false)
   const [tax, setTax] = useState(null)
   const [price, setPrice] = useState(null)
 
+  // 대출 비율·세율의 처음 값은 응답이 정한다. 사용자가 바꾼 뒤에는 다시 받아도 덮지 않는다.
   useEffect(() => {
-    let alive = true
-    api
-      .tenureOverview()
-      .then((d) => {
-        if (!alive) return
-        setData(d)
-        setLtv(d.ltv)
-        setTax(d.employee?.tax?.[0] ?? 0)
-      })
-      .catch((e) => alive && setError(e))
-    return () => {
-      alive = false
-    }
-  }, [])
+    if (!data || ltv != null) return
+    setLtv(data.ltv)
+    setTax(data.employee?.tax?.[0] ?? 0)
+  }, [data])
 
-  if (error || (data && !data.available)) {
+  if (error) {
     return (
       <Card title="매매·전세·월세">
-        <p className="empty">{error ? error.message : data.note}</p>
+        <ErrorState error={error} onRetry={retry} />
+      </Card>
+    )
+  }
+  if (data && !data.available) {
+    return (
+      <Card title="매매·전세·월세">
+        <p className="empty">{data.note}</p>
       </Card>
     )
   }
