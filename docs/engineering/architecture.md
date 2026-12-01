@@ -132,6 +132,7 @@ backend/
     verify_stock_facts.py   12개월 이익(4분기 차·고쳐진 값·빠진 분기)·베타·실제 12개월 합 = 10-K 연간 값
     verify_picks.py         종목 비교 — DCF 표·역 DCF·기준 판정의 '모름'·시장 몫 빼기·화면과 기법 목록 짝·미래 재무를 안 보는지
     verify_charts.py        차트 탭 — 목록 id·단기 매매 연결·그림 선 길이·지표 12개 = 파이썬 식·지그재그가 꺾이는지
+    verify_guide.py         집 구하기 탭 — 결정·링크 목록 필드·정적 탭·정책 숫자 · probe_guide_links.py 는 링크가 사는지(손으로)
     verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기 · probe_report_links.py 는 링크가 사는지(손으로)
     verify_valuation.py     지수 평가가 미래(발표 시차 포함)를 안 보는지·범위가 5% 안팎인지·CAPE 가 실러 열과 같은지
     export_static.py        정적 사이트용 스냅샷
