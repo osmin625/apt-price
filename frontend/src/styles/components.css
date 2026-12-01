@@ -430,11 +430,18 @@ td[data-tone='bad'] { color: var(--critical); font-weight: 600; }
 .tn-emp label { display: flex; align-items: center; gap: 6px; }
 .tn-emp select { font: inherit; }
 .swatch.is-dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 6px); height: 3px !important; vertical-align: 3px !important; }
+.tn-now .swatch, .tn-lows .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
 .ix-dir > span:first-child { font-weight: 600; }
 .badge.is-muted { color: var(--text-muted); }
+/* 보고서 탭(stock/views/ReportView.jsx) — 원문으로 나가는 단추. 배지 꼴이되 강조색이라 누를 수 있는 것이 보인다. */
+.badge.rp-out { margin-left: auto; text-decoration: none; border-color: var(--accent); color: var(--accent); }
+.tq-perf tr.tq-here td {
+  font-weight: 600;
+}
 .tq-perf td:first-child { white-space: nowrap; }
 .badge.is-close, .badge.is-index { border-color: var(--series-3); color: var(--series-3); }
 .tq-list li + li { margin-top: 2px; }
+.ex-legend .swatch { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; }
 .rf-row > b { text-align: right; font-variant-numeric: tabular-nums; }
 /* 범례 — 카드 색이 무엇을 뜻하는지 격자 바로 위에서 말한다. */
 .heat-legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--fs-xs); color: var(--text-secondary); }

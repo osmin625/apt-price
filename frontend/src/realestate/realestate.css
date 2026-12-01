@@ -183,7 +183,6 @@ tr.is-deleting td { opacity: 0.4; }
 .tn-emp .tn-price { width: 72px; font: inherit; padding: 2px 4px; }
 .tn-emp .link-btn { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-xs); color: var(--accent);
   cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.tn-now .swatch, .tn-lows .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
 .rg-tile .rg-then { font-size: var(--fs-2xs); color: var(--text-secondary); margin-top: 3px; }
 
 /* 거시 탭 '요인별로 나누면' — 가운데 0 에서 좌우로 뻗는 막대(오름 초록 · 내림 빨강, 화면 공통 규칙).
