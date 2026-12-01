@@ -13,11 +13,11 @@ import { topicFor } from '../topics/registry'
 import ChartLink from '../../shared/ChartLink'
 
 /**
- * 공급 분석 — 적정 공급량과 실제 공급을 견준다.
+ * 공급 탭 — 적정 공급량과 실제 공급을 견준다.
  *
  * ## 왜 가격 탭과 따로인가
  *
- * 가격 분석은 **값이 어떻게 움직였나**를 보고, 여기는 **왜 그렇게 될 수밖에
+ * 시군구 가격은 **값이 어떻게 움직였나**를 보고, 여기는 **왜 그렇게 될 수밖에
  * 없었나**를 본다. 공급은 2~3년 전에 정해져서 지금 나타나므로, 가격 추이와 같은
  * 축에 놓으면 둘 다 안 읽힌다.
  *
@@ -64,7 +64,7 @@ export default function SupplyView() {
   if (error) {
     return (
       <section className="card">
-        <h2>공급 분석</h2>
+        <h2>적정 대비 공급</h2>
         <p className="empty">{error.message}</p>
       </section>
     )
@@ -72,7 +72,7 @@ export default function SupplyView() {
   if (!data) {
     return (
       <section className="card">
-        <h2>공급 분석</h2>
+        <h2>적정 대비 공급</h2>
         <p className="empty">공급 통계를 불러오는 중…</p>
       </section>
     )
@@ -197,12 +197,12 @@ export default function SupplyView() {
         </div>
       </section>
 
-      {/* 미분양·적정 대비 공급은 거시 분석에도 요인이 있다(미분양 · 공급). 어디서
+      {/* 미분양·적정 대비 공급은 거시 탭에도 요인이 있다(미분양 · 공급). 어디서
           열든 같은 주제 창이다 — realestate/topics/registry.js. */}
       {open?.kind === 'unsold' && (
         <TopicModal topic={topicFor('supply', 'unsold')} onClose={() => setOpen(null)} />
       )}
-      {/* 적정 대비 공급은 거시 분석의 '공급' 요인과 같은 데이터다 — 어디서 열든 같은 주제 창. */}
+      {/* 적정 대비 공급은 거시 탭의 '공급' 요인과 같은 데이터다 — 어디서 열든 같은 주제 창. */}
       {open?.kind === 'balance' && (
         <TopicModal topic={topicFor('supply', 'balance', { region: open.r.sgg_cd })}
                     onClose={() => setOpen(null)} />

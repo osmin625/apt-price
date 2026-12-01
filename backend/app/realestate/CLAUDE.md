@@ -25,7 +25,7 @@
 | | 거시 요인을 합친 모델 — 반영 분해(방향 고정)를 바꾸거나, 걷은 예측을 다시 세우려 한다 | [analysis/macro-model.md](../../../docs/analysis/macro-model.md) |
 | | 매매·전세·월세 탭(같은 집 월 비용·금리와 세 가격·월세 쏠림·순서)을 건드린다 | [analysis/tenure.md](../../../docs/analysis/tenure.md) |
 
-탭 id 와 화면 이름이 어긋난 곳(`macro` 가 '가격 분석' 이다), 단지 안의 동과 법정동처럼
+탭 id 와 화면 이름이 어긋난 곳(`macro` 가 '시군구 가격' 이다), 단지 안의 동과 법정동처럼
 헷갈리는 이름은 [용어집](../../../docs/engineering/glossary.md) 에 있다.
 
 ## 합치는 것보다 못 합치는 게 낫다

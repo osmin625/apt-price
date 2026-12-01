@@ -9,7 +9,7 @@ import TimeLines from '../../shared/TimeLines'
 import ChartLink from '../../shared/ChartLink'
 
 /**
- * 거시 분석 — 집값에 닿는 거시 요인이 **지금 어떤 상태인지**, 그리고 **과거에 비슷했던 때
+ * 거시 탭 — 집값에 닿는 거시 요인이 **지금 어떤 상태인지**, 그리고 **과거에 비슷했던 때
  * 그 뒤 집값이 어땠는지**.
  *
  * ## 예측하지 않는다
@@ -55,7 +55,7 @@ export default function RegimeView() {
   if (error) {
     return (
       <section className="card">
-        <h2>거시 분석</h2>
+        <h2>거시 요인</h2>
         <p className="empty">{error.message}</p>
       </section>
     )
@@ -63,7 +63,7 @@ export default function RegimeView() {
   if (!data) {
     return (
       <section className="card">
-        <h2>거시 분석</h2>
+        <h2>거시 요인</h2>
         <p className="empty">거시 요인을 불러오는 중…</p>
       </section>
     )
@@ -164,7 +164,7 @@ const ymText = (ym) => `${ym.slice(0, 4)}.${ym.slice(4)}`
 
 /**
  * 요인 하나 — **콤팩트 카드.** 이름 · 값 · 평균에서 몇 배 · '그때는'. 변환 방식·지역·추정 여부는
- * 호버로. 예전에는 카드마다 미니 차트가 있었고 공급·가격 분석에 집이 있는 요인은 따로 한 줄로
+ * 호버로. 예전에는 카드마다 미니 차트가 있었고 공급·시군구 가격에 집이 있는 요인은 따로 한 줄로
  * 빠져 있었다 — 그림이 없으니 그 구분도 필요 없다(데이터 하나에 **그림** 카드 하나).
  */
 function FactorTile({ f }) {

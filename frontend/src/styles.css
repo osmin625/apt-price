@@ -33,7 +33,7 @@
      stroke 가 무효가 되면 SVG 기본값 none 으로 떨어져 조용히 사라진다.
      파랑·주황과 구분되면서 --good(초록)·--neg(빨강)의 뜻과도 겹치지 않는 청록. */
   --series-3: #1f9e8c;
-  /* 넷째 — 거시 분석 겹친 그림의 금리 그룹. 그룹 넷을 색으로 가르려고 더했다(2026-10-19). */
+  /* 넷째 — 거시 탭 겹친 그림의 금리 그룹. 그룹 넷을 색으로 가르려고 더했다(2026-10-19). */
   --series-4: #8b5cf6;
   /* 그림 위 기간 띠(금리 인상기). 선 색을 가리지 않도록 아주 옅게 — 격자선보다 한 단계 짙다. */
   --band: rgba(139, 92, 246, 0.09);
@@ -139,6 +139,17 @@ header.top p { margin: 0; color: var(--text-secondary); font-size: 13px; }
 .chart-link.is-copied { color: var(--accent); font-size: 11.5px; }
 .card.is-target, .macro-card.is-target { outline: 2px solid var(--accent); outline-offset: 2px; transition: outline-color 0.3s; }
 .tabs button[aria-selected='true'] { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--accent); }
+/* LNB — 묶음 줄(.lnb-groups) 아래 그 묶음의 탭 줄(.lnb-tabs). 둘을 한 덩어리로 위에 붙인다(App.jsx 'LNB').
+   둘째 줄은 첫 줄보다 작고 밑줄 대신 옅은 바탕으로 고른 것을 표시한다 — 밑줄이 두 줄이면 어느 줄이 위계가
+   높은지 안 보였다. 바탕을 칠해야 붙은 채로 아래 카드가 비쳐 보이지 않는다. */
+.lnb { position: sticky; top: 0; z-index: 20; background: var(--page); margin: 20px 0 18px; }
+.lnb .tabs { margin: 0; }
+.lnb-groups button { font-size: 15px; }
+.lnb-tabs { gap: 2px; padding: 6px 0; }
+.lnb-tabs button { font-size: 13px; padding: 5px 12px; border-bottom: none; margin-bottom: 0; }
+.lnb-tabs button[aria-selected='true'] { color: var(--accent); background: var(--series-1-wash); font-weight: 600; }
+/* 그림 링크로 들어와 카드까지 내려갈 때(scrollToChart) 붙은 탭 줄이 카드 머리를 가리지 않게. */
+.card, .macro-card { scroll-margin-top: 96px; }
 /* 넓은 화면에서 문장이 1500px 로 뻗으면 눈이 줄을 잃는다. 숫자·격자는 폭을 다
    쓰고 글줄만 묶는다. 90ch 는 한글 기준 한 줄 45자 안팎이다. */
 .card > p, .card > .sub { max-width: 90ch; }
@@ -261,6 +272,7 @@ tbody tr.clickable { cursor: pointer; }
  *
  *   0~2   카카오 지도 타일·오버레이 (카카오가 정한다)
  *   5~6   마커 강조(호버·선택)
+ *   20    탭 줄(.lnb) — 스크롤해도 위에 붙는다. 지도 타일·마커보다 위, 툴팁·팝업보다 아래
  *   40    차트 툴팁 (.chart-tooltip)
  *   60    주석 팝업 (.hint-pop)
  *
@@ -429,6 +441,7 @@ tr.is-current { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 @media (max-width: 720px) {
   .tabs { -webkit-overflow-scrolling: touch; }
   .tabs button { padding: 9px 11px; }
+  .lnb-tabs button { padding: 5px 10px; }
   .card { padding: 14px; }
   h1 { font-size: 20px; }
   /* 필터는 한 줄에 억지로 넣지 않고 접어 내린다. */
@@ -699,10 +712,10 @@ tr.is-deleting td { opacity: 0.4; }
 .macro-card-body .empty { padding: 18px 0; }
 /* 지금이 저점과 고점 사이 어디인가를 카드 색으로 — **탭 공통**(shared/heat.js).
    0% 쪽(저점)은 파랑, 100% 쪽(고점)은 빨강, 가운데(50%)는 칠하지 않는다. 진하기는
-   가운데에서 얼마나 멀리 갔는가다. 거시 분석 요인 카드, 공급 분석 미분양 카드가 쓰고
-   가격 분석 국면 그림은 같은 색으로 점을 칠한다.
+   가운데에서 얼마나 멀리 갔는가다. 거시 탭 요인 카드, 공급 탭 미분양 카드가 쓰고
+   시군구 가격 국면 그림은 같은 색으로 점을 칠한다.
    **좋다·나쁘다가 아니다** — 미분양이 고점이어도, 금리가 저점이어도 같은 규칙이다.
-   방향(상승·하락 압력)은 거시 분석의 그룹 화살표가 따로 말한다.
+   방향(상승·하락 압력)은 거시 탭의 그룹 화살표가 따로 말한다.
    색은 JSX 가 `--heat-c`·`--heat-mix`·`--heat-edge` 로 넘긴다. 여기 기본값을 두는
    것은 넘기지 않은 카드가 무효 속성으로 조용히 떨어지지 않게 하려는 것이다. */
 :root { --heat-lo: var(--series-1); --heat-hi: var(--neg); }
@@ -711,7 +724,7 @@ tr.is-deleting td { opacity: 0.4; }
   background: color-mix(in srgb, var(--heat-c) var(--heat-mix), var(--surface-1));
   border-left: 4px solid color-mix(in srgb, var(--heat-c) var(--heat-edge), var(--border));
 }
-/* 거시 분석 '지금 상태' — 그림 없는 콤팩트 카드. 바탕·왼쪽 띠는 위치 색(--heat-*). 한 줄에 다섯
+/* 거시 탭 '지금 상태' — 그림 없는 콤팩트 카드. 바탕·왼쪽 띠는 위치 색(--heat-*). 한 줄에 다섯
    장쯤 들어가게 좁게 둔다 — 아홉 요인이 한눈에 들어오는 것이 이 절의 일이다. */
 .rg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 8px; margin-top: 10px; }
 .rg-tile {
@@ -752,7 +765,7 @@ tr.is-deleting td { opacity: 0.4; }
 .swatch.is-dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 6px); height: 3px !important; vertical-align: 3px !important; }
 .tn-now .swatch, .tn-lows .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
 .rg-tile .rg-then { font-size: 11.5px; color: var(--text-secondary); margin-top: 3px; }
-/* 주식 지수 분석 — 지표 카드. 거시 분석 요인 카드(.rg-tile)를 빌리고, 왼쪽 띠를 잰 값의 부호로 칠한다
+/* 주식 지수 분석 — 지표 카드. 거시 탭 요인 카드(.rg-tile)를 빌리고, 왼쪽 띠를 잰 값의 부호로 칠한다
    (+ 초록 · − 빨강 · 뚜렷하지 않으면 무채색, 화면 공통 규칙). 카드 안 띠는 가운데 0 의 작은 막대. */
 .ix-tiles { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
 .ix-tile[role='button'] { cursor: pointer; }
@@ -806,7 +819,7 @@ tr.is-deleting td { opacity: 0.4; }
 .ex-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); margin: 2px 0; }
 .ex-legend .swatch { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; }
 
-/* 거시 분석 '요인별로 나누면' — 가운데 0 에서 좌우로 뻗는 막대(오름 초록 · 내림 빨강, 화면 공통 규칙).
+/* 거시 탭 '요인별로 나누면' — 가운데 0 에서 좌우로 뻗는 막대(오름 초록 · 내림 빨강, 화면 공통 규칙).
    가는 선은 흔들림 폭(부트스트랩 10~90%). 합계 줄(평균·맞춘 값·실제)은 굵게, 위에 선. */
 .rf { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
 .rf-row { display: grid; grid-template-columns: 190px 1fr 92px; align-items: center; gap: 10px; font-size: 12.5px; }
@@ -1107,7 +1120,7 @@ tr.is-deleting td { opacity: 0.4; }
   .guide-quad b { display: block; min-width: 0; margin-bottom: 1px; }
 }
 
-/* 거시 분석 — 정책 사후·비슷했던 시기·과거 국면 */
+/* 거시 탭 — 정책 사후·비슷했던 시기·과거 국면 */
 .rg-after { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 14px; }
 .rg-after-cell {
   flex: 1 1 120px; padding: 8px 10px; border: 1px solid var(--border);
@@ -1148,7 +1161,7 @@ tr.is-deleting td { opacity: 0.4; }
 
 /* ── 주제 창 (topics/TopicModal) ─────────────────────────────────────
    어느 탭에서 열든 같은 창이다. 절마다 어느 탭의 관점인지 제목 옆에 적어, 다른
-   탭에서 열었을 때도 '이건 공급 분석에서 보던 그것' 임을 알 수 있게 한다. */
+   탭에서 열었을 때도 '이건 공급 탭에서 보던 그것' 임을 알 수 있게 한다. */
 .topic-section + .topic-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
 .topic-head { font-size: 14px; margin: 0 0 8px; }
 .topic-since { margin: 4px 0 8px; }
@@ -1190,7 +1203,7 @@ tr.is-deleting td { opacity: 0.4; }
 
 /* 집 구하기 — 단계별 할 일 목록(realestate/views/GuideView.jsx).
    진척 막대는 데이터가 아니라 장식이라 `--accent` 를 쓴다 — 오름·내림의 초록·빨강과 섞이지 않게.
-   이름은 `buy-` 로 시작한다 — `guide-*` 는 가격 분석의 '읽는 법' 이 먼저 쓰고 있어, 처음에 같은 이름을 썼다가
+   이름은 `buy-` 로 시작한다 — `guide-*` 는 시군구 가격의 '읽는 법' 이 먼저 쓰고 있어, 처음에 같은 이름을 썼다가
    그쪽 상자 테두리가 이 목록에 씌워졌다.
    끝낸 단계는 흐리게만 한다. 초록으로 칠하면 화면의 다른 초록('올랐다')과 뜻이 겹친다. */
 .buy-progress { display: flex; align-items: center; gap: 10px; margin: 12px 0 10px; max-width: 520px; }

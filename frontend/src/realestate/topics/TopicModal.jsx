@@ -22,7 +22,7 @@ import Hint from '../../shared/Hint'
  * 빠르지만, 그러면 탭마다 넘기는 것이 달라 창이 다시 갈라진다. 같은 세션 안에서는
  * `load` 가 응답을 기억하므로 두 번째부터는 다시 받지 않는다.
  *
- * `topic`: `topicFor()` 가 돌려준 것. `since`(가격 분석 기간)·`region`(공급 지역)은
+ * `topic`: `topicFor()` 가 돌려준 것. `since`(시군구 가격 기간)·`region`(공급 지역)은
  * 여는 쪽이 넘기는 초기값이다. `hidden`·`onToggle` 을 넘기면 숨긴 시군구를 여는 쪽이
  * 들고 있다 — 창을 닫았다 다시 열어도 끈 선이 꺼져 있다. 예전에는 카드도 선 그림이라 카드의
  * 선까지 같이 꺼졌는데, 카드가 지도가 된 뒤(2026-10-27)로는 창 안에서만 뜻이 있다.
@@ -32,9 +32,9 @@ export default function TopicModal({ topic, onClose, hidden, onToggle }) {
   return (
     <Modal title={title || '불러오는 중'} onClose={onClose} wide>
       {topic.supply && <SupplySection topic={topic} />}
-      {/* 가격 분석 절은 **모든 주제 창**에 둔다. 주제에 지표가 없으면 매매가격지수다
+      {/* 시군구 가격 절은 **모든 주제 창**에 둔다. 주제에 지표가 없으면 매매가격지수다
           (`PRICE_METRIC`) — 공급·요인을 보다가 '그래서 구마다 값은 어떻게 갔나' 를
-          보려고 가격 분석 탭으로 건너가지 않게 한다. */}
+          보려고 시군구 가격 탭으로 건너가지 않게 한다. */}
       <MetricSection topic={topic.metric ? topic : { ...topic, metric: PRICE_METRIC }}
                      fallback={!topic.metric}
                      hidden={topic.metric ? hidden : undefined}
@@ -78,7 +78,7 @@ function SectionHead({ title, from }) {
   )
 }
 
-/* ── 지역별 추이 — 가격 분석 ─────────────────────────────────────────── */
+/* ── 지역별 추이 — 시군구 가격 ─────────────────────────────────────────── */
 const SINCE = [
   ['202401', '최근 3년'],
   ['202001', '최근 7년'],
@@ -108,7 +108,7 @@ function MetricSection({ topic, fallback = false, hidden: hiddenProp, onToggle, 
 
   return (
     <section className="topic-section">
-      <SectionHead title={fallback ? '시군구별 매매가격지수' : '시군구별 추이'} from="가격 분석" />
+      <SectionHead title={fallback ? '시군구별 매매가격지수' : '시군구별 추이'} from="시군구 가격" />
       <div className="field topic-since">
         <label htmlFor={`ts-${topic.id}`}>기간</label>
         <select id={`ts-${topic.id}`} value={since} onChange={(e) => setSince(e.target.value)}>
@@ -143,7 +143,7 @@ function MetricSection({ topic, fallback = false, hidden: hiddenProp, onToggle, 
   )
 }
 
-/* ── 요인 — 거시 분석 ───────────────────────────────────────────────── */
+/* ── 요인 — 거시 탭 ───────────────────────────────────────────────── */
 /* 요인 하나의 추이와, 지금과 비슷한 자리였던 때 그 뒤. '그 뒤 가격과의 관계'(요인 × 그 뒤 12개월
    겹친 그림, 시차별 상관)가 있었는데 2026-10-19 걷었다 — 요인과 매매지수를 견주는 것은 거시
    분석의 '한 그림에' 가 모든 요인을 한꺼번에 한다(ui-log). */
@@ -156,7 +156,7 @@ function FactorSection({ topic, onLabel }) {
 
   return (
     <section className="topic-section">
-      <SectionHead title="지금 위치와 비슷했던 때" from="거시 분석" />
+      <SectionHead title="지금 위치와 비슷했던 때" from="거시" />
       {error && <p className="empty">{error.message}</p>}
       {!data && !error && <p className="empty">불러오는 중</p>}
       {data && !f && <p className="empty">이 요인의 값이 없습니다</p>}
@@ -188,14 +188,14 @@ function FactorSection({ topic, onLabel }) {
   )
 }
 
-/* ── 공급 — 공급 분석 ────────────────────────────────────────────────── */
+/* ── 공급 — 공급 탭 ────────────────────────────────────────────────── */
 function SupplySection({ topic }) {
   const { data, error } = useLoad('supply', () => api.supplyOverview())
   return (
     <section className="topic-section">
       <SectionHead
         title={SUPPLY_TITLE[topic.supply] || topic.supply}
-        from="공급 분석"
+        from="공급"
       />
       {error && <p className="empty">{error.message}</p>}
       {!data && !error && <p className="empty">불러오는 중</p>}
@@ -216,8 +216,8 @@ const SUPPLY_TITLE = {
   balance: '적정 공급 대비 준공',
 }
 
-/* 적정 대비 공급. 공급 분석의 카드와 거시 분석의 '공급' 요인이 같은 데이터라 창도 이것
-   하나다. 지역은 고를 수 있고, 거시 분석에서 열면 그 요인의 지역(경기)이 먼저 선다. */
+/* 적정 대비 공급. 공급 탭의 카드와 거시 탭의 '공급' 요인이 같은 데이터라 창도 이것
+   하나다. 지역은 고를 수 있고, 거시 탭에서 열면 그 요인의 지역(경기)이 먼저 선다. */
 function BalanceDetail({ regions, initial }) {
   const pick = regions.find((r) => r.sgg_cd === initial) || regions.find((r) => r.sgg_cd === '41') || regions[0]
   const [cd, setCd] = useState(pick?.sgg_cd)
@@ -239,7 +239,7 @@ function BalanceDetail({ regions, initial }) {
 }
 
 /* 미분양은 지역마다 자릿수가 달라 한 축에 겹치지 않는다(서울 수천 호, 경기 수만
-   호). 공급 분석 카드가 지역마다 한 장인 것과 같은 이유로 그래프도 지역마다 그린다. */
+   호). 공급 탭 카드가 지역마다 한 장인 것과 같은 이유로 그래프도 지역마다 그린다. */
 function UnsoldDetail({ d }) {
   return (
     <>
@@ -331,7 +331,7 @@ function PipelineDetail({ regions, initial }) {
         ariaLabel={`${REGION_LABEL[r.region] || r.region} 공급 파이프라인`}
       />
       <p className="muted small">
-        착공 몇 달 뒤에 준공으로 이어지는지는 공급 분석의 '2~3년 뒤 입주' 카드가 잽니다.
+        착공 몇 달 뒤에 준공으로 이어지는지는 공급 탭의 '2~3년 뒤 입주' 카드가 잽니다.
       </p>
       <PipeTable r={r} />
     </>
