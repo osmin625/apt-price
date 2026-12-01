@@ -585,7 +585,8 @@ p.cx-rental { margin-top: 10px; }
 .buy-section { scroll-margin-top: 12px; }
 .buy-section-title { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); margin: 22px 0 10px; }
 /* 카드 높이가 항목 수만큼 제각각이라 줄마다 늘이지 않는다(align-items: start). */
-.buy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0 16px; align-items: start; }
+/* 줄 사이는 gap 이 띄운다. 카드가 바깥 여백을 갖던 때 마지막 줄 아래에도 16px 이 있었다 — 그 몫은 격자의 padding 이 맡는다. */
+.buy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; padding-bottom: 16px; align-items: start; }
 .buy-step > h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .buy-step > h2 .chart-link { margin-left: 0; }
 .buy-step-count { margin-left: auto; }

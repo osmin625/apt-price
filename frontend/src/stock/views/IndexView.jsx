@@ -224,7 +224,7 @@ export default function IndexView() {
       <PickCard />
       {data.indices.map((ix) =>
         ix.available ? (
-          <div key={ix.id}>
+          <div key={ix.id} className="stack">
             <EffectCard ix={ix} />
             <ForecastCard ix={ix} />
           </div>
