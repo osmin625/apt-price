@@ -499,7 +499,6 @@ p.cx-rental { margin-top: 10px; }
 .rg-tl-after { margin-left: auto; font-variant-numeric: tabular-nums; }
 /* 정권 머리 — 대책 줄의 왼쪽 선 없이, 묶음 제목처럼. */
 .rg-timeline li.rg-tl-gov { border-left: 0; padding: 4px 8px; font-size: var(--fs-sm); display: flex; align-items: baseline; gap: 8px; }
-.legend.rg-party { margin-top: 2px; }
 .rg-kind { font-size: var(--fs-2xs); padding: 1px 7px; border-radius: 999px; }
 .rg-kind.is-tight { background: color-mix(in srgb, var(--neg) 16%, transparent); color: var(--neg); }
 .rg-kind.is-loose { background: color-mix(in srgb, var(--series-1) 16%, transparent); color: var(--series-1); }
