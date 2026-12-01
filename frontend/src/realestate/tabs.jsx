@@ -1,14 +1,14 @@
 import { STATIC_MAP } from '../api'
 import CompareView from './views/CompareView'
 import GuideView from './views/GuideView'
-import MacroView from './views/MacroView'
+import MacroView from './views/macro'
 import MapView from './views/MapView'
 import MarketView from './views/MarketView'
 import ModelView from './views/ModelView'
 import RankingView from './views/RankingView'
-import RegimeView from './views/RegimeView'
-import SupplyView from './views/SupplyView'
-import TenureView from './views/TenureView'
+import RegimeView from './views/regime'
+import SupplyView from './views/supply'
+import TenureView from './views/tenure'
 import './realestate.css'
 
 /**
