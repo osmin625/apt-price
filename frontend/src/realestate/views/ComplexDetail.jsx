@@ -31,7 +31,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
         <button className="ghost" onClick={onClose} style={{ marginBottom: 12 }}>
           ← 목록으로
         </button>
-        <h2 style={{ fontSize: 18 }}>{cx.name}</h2>
+        <h2 style={{ fontSize: 'var(--fs-lg)' }}>{cx.name}</h2>
         <p className="sub">
           {cx.sgg_name} {cx.umd_nm} · {cx.build_year ?? '—'}년 준공 · 최고 {cx.max_floor ?? '—'}층
         </p>
@@ -47,7 +47,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
           </div>
           <div className="tile">
             <div className="label">입지</div>
-            <div className="value" style={{ fontSize: 18 }}>
+            <div className="value" style={{ fontSize: 'var(--fs-lg)' }}>
               {cx.station_name ?? '정보 없음'}
             </div>
             <div className="note">
@@ -58,7 +58,7 @@ export default function ComplexDetail({ complexId, months, onClose }) {
           </div>
           <div className="tile">
             <div className="label">매물 컨디션</div>
-            <div className="value" style={{ fontSize: 18 }}>
+            <div className="value" style={{ fontSize: 'var(--fs-lg)' }}>
               {cx.age_band}
             </div>
             <div className="note">{cx.build_year ?? '—'}년 준공</div>
@@ -164,7 +164,7 @@ function FragmentRow({ type, open, onToggle }) {
         <td className="num" style={{ fontWeight: 600 }}>
           {fmt(type.stats?.median)}
         </td>
-        <td className="num" style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+        <td className="num" style={{ color: 'var(--text-secondary)', fontSize: 'var(--fs-xs)' }}>
           {fmt(type.stats?.p25)}~{fmt(type.stats?.p75)}
         </td>
         <td className="num">{type.stats?.count}</td>

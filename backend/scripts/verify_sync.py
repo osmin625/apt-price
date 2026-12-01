@@ -737,6 +737,38 @@ def check_css(r: Result) -> None:
                       f"지우다 만 주석으로 보입니다")
     print(f"  CSS {len(css_files)}개 검사 · 깨진 곳 {hits}")
     check_css_vars(r)
+    check_type_scale(r)
+
+
+def check_type_scale(r: Result) -> None:
+    """글자 크기를 토큰(`--fs-*`)이 아니라 맨 px 로 적었나.
+
+    2026-12-01 에 재 보니 CSS 에 서로 다른 글자 크기가 열다섯이었다(9~24px). 11·11.5,
+    12·12.5, 13·13.5 처럼 반 픽셀 차이는 같은 역할을 그때그때 다르게 적은 것이었다.
+    아홉 단으로 접었는데, 막지 않으면 다음 카드가 다시 12px 을 적는다.
+
+    토큰 정의(`--fs-…: 12.5px`)는 당연히 px 이라 건너뛴다. JSX 는 인라인 `style` 의
+    `fontSize: 12` 만 본다 — SVG `<text fontSize="10.5">` 는 표시 속성이라 `var()` 가
+    안 먹어서 예외다(docs/screens/conventions.md '글자 크기는 토큰으로').
+    """
+    header("글자 크기 — 토큰을 거치나")
+    import re as _re
+
+    hits = 0
+    for p in sorted(FRONT.rglob("*.css")):
+        text = _re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"),
+                       p.read_text(encoding="utf-8"), flags=_re.S)
+        for m in _re.finditer(r"(?<![\w-])font-size\s*:\s*([\d.]+px)", text):
+            hits += 1
+            r.bad(f"{p.relative_to(ROOT).as_posix()}:{text[:m.start()].count(chr(10)) + 1} "
+                  f"글자 크기를 {m.group(1)} 로 적었습니다 — `var(--fs-…)` 토큰을 쓰세요")
+    for p in sorted(FRONT.rglob("*.jsx")):
+        text = p.read_text(encoding="utf-8")
+        for m in _re.finditer(r"fontSize:\s*['\"]?[\d.]+", text):
+            hits += 1
+            r.bad(f"{p.relative_to(ROOT).as_posix()}:{text[:m.start()].count(chr(10)) + 1} "
+                  f"인라인 style 의 글자 크기를 숫자로 적었습니다 — `var(--fs-…)` 토큰을 쓰세요")
+    print(f"  맨 px 글자 크기 {hits}곳")
 
 
 def check_css_vars(r: Result) -> None:
