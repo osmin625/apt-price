@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../../api'
 import { fmt, useMeasure, useTooltip } from '../../shared/Charts'
+import Card from '../../shared/Card'
+import ErrorState from '../../shared/ErrorState'
 import Modal from '../../shared/Modal'
 import PanelCard from '../../shared/PanelCard'
 import HeatLegend from '../../shared/HeatLegend'
@@ -10,7 +12,7 @@ import { heatVars, histZ, zText } from '../../shared/heat'
 import { GapLines, isShort } from '../topics/SupplyTables'
 import TopicModal from '../topics/TopicModal'
 import { topicFor } from '../topics/registry'
-import ChartLink from '../../shared/ChartLink'
+import useApi from '../../shared/useApi'
 
 /**
  * 공급 탭 — 적정 공급량과 실제 공급을 견준다.
@@ -45,36 +47,21 @@ const REGION_LABEL = { 서울: '서울', 경기: '경기 전체' }
 const regionName = (r) => REGION_LABEL[r] || r
 
 export default function SupplyView() {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState(null)
+  const { data, error, retry } = useApi(() => api.supplyOverview())
   const [open, setOpen] = useState(null)
 
-  useEffect(() => {
-    let alive = true
-    setError(null)
-    api
-      .supplyOverview()
-      .then((d) => alive && setData(d))
-      .catch((e) => alive && setError(e))
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  if (error) {
+  if (error && !data) {
     return (
-      <section className="card">
-        <h2>적정 대비 공급</h2>
-        <p className="empty">{error.message}</p>
-      </section>
+      <Card title="적정 대비 공급">
+        <ErrorState error={error} onRetry={retry} />
+      </Card>
     )
   }
   if (!data) {
     return (
-      <section className="card">
-        <h2>적정 대비 공급</h2>
+      <Card title="적정 대비 공급">
         <p className="empty">공급 통계를 불러오는 중…</p>
-      </section>
+      </Card>
     )
   }
 
@@ -83,20 +70,17 @@ export default function SupplyView() {
 
   return (
     <>
-      <section className="card">
-        <h2>
-          적정보다 더 지었나, 덜 지었나
-          <Hint
-            wide
-            notes={[
-              '적정 공급 = 가구 증가 + 멸실. 해마다 달라지는 값이라 고정된 목표치를 두지 않습니다. 공급은 2~3년 전에 정해져 지금 나타나므로, 지금 부족하면 그 영향은 몇 해 더 갑니다.',
-              '적정 공급과 준공을 같은 축에 겹쳤습니다. 붉게 칠한 해는 그해 새로 생긴 가구와 없어진 집을 합친 것보다 덜 지은 해, 파랗게 칠한 해는 더 지은 해입니다.',
-              '점선은 해마다의 차이를 더해 온 값입니다(오른쪽 축). 0 아래로 내려가면 그 기간 전체로 덜 지었다는 뜻입니다.',
-              data.note,
-            ]}
-          />
-          <ChartLink id="adequacy" />
-        </h2>
+      <Card
+        title="적정보다 더 지었나, 덜 지었나"
+        hintWide
+        hint={[
+          '적정 공급 = 가구 증가 + 멸실. 해마다 달라지는 값이라 고정된 목표치를 두지 않습니다. 공급은 2~3년 전에 정해져 지금 나타나므로, 지금 부족하면 그 영향은 몇 해 더 갑니다.',
+          '적정 공급과 준공을 같은 축에 겹쳤습니다. 붉게 칠한 해는 그해 새로 생긴 가구와 없어진 집을 합친 것보다 덜 지은 해, 파랗게 칠한 해는 더 지은 해입니다.',
+          '점선은 해마다의 차이를 더해 온 값입니다(오른쪽 축). 0 아래로 내려가면 그 기간 전체로 덜 지었다는 뜻입니다.',
+          data.note,
+        ]}
+        linkId="adequacy"
+      >
         <div className="macro-grid">
           {data.regions.map((r) => (
             <PanelCard
@@ -135,21 +119,18 @@ export default function SupplyView() {
             <AgeBars bands={data.age_pressure.bands} />
           </PanelCard>
         </div>
-      </section>
+      </Card>
 
-      <section className="card">
-        <h2>
-          경기 남부는 얼마나 지어졌나
-          <Hint
-            wide
-            notes={[
-              '공급 통계가 시 단위로 오지 않아, K-apt 의무관리대상 아파트를 경기 남부 구 전수로 받아 사용승인 연도별로 모았습니다.',
-              "위의 '준공' 과는 다른 값입니다 — 소규모 단지와 비아파트가 빠지고, 철거된 단지가 없어 과거일수록 적게 잡힙니다. 적정 공급에서 빼지 않고 추세만 봅니다.",
-              '짝이 되는 가구 증가도 경기도기본통계에서 시 단위로 받아 나란히 두지만 빼지 않습니다 — 가구 증가는 모든 주택 유형의 수요이고, 위 값은 아파트만입니다.',
-            ]}
-          />
-          <ChartLink id="south" />
-        </h2>
+      <Card
+        title="경기 남부는 얼마나 지어졌나"
+        hintWide
+        hint={[
+          '공급 통계가 시 단위로 오지 않아, K-apt 의무관리대상 아파트를 경기 남부 구 전수로 받아 사용승인 연도별로 모았습니다.',
+          "위의 '준공' 과는 다른 값입니다 — 소규모 단지와 비아파트가 빠지고, 철거된 단지가 없어 과거일수록 적게 잡힙니다. 적정 공급에서 빼지 않고 추세만 봅니다.",
+          '짝이 되는 가구 증가도 경기도기본통계에서 시 단위로 받아 나란히 두지만 빼지 않습니다 — 가구 증가는 모든 주택 유형의 수요이고, 위 값은 아파트만입니다.',
+        ]}
+        linkId="south"
+      >
         <div className="macro-grid">
           <PanelCard
             title="경기 남부 아파트 입주 물량"
@@ -159,7 +140,7 @@ export default function SupplyView() {
             <SouthBars d={data.south_supply} />
           </PanelCard>
         </div>
-      </section>
+      </Card>
 
       {open?.kind === 'south' && (
         <Modal title="경기 남부 아파트 입주 물량" onClose={() => setOpen(null)} wide>
@@ -167,18 +148,15 @@ export default function SupplyView() {
         </Modal>
       )}
 
-      <section className="card">
-        <h2>
-          미분양 — 지어 놓고 안 팔린 집
-          <Hint
-            notes={[
-              '공급 지표 가운데 시 단위가 있는 것은 미분양뿐이라, 여기서만 경기 남부를 따로 낼 수 있습니다.',
-              '지역마다 자릿수가 달라 한 축에 겹치지 않고 카드를 나눴습니다.',
-              data.unsold.note,
-            ]}
-          />
-          <ChartLink id="unsold" />
-        </h2>
+      <Card
+        title="미분양 — 지어 놓고 안 팔린 집"
+        hint={[
+          '공급 지표 가운데 시 단위가 있는 것은 미분양뿐이라, 여기서만 경기 남부를 따로 낼 수 있습니다.',
+          '지역마다 자릿수가 달라 한 축에 겹치지 않고 카드를 나눴습니다.',
+          data.unsold.note,
+        ]}
+        linkId="unsold"
+      >
         <HeatLegend>
           카드 색은 지금 미분양이 그 지역의 자기 평균보다 얼마나 위·아래인지입니다. 좋고 나쁨이 아닙니다
         </HeatLegend>
@@ -195,7 +173,7 @@ export default function SupplyView() {
             </PanelCard>
           ))}
         </div>
-      </section>
+      </Card>
 
       {/* 미분양·적정 대비 공급은 거시 탭에도 요인이 있다(미분양 · 공급). 어디서
           열든 같은 주제 창이다 — realestate/topics/registry.js. */}

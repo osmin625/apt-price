@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../../api'
-import ChartLink from '../../shared/ChartLink'
 import { fmt } from '../../shared/Charts'
+import Card from '../../shared/Card'
+import ErrorState from '../../shared/ErrorState'
 import Hint from '../../shared/Hint'
+import useApi from '../../shared/useApi'
 import EffectModal, { spread } from '../components/EffectModal'
 import ForecastCard from '../components/ForecastCard'
 import { usePicked } from '../pick'
@@ -149,29 +151,26 @@ function EffectCard({ ix, stock }) {
   const hzLabel = HZ.find((x) => x.id === hz).label
 
   return (
-    <section className="card">
-      <h2>
-        {stock ? `${stock.label} — 시장 몫을 뺀 수익률과 경제지표` : `${ix.label} — 경제지표와 함께`}
-        <Hint
-          wide
-          notes={[
-            stock
-              ? `${stock.label} 의 월 수익률에서 베타(${fmt(stock.market_beta.value, 2)}, ${ym(stock.market_beta.from)}~${ym(stock.market_beta.to)} ${stock.market_beta.months}달로 맞춤) × SPY 월 수익률을 뺀 것을 이어 붙여, 지수 자리에 넣고 같은 계산을 돌렸습니다. 시장 전체가 움직인 몫을 빼고 이 종목만의 움직임이 지표와 어땠는지를 봅니다.`
-              : null,
-            '정방향·역방향은 상식입니다 — 그 지표가 오를 때 주가가 같이 오른다고(정방향) 또는 내린다고(역방향) 흔히 말하는 쪽입니다. 잰 값이 아니라 잰 값과 견줄 기준이라 손으로 적었습니다. 이유는 카드의 ⓘ 에 있습니다.',
-            '값은 지표가 평소 폭(1년 움직임의 표준편차, 수준으로 보는 지표는 수준의 표준편차)만큼 올랐을 때 지수 수익률이 평균 몇 % 달랐나입니다. 단위가 다른 지표를 같은 길이로 견주려고 평소 폭으로 맞췄습니다.',
-            '띠의 가는 선은 95% 범위입니다. 범위가 0 을 넘지 않으면 초록(+)·빨강(−)이고 상식과 맞는지를 적습니다. 넘으면 회색(뚜렷하지 않음)이고 값이 상식 쪽인지 반대 쪽인지만 덧붙입니다. 한 지수 안의 띠는 같은 자입니다.',
-            '같은 1년: 지표가 움직인 그 1년 동안의 지수. 그 뒤: 지표를 알 수 있게 된 뒤부터의 지수입니다 — 물가·M2·실업률·금융여건지수는 다음 달에야 발표되어 한 달 밀어 셉니다.',
-            '금리·실업률은 1년 변화(%p), 물가·M2·환율은 1년 상승률(%)입니다. 장단기 금리차와 위험·여건(VIX·신용 스프레드·금융여건지수)은 수준 그대로입니다 — 수준 자체가 신호라서입니다.',
-            '연관이지 원인이 아닙니다. 금리가 오른 해에 주가가 내렸어도 경기가 둘을 같이 움직였을 수 있습니다. 지표가 여럿이라 우연히 뚜렷해 보이는 것도 섞일 수 있습니다.',
-            '시기에 따라 다름: 표본을 시간순으로 반 나눠 다시 재면 방향이 다릅니다.',
-            stock
-              ? '종목은 분할·배당을 반영한 수정 종가의 월봉입니다(Alpha Vantage). 짧은 종목일수록 범위가 넓어 뚜렷한 것이 드뭅니다. 카드를 누르면 자세히 봅니다.'
-              : `지수는 현지 통화(${ix.currency})·배당을 뺀 가격 지수의 월말 종가입니다. 카드를 누르면 자세히 봅니다.`,
-          ]}
-        />
-        <ChartLink id={`${ix.id}-effects`} />
-      </h2>
+    <Card
+      title={stock ? `${stock.label} — 시장 몫을 뺀 수익률과 경제지표` : `${ix.label} — 경제지표와 함께`}
+      linkId={`${ix.id}-effects`}
+      hintWide
+      hint={[
+        stock
+          ? `${stock.label} 의 월 수익률에서 베타(${fmt(stock.market_beta.value, 2)}, ${ym(stock.market_beta.from)}~${ym(stock.market_beta.to)} ${stock.market_beta.months}달로 맞춤) × SPY 월 수익률을 뺀 것을 이어 붙여, 지수 자리에 넣고 같은 계산을 돌렸습니다. 시장 전체가 움직인 몫을 빼고 이 종목만의 움직임이 지표와 어땠는지를 봅니다.`
+          : null,
+        '정방향·역방향은 상식입니다 — 그 지표가 오를 때 주가가 같이 오른다고(정방향) 또는 내린다고(역방향) 흔히 말하는 쪽입니다. 잰 값이 아니라 잰 값과 견줄 기준이라 손으로 적었습니다. 이유는 카드의 ⓘ 에 있습니다.',
+        '값은 지표가 평소 폭(1년 움직임의 표준편차, 수준으로 보는 지표는 수준의 표준편차)만큼 올랐을 때 지수 수익률이 평균 몇 % 달랐나입니다. 단위가 다른 지표를 같은 길이로 견주려고 평소 폭으로 맞췄습니다.',
+        '띠의 가는 선은 95% 범위입니다. 범위가 0 을 넘지 않으면 초록(+)·빨강(−)이고 상식과 맞는지를 적습니다. 넘으면 회색(뚜렷하지 않음)이고 값이 상식 쪽인지 반대 쪽인지만 덧붙입니다. 한 지수 안의 띠는 같은 자입니다.',
+        '같은 1년: 지표가 움직인 그 1년 동안의 지수. 그 뒤: 지표를 알 수 있게 된 뒤부터의 지수입니다 — 물가·M2·실업률·금융여건지수는 다음 달에야 발표되어 한 달 밀어 셉니다.',
+        '금리·실업률은 1년 변화(%p), 물가·M2·환율은 1년 상승률(%)입니다. 장단기 금리차와 위험·여건(VIX·신용 스프레드·금융여건지수)은 수준 그대로입니다 — 수준 자체가 신호라서입니다.',
+        '연관이지 원인이 아닙니다. 금리가 오른 해에 주가가 내렸어도 경기가 둘을 같이 움직였을 수 있습니다. 지표가 여럿이라 우연히 뚜렷해 보이는 것도 섞일 수 있습니다.',
+        '시기에 따라 다름: 표본을 시간순으로 반 나눠 다시 재면 방향이 다릅니다.',
+        stock
+          ? '종목은 분할·배당을 반영한 수정 종가의 월봉입니다(Alpha Vantage). 짧은 종목일수록 범위가 넓어 뚜렷한 것이 드뭅니다. 카드를 누르면 자세히 봅니다.'
+          : `지수는 현지 통화(${ix.currency})·배당을 뺀 가격 지수의 월말 종가입니다. 카드를 누르면 자세히 봅니다.`,
+      ]}
+    >
       <div className="seg" role="tablist" aria-label="시점">
         {HZ.map((x) => (
           <button key={x.id} role="tab" aria-selected={x.id === hz} onClick={() => setHz(x.id)}>
@@ -189,7 +188,7 @@ function EffectCard({ ix, stock }) {
       {row && (
         <EffectModal ix={ix} row={row} joint={e.joint} horizonLabel={hzLabel} onClose={() => setPick(null)} />
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -199,12 +198,11 @@ function PickCard() {
   if (!sym) return null
   if (loading || error || !pick || pick.missing || !pick.effects) {
     return (
-      <section className="card">
-        <h2>{pick ? pick.label : '고른 종목'}</h2>
+      <Card title={pick ? pick.label : '고른 종목'}>
         <p className="empty">
           {loading ? '불러오는 중…' : error ? error.message : pick?.missing || '월봉이 짧아 재지 않았습니다'}
         </p>
-      </section>
+      </Card>
     )
   }
   const ix = { id: pick.id, label: `${pick.label}(시장 몫 뺌)`, currency: pick.currency, effects: pick.effects }
@@ -212,23 +210,13 @@ function PickCard() {
 }
 
 export default function IndexView() {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState(null)
+  const { data, error, retry } = useApi(() => api.stockIndices())
 
-  useEffect(() => {
-    let alive = true
-    api.stockIndices().then((d) => alive && setData(d)).catch((e) => alive && setError(e))
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  if (error || !data) {
+  if (!data) {
     return (
-      <section className="card">
-        <h2>지수 분석</h2>
-        <p className="empty">{error ? error.message : '불러오는 중…'}</p>
-      </section>
+      <Card title="지수 분석">
+        {error ? <ErrorState error={error} onRetry={retry} /> : <p className="empty">불러오는 중…</p>}
+      </Card>
     )
   }
   return (
@@ -241,10 +229,9 @@ export default function IndexView() {
             <ForecastCard ix={ix} />
           </div>
         ) : (
-          <section className="card" key={ix.id}>
-            <h2>{ix.label}</h2>
+          <Card key={ix.id} title={ix.label}>
             <p className="empty">일봉이 모자랍니다({ix.n_days}일) — backend 에서 ingest_stock 을 돌리세요.</p>
-          </section>
+          </Card>
         ),
       )}
     </>
