@@ -183,7 +183,6 @@ tr.is-deleting td { opacity: 0.4; }
 .tn-emp .tn-price { width: 72px; font: inherit; padding: 2px 4px; }
 .tn-emp .link-btn { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-xs); color: var(--accent);
   cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.tn-now .swatch, .tn-lows .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
 .stat-tile .rg-then { font-size: var(--fs-2xs); color: var(--text-secondary); margin-top: 3px; }
 
 /* 거시 탭 '요인별로 나누면' — 가운데 0 에서 좌우로 뻗는 막대(오름 초록 · 내림 빨강, 화면 공통 규칙).
@@ -610,6 +609,35 @@ tr.is-deleting td { opacity: 0.4; }
 p.buy-verdict-why { padding-left: 0; }
 .buy-verdict-why a { color: var(--accent); }
 .buy-info ul.buy-verdict-warns { margin-bottom: 8px; }
+/* 꼭·양보 나누기 — 칩 하나를 눌러 돌린다. 꼭은 accent 로 채우고 양보는 점선, 상관없음은 흐린 테두리. */
+.buy-sort { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.buy-sort-chip {
+  font: inherit; font-size: var(--fs-xs); padding: 3px 9px; cursor: pointer; color: var(--text-secondary);
+  border: 1px solid var(--border); border-radius: 999px; background: transparent; display: inline-flex; gap: 4px; align-items: baseline;
+}
+.buy-sort-chip:hover { border-color: var(--accent); }
+.buy-sort-chip b { font-size: var(--fs-3xs); font-weight: 600; }
+.buy-sort-chip.is-must { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface-1)); color: var(--text-primary); }
+.buy-sort-chip.is-must b { color: var(--accent); }
+.buy-sort-chip.is-flex { border-style: dashed; color: var(--text-primary); }
+.buy-sort-read { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.buy-recall .buy-body > * + * { margin-left: 4px; }
+/* 계산 칸 — 입력은 두 열, 결과는 '이름 … 값' 한 줄씩. */
+.buy-calc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 6px 10px; margin-top: 7px; }
+.buy-calc-field { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.buy-calc-input { display: flex; align-items: center; gap: 5px; }
+.buy-calc-input input {
+  font: inherit; font-size: var(--fs-sm); width: 100%; min-width: 0; padding: 4px 7px; color: var(--text-primary);
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); font-variant-numeric: tabular-nums;
+}
+.buy-calc-input input:focus { outline: none; border-color: var(--accent); }
+.buy-calc-unit { white-space: nowrap; font-size: var(--fs-2xs); color: var(--text-muted); }
+.buy-calc-out { list-style: none; margin: 8px 0 0; padding: 8px 11px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface-1)); font-size: var(--fs-xs); }
+.buy-calc-out li { margin: 2px 0; }
+.buy-calc-out li > span { color: var(--text-secondary); }
+.buy-calc-out li.is-strong b { font-size: var(--fs-sm); }
+.buy-calc-out li.is-warn { padding-left: 8px; border-left: 2px solid var(--warning); }
+.buy-calc-out .hint { margin-left: 4px; }
 .buy-multi { margin-left: 6px; font-size: var(--fs-2xs); font-weight: 400; color: var(--text-muted); }
 .buy-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin: 7px 0 0; }
 .buy-option {

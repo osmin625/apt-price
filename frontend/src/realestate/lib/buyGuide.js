@@ -65,6 +65,19 @@
  *   있어(같은 사이트 안에서도 갈렸다) 법제처 원문으로 맞췄다. 분양권·입주권만 가졌던 이력은 원문에 없어 판정하지
  *   않고 확인하라고만 적는다.
  *
+ * ## 읽고 알아서 하라는 항목을 입력으로 (2026-12-01 요청)
+ *
+ * 생애최초 판정(위)과 같은 까닭으로, 앱이 받아서 계산할 수 있는 할 일은 체크 대신 입력 칸으로 바꿨다.
+ *
+ * - **꼭 지킬 조건과 양보할 조건**(`kind: 'sort'`) — 조건 칩을 누를 때마다 꼭 → 양보 → 상관없음으로 돈다. 답은
+ *   `['commute:must', 'floor:flex']` 처럼 저장돼 다른 항목이 `when: { must: ['commute:must'] }` 로 쓸 수 있다.
+ *   매물 선정·임장 단계에 그 목록을 다시 보여 준다(`kind: 'recall'`) — 노트가 말한 '임장에서 흔들리지 않게' 의 실물.
+ * - **현금·월 상환·잔금일**(`kind: 'calc'`) — 숫자·날짜를 받아 합계, 그 월 상환으로 빌릴 수 있는 원금, 현금과 합친
+ *   집값 상한, 잔금일에서 센 기한(취득세·등기 60일, 재산세 납세자, 비과세 2년, 생애최초 3년)을 그 자리에서 낸다.
+ *   받는 것은 사용자의 숫자뿐이다 — 금리·기간도 사용자가 넣는다. 대출 한도(LTV·DSR)는 여전히 계산하지 않고
+ *   '이보다 작으면 그쪽이 상한' 이라고만 적는다. 월급의 30% 는 사용자 노트의 경험칙이다.
+ * - 입력값도 이 브라우저에만 둔다(`buy-guide-inputs-v1`). 소득·현금이라 더욱 서버로 보낼 까닭이 없다.
+ *
  * ## 모양
  *
  * - 항목: `{ id, t: 한 줄, d?: [ⓘ 에 접을 설명], go?: [탭 id, 탭 이름], when? }`
@@ -75,6 +88,10 @@
  *   다른 답과 함께 고를 수 없는 답이다('대출 없이' 와 '정책 대출' 을 같이 고르면 둘 다 틀린 흐름이 나온다).
  * - 단계: `{ id, title, hint?, when?, items }`. 단계 id 는 카드 링크(`#buy-guide/<id>`)도 된다.
  * - 판정: `{ kind: 'verdict', id, short, when? }`. 답이 아니라 앞의 답에서 계산한 결과라 진척에 넣지 않는다.
+ * - 나누기: `{ kind: 'sort', id, short, q, hint?, options: [{ v, label }] }`. 하나라도 나누면 한 것으로 센다.
+ * - 다시 보기: `{ kind: 'recall', id, of: 나누기 id, title }`. 나눈 것이 있을 때만 보이고 진척에 넣지 않는다.
+ * - 계산: `{ kind: 'calc', id, short, q, hint?, when?, fields: [{ k, label, sub?, unit?, type?: 'date', when? }] }`.
+ *   결과는 `calcResult(id, inputs, choices)` 가 낸다 — `{ done, summary, lines: [{ label, value, tone?, note? }] }`.
  */
 
 const D = (o) => ({ kind: 'decision', ...o })
@@ -233,7 +250,17 @@ export const PHASES = [
           },
           { id: 'sit-tax-date', t: '비과세 2년 요건을 채우는 날을 달력에 적는다', when: { horizon: { lo: { gte: 2, lt: 3 } } } },
           { id: 'sit-lease-cycles', t: '가지고 있는 동안의 전세 만기마다 계획을 세운다', when: { purpose: ['invest'], horizon: { hi: { gte: 1 } } } },
-          { id: 'sit-must', t: '꼭 지킬 조건과 양보할 조건을 나눈다', d: ['출퇴근 시간, 학교, 방 수, 층·향 같은 것을 둘로 나눠 적어 두면 임장에서 흔들리지 않는다.'] },
+          {
+            kind: 'sort', id: 'must', short: '조건', q: '무엇을 꼭 지키고 무엇을 양보하나요?',
+            hint: ['칩을 누를 때마다 꼭 → 양보 → 상관없음으로 바뀐다.', '꼭 지킬 것은 매물 선정·임장 단계에 다시 보여 준다. 둘로 나눠 두면 임장에서 흔들리지 않는다.'],
+            options: [
+              { v: 'commute', label: '출퇴근 시간' }, { v: 'station', label: '역까지 걸어서' }, { v: 'school', label: '학교' },
+              { v: 'rooms', label: '방 수' }, { v: 'space', label: '넓이' }, { v: 'new', label: '새 아파트' },
+              { v: 'big', label: '대단지' }, { v: 'floor', label: '층' }, { v: 'facing', label: '향' },
+              { v: 'view', label: '조망' }, { v: 'parking', label: '주차' }, { v: 'quiet', label: '조용함' },
+              { v: 'shops', label: '마트·병원' }, { v: 'park', label: '공원·산책길' }, { v: 'price', label: '가격' },
+            ],
+          },
         ],
       },
       {
@@ -241,8 +268,30 @@ export const PHASES = [
         title: '예산 체크',
         hint: ['원칙은 \'살 수 있는 가장 좋은 집\' 이지만, 상한은 매달 감당할 수 있는 상환액이 정한다.'],
         items: [
-          { id: 'bud-cash', t: '쓸 수 있는 현금을 모두 더한다', d: ['예금, 돌려받을 보증금, 팔 집의 대금, 가족 지원 등. 언제 손에 들어오는지도 같이 적는다 — 계약금·중도금·잔금 날짜에 맞아야 한다.'] },
-          { id: 'bud-monthly', t: '매달 갚을 수 있는 상한을 정한다', d: ['노트의 기준 둘: 보통은 월급의 30% 안팎을 이자·원리금에, 공격적으로는 매달 일정액 저축이 남는 선까지.', '이자만이 아니라 원리금으로 계산한다.'] },
+          {
+            kind: 'calc', id: 'cash', short: '현금', q: '쓸 수 있는 현금은 얼마인가요?',
+            hint: ['언제 손에 들어오는지도 같이 본다 — 계약금·중도금·잔금 날짜에 맞아야 한다.', '단위는 만 원이다. 1억이면 10000.'],
+            fields: [
+              { k: 'savings', label: '예금·적금·투자', unit: '만 원' },
+              { k: 'deposit', label: '돌려받을 보증금', unit: '만 원', when: { home: ['rent'] } },
+              { k: 'sale', label: '팔 집에서 남는 돈', sub: '매도가 − 그 집 대출 − 양도세', unit: '만 원', when: { home: ['own'] } },
+              { k: 'family', label: '가족 지원', sub: '증여세를 따로 본다', unit: '만 원' },
+            ],
+          },
+          {
+            kind: 'calc', id: 'monthly', short: '월 상환', q: '매달 얼마까지 갚을 수 있나요?',
+            hint: [
+              '노트의 기준 둘: 보통은 월급의 30% 안팎을 원리금에, 공격적으로는 매달 일정액 저축이 남는 선까지. 직접 정한 상한이 있으면 그것을 쓴다.',
+              '금리와 기간을 넣으면 그 월 상환으로 빌릴 수 있는 원금을 원리금균등·거치 없이로 계산한다.',
+              '은행의 대출 한도(LTV·DSR)는 계산하지 않는다. 그 한도가 이보다 작으면 그쪽이 상한이다 — 사전 심사로 본다.',
+            ],
+            fields: [
+              { k: 'income', label: '세후 월 소득', sub: '부부면 합쳐서', unit: '만 원' },
+              { k: 'cap', label: '직접 정한 월 상한', sub: '비우면 소득의 30%', unit: '만 원' },
+              { k: 'rate', label: '대출 금리', unit: '% (연)' },
+              { k: 'years', label: '갚는 기간', unit: '년' },
+            ],
+          },
           { id: 'bud-compare', t: '대출 상품을 견준다 — 정책·회사·시중은행', d: ['금리, 한도, 상환 기간, 거치 기간, 자격 요건, 중도상환수수료를 표로 놓고 본다.'] },
           D({
             id: 'loan', short: '대출', q: '어떤 대출을 쓰나요?', multi: true,
@@ -387,6 +436,7 @@ export const PHASES = [
         id: 'listing',
         title: '매물 선정',
         items: [
+          { kind: 'recall', id: 'must-listing', of: 'must', title: '내 조건' },
           { id: 'lst-size', t: '세대수가 큰 단지를 우선한다', d: ['노트의 기준은 500세대 이상. 거래가 잦아 시세가 분명하고 팔기 쉽다.'] },
           { id: 'lst-rooms', t: '작아도 방 2개 이상', d: ['방 1개짜리는 주변 빌라·오피스텔과 경쟁해 가격이 잘 오르지 않는다.'] },
           { id: 'lst-station', t: '역까지 걸어서 갈 수 있는지' },
@@ -401,6 +451,7 @@ export const PHASES = [
         id: 'visit',
         title: '임장',
         items: [
+          { kind: 'recall', id: 'must-visit', of: 'must', title: '임장에서 볼 내 조건' },
           { id: 'vis-twice', t: '평일·주말, 낮·밤에 두 번 이상 가 본다', d: ['출퇴근 시간 교통, 밤 소음, 주차 사정은 한 번으로 안 보인다.'] },
           { id: 'vis-agents', t: '중개사무소 여러 곳에서 시세와 분위기를 듣는다', d: ['급매가 있는지, 최근 거래가 왜 그 값이었는지, 매도인이 왜 파는지 묻는다.'] },
           { id: 'vis-leak', t: '누수·결로·곰팡이를 본다', d: ['천장·베란다·욕실 주변 얼룩, 아래층에 물 샌 흔적이 있었는지 묻는다.'] },
@@ -524,7 +575,11 @@ export const PHASES = [
           { id: 'cls-loan', t: '대출을 신청하고 실행일을 잔금일에 맞춘다', when: { loan: ['policy', 'company', 'bank', 'extra'] }, d: ['심사에 몇 주 걸린다. 늦어도 잔금 한 달 전에 신청한다.'] },
           { id: 'cls-deadline', t: '정책·회사 대출의 신청 기한을 확인한다', when: { loan: ['policy', 'company'] }, d: ['잔금일보다 한 달 이상 앞서 신청해야 하는 상품이 있다. 놓치면 그 대출은 못 쓴다.'] },
           { id: 'cls-limit', t: '은행 이체 한도를 늘린다', d: ['하루 이체 한도가 잔금보다 작으면 당일에 못 보낸다. 증액은 은행 방문이 필요할 수 있다.'] },
-          { id: 'cls-tax-date', t: '재산세 기준일(6월 1일)을 보고 잔금일을 정한다', d: ['6월 1일에 소유자인 사람이 그해 재산세를 낸다. 잔금일이 그 날을 넘는지에 따라 납세자가 바뀐다.'] },
+          {
+            kind: 'calc', id: 'closing', short: '잔금일', q: '잔금일은 언제인가요?',
+            hint: ['정하기 전이면 후보 날짜를 넣어 본다 — 6월 1일을 사이에 두고 그해 재산세를 누가 내는지가 바뀐다.', '기한은 잔금일을 취득일로 보고 센다. 등기를 먼저 했으면 그날이 취득일이다.'],
+            fields: [{ k: 'date', label: '잔금일', type: 'date' }],
+          },
           D({
             id: 'registrar', short: '등기', q: '등기는 누가 하나요?',
             options: [
@@ -732,9 +787,134 @@ export function applies(when, choices) {
 }
 
 /** 사람이 정하는 칸 — 고르는 갈림길과 기간. 체크 항목이 아니다. */
-export const isChoice = (it) => it.kind === 'decision' || it.kind === 'range'
-/** 앞의 답에서 계산한 판정 — 고르지도 체크하지도 않는다. */
-export const isVerdict = (it) => it.kind === 'verdict'
+export const isChoice = (it) => it.kind === 'decision' || it.kind === 'range' || it.kind === 'sort'
+/** 앞의 답에서 계산한 판정·다시 보기 — 고르지도 체크하지도 않는다. 진척에 넣지 않는다. */
+export const isVerdict = (it) => it.kind === 'verdict' || it.kind === 'recall'
+/** 숫자·날짜를 받는 칸. 답(`choices`)이 아니라 입력(`inputs`)에 둔다. */
+export const isCalc = (it) => it.kind === 'calc'
+
+/** 만 원 → '1억 2,000만 원'. 소수는 만 원 아래에서 버린다. */
+export function won(man) {
+  const n = Math.round(man)
+  if (!Number.isFinite(n)) return ''
+  const eok = Math.floor(Math.abs(n) / 10000)
+  const rest = Math.abs(n) % 10000
+  const sign = n < 0 ? '−' : ''
+  if (!eok) return rest ? `${sign}${rest.toLocaleString('ko-KR')}만 원` : '0원'
+  return `${sign}${eok}억${rest ? ` ${rest.toLocaleString('ko-KR')}만` : ''} 원`
+}
+
+const DAY = 86400000
+const parseDate = (s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '')
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null
+}
+const addYears = (d, y) => new Date(d.getFullYear() + y, d.getMonth(), d.getDate())
+const WEEK = '일월화수목금토'
+export const dateText = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} (${WEEK[d.getDay()]})`
+
+const num = (x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null)
+const fieldLive = (f, choices) => applies(f.when, choices)
+
+/** 쓸 수 있는 현금 합계(만 원) — 지금 답에서 보이는 칸만 더한다. 하나도 안 넣었으면 null. */
+function cashTotal(inputs, choices) {
+  const v = inputs.cash || {}
+  const fs = CALCS.cash.fields.filter((f) => fieldLive(f, choices) && num(v[f.k]) !== null)
+  return fs.length ? fs.reduce((a, f) => a + v[f.k], 0) : null
+}
+
+/**
+ * 월 상환으로 빌릴 수 있는 원금(만 원) — 원리금균등, 거치 없이. 연 금리 rate(%)·years 년.
+ * 금리 0 이면 그냥 곱이다(0 으로 나누지 않게).
+ */
+export function principalFor(monthly, rate, years) {
+  const n = Math.round(years * 12)
+  const r = rate / 1200
+  if (!(n > 0)) return null
+  return r > 0 ? (monthly * (1 - (1 + r) ** -n)) / r : monthly * n
+}
+
+/** 계산 칸의 결과 — `{ done, summary, lines }`. 넣은 것이 없으면 null. */
+export function calcResult(id, inputs, choices, today = new Date()) {
+  const v = inputs[id] || {}
+  if (id === 'cash') {
+    const sum = cashTotal(inputs, choices)
+    if (sum === null) return null
+    return { done: true, summary: won(sum), lines: [{ label: '쓸 수 있는 현금', value: won(sum), strong: true }] }
+  }
+  if (id === 'monthly') {
+    const income = num(v.income)
+    const cap = num(v.cap) ?? (income !== null ? income * 0.3 : null)
+    if (cap === null) return null
+    const lines = [{ label: num(v.cap) !== null ? '매달 갚을 상한(직접 정함)' : '매달 갚을 상한(소득의 30%)', value: won(cap), strong: true }]
+    const p = num(v.rate) !== null && num(v.years) ? principalFor(cap, v.rate, v.years) : null
+    let summary = `월 ${won(cap)}`
+    if (p !== null) {
+      lines.push({ label: `그 상한으로 빌릴 수 있는 원금(${v.years}년·연 ${v.rate}%)`, value: won(p), strong: true })
+      summary += ` · 원금 ${won(p)}`
+      const cash = cashTotal(inputs, choices)
+      if (cash !== null) {
+        const top = cash + p
+        lines.push({ label: '현금과 합친 집값 상한', value: won(top), note: '부대비용(취득세·중개보수·이사비 등)을 빼기 전이다.' })
+        const first = (choices.first || [])[0]
+        if (first === 'never' || first === 'small') {
+          const capWon = FH.priceCap * 10000
+          lines.push({
+            label: '생애최초 감면 집값 기준',
+            value: top <= capWon ? `${FH.priceCap}억 원 안` : `${FH.priceCap}억 원을 넘을 수 있다`,
+            tone: top <= capWon ? undefined : 'warn',
+            note: '예산 상한으로 본 것이다. 실제 집값은 내 상황의 \'집값\' 에 답한다.',
+          })
+        }
+      } else {
+        lines.push({ label: '현금과 합친 집값 상한', value: '현금을 넣으면 나온다' })
+      }
+    } else {
+      lines.push({ label: '빌릴 수 있는 원금', value: '금리와 기간을 넣으면 나온다' })
+    }
+    return { done: true, summary, lines }
+  }
+  if (id === 'closing') {
+    const d = parseDate(v.date)
+    if (!d) return null
+    const june1 = new Date(d.getFullYear(), 5, 1)
+    const mine = d <= june1
+    const lines = [
+      { label: '취득세 신고·납부, 소유권 이전 등기', value: `${dateText(new Date(d.getTime() + 60 * DAY))}까지`, note: '잔금일부터 60일. 마지막 날이 주말·공휴일이면 그다음 평일까지다. 보통 잔금 당일 법무사가 접수한다.' },
+      {
+        label: `${d.getFullYear()}년 재산세`,
+        value: mine ? '내가 낸다' : '매도인이 낸다',
+        note: mine ? '6월 1일에 내가 소유자다. 잔금을 6월 2일 이후로 미루면 그해 재산세는 매도인이 낸다.' : '6월 1일에 매도인이 소유자다. 다음 해부터 내가 낸다.',
+      },
+      { label: '1주택 비과세 보유 2년', value: `${dateText(addYears(d, 2))}부터`, note: '보유 기간은 잔금일과 등기일 중 빠른 날부터 센다. 거주 요건이 붙는 지역은 따로 본다.' },
+    ]
+    if ((choices.firstHome || [])[0] === 'yes') {
+      lines.push({ label: `생애최초 감면 ${FH.keepYears}년`, value: `${dateText(addYears(d, FH.keepYears))}까지 팔거나 세를 놓지 않는다`, tone: 'warn' })
+    }
+    if (d < new Date(today.getFullYear(), today.getMonth(), today.getDate())) {
+      lines.unshift({ label: '이 날짜는 지났다', value: '후보 날짜라면 앞으로의 날을 넣는다', tone: 'warn' })
+    }
+    return { done: true, summary: dateText(d), lines }
+  }
+  return null
+}
+
+/** 저장된 입력을 거른다 — 사라진 칸·숫자 아닌 값·날짜 모양이 아닌 값을 버린다. */
+export function cleanInputs(obj) {
+  const out = {}
+  for (const [id, vals] of Object.entries(obj || {})) {
+    const c = CALCS[id]
+    if (!c || !vals || typeof vals !== 'object') continue
+    const keep = {}
+    for (const f of c.fields) {
+      const x = vals[f.k]
+      if (f.type === 'date' ? parseDate(x) : num(x) !== null) keep[f.k] = x
+    }
+    if (Object.keys(keep).length) out[id] = keep
+  }
+  return out
+}
 
 /**
  * 생애최초 감면 판정 — `{ state: 'yes'|'no'|'unknown', reasons, need, warns }`, 물을 것이 없으면 null.
@@ -798,7 +978,12 @@ const allEntries = () =>
   PHASES.flatMap((p) => p.steps.flatMap((s) => s.items.map((it) => ({ it, step: s, phase: p }))))
 
 /** 모든 항목 id — 저장된 체크 중 사라진 항목을 거를 때 쓴다. */
-export const ALL_ITEM_IDS = allEntries().filter((e) => !isChoice(e.it) && !isVerdict(e.it)).map((e) => e.it.id)
+export const ALL_ITEM_IDS = allEntries()
+  .filter((e) => !isChoice(e.it) && !isVerdict(e.it) && !isCalc(e.it))
+  .map((e) => e.it.id)
+
+/** 계산 칸 id → 정의. */
+const CALCS = Object.fromEntries(allEntries().filter((e) => isCalc(e.it)).map((e) => [e.it.id, e.it]))
 
 /** 갈림길 id → 저장된 답을 걸러 주는 함수 — 사라진 답·범위 밖 기간을 버린다. */
 export const CLEANERS = Object.fromEntries(
@@ -808,6 +993,10 @@ export const CLEANERS = Object.fromEntries(
       if (it.kind === 'range') {
         const ok = (x) => Number.isInteger(x) && x >= it.min && x <= it.max
         return [it.id, (vs) => (vs.length === 2 && ok(vs[0]) && ok(vs[1]) && vs[0] <= vs[1] ? vs : [])]
+      }
+      if (it.kind === 'sort') {
+        const live = new Set(it.options.flatMap((o) => [`${o.v}:must`, `${o.v}:flex`]))
+        return [it.id, (vs) => vs.filter((v) => live.has(v))]
       }
       const live = new Set(it.options.map((o) => o.v))
       return [it.id, (vs) => vs.filter((v) => live.has(v))]
