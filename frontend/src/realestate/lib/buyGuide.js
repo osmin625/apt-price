@@ -50,6 +50,21 @@
  * 노트의 경험칙(세대수 500, 인구의 0.5%, 월급의 30%)뿐이다. 앞의 것도 법이 바뀌면 바뀌므로 화면 머리
  * ⓘ 에 그렇게 적었다.
  *
+ * ## 예외 하나 — 생애최초 감면은 판정한다 (2026-12-01 요청)
+ *
+ * 처음에는 '생애최초 감면·대출 요건을 확인한다' 를 체크 항목으로 두었다. 사용자가 '문구만 읽고 알아서 하라'
+ * 대신 답을 모아 대상인지 **판정해** 달라고 했다. 판정하려면 선(집값 상한·감면 한도·추징 기간)이 있어야 해서,
+ * 그 숫자를 `FIRST_HOME` 한 곳에만 두고 화면에는 조문과 확인한 날을 같이 보인다. 적용 기한(`until`)이 지나면
+ * 판정을 '모름' 으로 내린다 — 법이 연장됐는지 모르는 채 '대상' 이라고 말하지 않게.
+ *
+ * - 답 셋으로 판정한다 — 목적(실거주여야 한다), 본인·배우자 주택 이력, 집값. 판정은 `firstHomeVerdict` 가 하고,
+ *   그 결과는 `withDerived` 가 `firstHome: ['yes' | 'no']` 로 답에 섞어 다른 항목의 `when` 이 쓴다.
+ * - 기간·세입자는 판정을 바꾸지 않고 **추징 경고**만 붙인다. 짧게 잡은 기간이 3년 미만이거나 세입자를 그대로
+ *   두면, 대상이어도 감면받은 세금을 다시 낼 수 있다.
+ * - 2026 개정에서 '취득 3개월 안 전입' 과 '3개월 안 추가 취득' 추징이 빠졌다. 인터넷에는 옛 안내가 많이 남아
+ *   있어(같은 사이트 안에서도 갈렸다) 법제처 원문으로 맞췄다. 분양권·입주권만 가졌던 이력은 원문에 없어 판정하지
+ *   않고 확인하라고만 적는다.
+ *
  * ## 모양
  *
  * - 항목: `{ id, t: 한 줄, d?: [ⓘ 에 접을 설명], go?: [탭 id, 탭 이름], when? }`
@@ -59,9 +74,25 @@
  *   options: [{ v, label, sub?, only?, warn?: { when, t }, info?: [문장 | { t, d }] }] }`. `only` 는 여럿 고르는 갈림길에서
  *   다른 답과 함께 고를 수 없는 답이다('대출 없이' 와 '정책 대출' 을 같이 고르면 둘 다 틀린 흐름이 나온다).
  * - 단계: `{ id, title, hint?, when?, items }`. 단계 id 는 카드 링크(`#buy-guide/<id>`)도 된다.
+ * - 판정: `{ kind: 'verdict', id, short, when? }`. 답이 아니라 앞의 답에서 계산한 결과라 진척에 넣지 않는다.
  */
 
 const D = (o) => ({ kind: 'decision', ...o })
+
+/**
+ * 생애최초 주택 구입 취득세 감면의 선 — 위 '예외 하나' 를 보라. 법이 바뀌면 여기와 `checked` 를 고친다.
+ * 300만 원 한도(아파트가 아닌 소형 공동주택·인구감소지역)는 이 탭이 다루는 아파트에 해당하지 않아 뺐다.
+ */
+export const FIRST_HOME = {
+  law: '지방세특례제한법 제36조의3',
+  checked: '2026-12-01', // 법제처 원문을 본 날
+  until: '2028-12-31', // 이날 취득분까지 감면
+  priceCap: 12, // 억 원 — 취득 당시 가액
+  limit: 200, // 만 원 — 산출세액에서 빼는 한도. 그보다 적으면 면제
+  keepYears: 3, // 취득일부터 이 안에 팔거나 증여하거나 세를 놓으면 추징
+  leaseGrace: 1, // 세입자를 넘겨받고 남은 임대차가 이 안이면 그 만료일부터 keepYears 를 센다
+}
+const FH = FIRST_HOME
 
 export const PHASES = [
   {
@@ -95,34 +126,6 @@ export const PHASES = [
           }),
           { id: 'sit-gap-risk', t: '전세가가 떨어져도 보증금을 돌려줄 여유를 계산한다', when: { purpose: ['invest'] } },
           { id: 'sit-tax-multi', t: '집이 늘었을 때의 세금을 미리 계산한다', when: { purpose: ['invest'] }, d: ['취득세 중과 여부, 종합부동산세, 양도세 중과를 세무사와 함께 본다. 기준이 자주 바뀐다.'] },
-          {
-            kind: 'range', id: 'horizon', short: '기간', when: { purpose: ['live', 'invest'] },
-            q: { live: '얼마나 살 건가요?', invest: '얼마나 가지고 있을 건가요?' },
-            ends: { live: ['원하는 기간', '가장 길게'], invest: ['짧으면', '길면'] },
-            min: 1, max: 15, start: [3, 6],
-            hint: [
-              '짧은 쪽은 \'일찍 팔게 될 때 무엇이 걸리나\', 긴 쪽은 \'그때까지 무엇을 기다릴 수 있나\' 를 정한다.',
-              '15년은 15년 넘게로 본다. 그 뒤로는 고려할 것이 거의 같다.',
-            ],
-            notes: [
-              { when: { horizon: { lo: { lt: 2 } } }, tone: 'warn', t: '2년 안에 팔면 양도세가 무겁고 1주택 비과세를 받을 수 없다.', d: ['보유 기간이 짧을수록 높은 세율이 붙는다. 취득세·중개보수·이사비까지 더하면 그 기간에는 사는 것보다 전세가 나을 수 있다.'], go: ['tenure', '매매·전세·월세'] },
-              { when: { horizon: { lo: { gte: 2, lt: 3 } } }, t: '1주택 비과세의 2년 요건을 넘기는 날짜를 확인한다.', d: ['보유 기간은 잔금일과 등기일 중 빠른 날부터 센다. 조정대상지역에서 산 집은 2년 거주 요건도 붙는다.'] },
-              { when: { horizon: { lo: { lte: 3 } }, loan: ['policy', 'company', 'bank', 'extra'] }, t: '3년 안에 갚으면 중도상환수수료가 붙는 대출이 많다.' },
-              { when: { horizon: { lo: { lte: 3 } }, first: ['never'] }, t: '생애최초 감면은 정해진 기간 안에 팔거나 세를 놓으면 감면받은 세금을 다시 낸다.' },
-              { when: { horizon: { lo: { lte: 3 } }, loan: ['policy', 'company'] }, t: '정책·회사 대출은 실거주 의무 기간 안에 팔거나 세를 놓으면 대출을 갚아야 한다.' },
-              { when: { horizon: { hi: { lte: 5 } }, loan: ['bank'] }, t: '고정 기간이 사는 기간을 덮는 혼합형이면 사는 동안 금리가 바뀌지 않는다.' },
-              { when: { horizon: { hi: { gt: 5 } }, loan: ['bank'] }, t: '혼합형이면 고정 기간이 끝난 뒤의 금리로도 감당되는지 본다.' },
-              { when: { horizon: { hi: { gte: 5 } }, purpose: ['live'] }, t: '가족·아이 진학이 바뀔 수 있는 기간이다 — 방 수와 학교를 한 단계 앞을 보고 고른다.' },
-              { when: { horizon: { hi: { gte: 5 } }, purpose: ['live'] }, t: '수리·인테리어에 쓴 돈을 누릴 시간이 있다.' },
-              { when: { horizon: { hi: { gte: 10 } } }, t: '오래 가질수록 양도세의 장기보유특별공제가 커진다.', d: ['1주택은 보유 기간과 거주 기간을 따로 쳐서 공제한다. 공제율은 법이 바뀌면 달라진다.'] },
-              { when: { horizon: { hi: { gte: 10 } } }, t: '재건축·리모델링처럼 오래 기다리는 매물도 견줄 수 있다.' },
-              { when: { horizon: { hi: { gte: 10 } } }, t: '지은 지 오래된 집이면 그동안 배관·샷시 교체 시점이 온다.' },
-              { when: { purpose: ['invest'] }, t: '가지고 있는 동안 전세 만기가 몇 번 오는지 센다 — 만기마다 보증금 반환과 재계약이 걸린다.', d: ['전세는 보통 2년이고 세입자는 계약갱신을 한 번 요구할 수 있다.'] },
-            ],
-          },
-          { id: 'sit-tax-date', t: '비과세 2년 요건을 채우는 날을 달력에 적는다', when: { horizon: { lo: { gte: 2, lt: 3 } } } },
-          { id: 'sit-lease-cycles', t: '가지고 있는 동안의 전세 만기마다 계획을 세운다', when: { purpose: ['invest'], horizon: { hi: { gte: 1 } } } },
-          { id: 'sit-must', t: '꼭 지킬 조건과 양보할 조건을 나눈다', d: ['출퇴근 시간, 학교, 방 수, 층·향 같은 것을 둘로 나눠 적어 두면 임장에서 흔들리지 않는다.'] },
           D({
             id: 'home', short: '지금 집', q: '지금 사는 집은?',
             options: [
@@ -180,18 +183,57 @@ export const PHASES = [
           { id: 'sit-sync', t: '판 집과 산 집의 잔금일을 같은 날로 맞춘다', when: { order: ['same-day'] } },
           D({
             id: 'first', short: '첫 집', q: '본인·배우자가 집을 가져 본 적이 있나요?', when: { home: ['rent', 'none'] },
+            hint: [
+              '생애최초 감면을 판정하는 데 쓴다. 본인과 배우자만 보고, 부모·형제의 집은 따지지 않는다.',
+              '분양권·입주권만 가졌던 적이 있으면 조문에 따로 적혀 있지 않다 — 위택스나 시·군·구청 세무과에 확인한다.',
+            ],
             options: [
+              { v: 'never', label: '없다', sub: '한 번도 가진 적 없다' },
               {
-                v: 'never', label: '없다', sub: '생애최초 구매',
-                info: [
-                  '생애최초 구매는 취득세 감면과 대출 우대가 있을 수 있다.',
-                  { t: '요건을 하나라도 못 맞추면 감면이 취소된다.', d: ['집값·소득 같은 요건과, 산 뒤 정해진 기간 안에 전입하고 살아야 하는 의무가 붙는 경우가 많다. 위택스·은행에서 지금 요건을 확인한다.'] },
-                ],
+                v: 'small', label: '작은 집·상속 지분뿐', sub: '무주택으로 쳐 주는 경우',
+                info: [{ t: '아래 가운데 하나뿐이면 집을 가진 적 없는 것으로 본다.', d: ['전용 20㎡ 이하 주택 하나', '시가표준액 100만 원 이하 주택', '상속받은 주택 지분을 모두 처분했다', '전세사기피해주택', '그 밖의 예외(지방 노후 단독주택 등)는 조문에서 확인한다.'] }],
               },
-              { v: 'before', label: '있다', sub: '예전에 가졌다가 팔았다', info: ['생애최초 혜택은 받을 수 없다. 무주택자 대상 상품은 쓸 수 있는지 따로 본다.'] },
+              { v: 'before', label: '있다', sub: '예전에 가졌다가 팔았다', info: ['무주택자 대상 대출·청약은 쓸 수 있는지 따로 본다.'] },
             ],
           }),
-          { id: 'sit-first-check', t: '생애최초 감면·대출 요건을 확인한다', when: { first: ['never'] } },
+          D({
+            id: 'first-price', short: '집값', q: `살 집 값이 ${FH.priceCap}억 원 이하인가요?`,
+            when: { first: ['never', 'small'], purpose: ['live'] },
+            hint: ['취득 당시 가액으로 본다 — 보통 실제로 거래한 값이다.', '아직 후보가 없으면 예산의 상한으로 답하고, 매물을 고른 뒤 다시 본다.'],
+            options: [
+              { v: 'under', label: `${FH.priceCap}억 원 이하` },
+              { v: 'over', label: `${FH.priceCap}억 원 넘는다` },
+            ],
+          }),
+          { kind: 'verdict', id: 'first-verdict', short: '생애최초', when: { first: ['never', 'small', 'before'] } },
+          {
+            kind: 'range', id: 'horizon', short: '기간', when: { purpose: ['live', 'invest'] },
+            q: { live: '얼마나 살 건가요?', invest: '얼마나 가지고 있을 건가요?' },
+            ends: { live: ['원하는 기간', '가장 길게'], invest: ['짧으면', '길면'] },
+            min: 1, max: 15, start: [3, 6],
+            hint: [
+              '짧은 쪽은 \'일찍 팔게 될 때 무엇이 걸리나\', 긴 쪽은 \'그때까지 무엇을 기다릴 수 있나\' 를 정한다.',
+              '15년은 15년 넘게로 본다. 그 뒤로는 고려할 것이 거의 같다.',
+            ],
+            notes: [
+              { when: { horizon: { lo: { lt: 2 } } }, tone: 'warn', t: '2년 안에 팔면 양도세가 무겁고 1주택 비과세를 받을 수 없다.', d: ['보유 기간이 짧을수록 높은 세율이 붙는다. 취득세·중개보수·이사비까지 더하면 그 기간에는 사는 것보다 전세가 나을 수 있다.'], go: ['tenure', '매매·전세·월세'] },
+              { when: { horizon: { lo: { gte: 2, lt: 3 } } }, t: '1주택 비과세의 2년 요건을 넘기는 날짜를 확인한다.', d: ['보유 기간은 잔금일과 등기일 중 빠른 날부터 센다. 조정대상지역에서 산 집은 2년 거주 요건도 붙는다.'] },
+              { when: { horizon: { lo: { lte: 3 } }, loan: ['policy', 'company', 'bank', 'extra'] }, t: '3년 안에 갚으면 중도상환수수료가 붙는 대출이 많다.' },
+              { when: { horizon: { lo: { lt: FH.keepYears } }, firstHome: ['yes'] }, tone: 'warn', t: `생애최초 감면은 취득일부터 ${FH.keepYears}년 안에 팔거나 세를 놓으면 감면받은 취득세를 다시 낸다.`, d: ['짧게 잡은 기간이 그보다 짧다. 그 기간에 팔 가능성이 있으면 감면액을 이익으로 세지 않는다.', '배우자에게 지분을 넘기는 것은 추징하지 않는다.'] },
+              { when: { horizon: { lo: { lte: 3 } }, loan: ['policy', 'company'] }, t: '정책·회사 대출은 실거주 의무 기간 안에 팔거나 세를 놓으면 대출을 갚아야 한다.' },
+              { when: { horizon: { hi: { lte: 5 } }, loan: ['bank'] }, t: '고정 기간이 사는 기간을 덮는 혼합형이면 사는 동안 금리가 바뀌지 않는다.' },
+              { when: { horizon: { hi: { gt: 5 } }, loan: ['bank'] }, t: '혼합형이면 고정 기간이 끝난 뒤의 금리로도 감당되는지 본다.' },
+              { when: { horizon: { hi: { gte: 5 } }, purpose: ['live'] }, t: '가족·아이 진학이 바뀔 수 있는 기간이다 — 방 수와 학교를 한 단계 앞을 보고 고른다.' },
+              { when: { horizon: { hi: { gte: 5 } }, purpose: ['live'] }, t: '수리·인테리어에 쓴 돈을 누릴 시간이 있다.' },
+              { when: { horizon: { hi: { gte: 10 } } }, t: '오래 가질수록 양도세의 장기보유특별공제가 커진다.', d: ['1주택은 보유 기간과 거주 기간을 따로 쳐서 공제한다. 공제율은 법이 바뀌면 달라진다.'] },
+              { when: { horizon: { hi: { gte: 10 } } }, t: '재건축·리모델링처럼 오래 기다리는 매물도 견줄 수 있다.' },
+              { when: { horizon: { hi: { gte: 10 } } }, t: '지은 지 오래된 집이면 그동안 배관·샷시 교체 시점이 온다.' },
+              { when: { purpose: ['invest'] }, t: '가지고 있는 동안 전세 만기가 몇 번 오는지 센다 — 만기마다 보증금 반환과 재계약이 걸린다.', d: ['전세는 보통 2년이고 세입자는 계약갱신을 한 번 요구할 수 있다.'] },
+            ],
+          },
+          { id: 'sit-tax-date', t: '비과세 2년 요건을 채우는 날을 달력에 적는다', when: { horizon: { lo: { gte: 2, lt: 3 } } } },
+          { id: 'sit-lease-cycles', t: '가지고 있는 동안의 전세 만기마다 계획을 세운다', when: { purpose: ['invest'], horizon: { hi: { gte: 1 } } } },
+          { id: 'sit-must', t: '꼭 지킬 조건과 양보할 조건을 나눈다', d: ['출퇴근 시간, 학교, 방 수, 층·향 같은 것을 둘로 나눠 적어 두면 임장에서 흔들리지 않는다.'] },
         ],
       },
       {
@@ -381,6 +423,7 @@ export const PHASES = [
               },
               {
                 v: 'keep', label: '있다 — 그대로 둔다', sub: '보증금을 넘겨받고 산다',
+                warn: { when: { firstHome: ['yes'] }, t: `남은 임대차가 ${FH.leaseGrace}년을 넘으면 생애최초 감면을 다시 낸다` },
                 info: [
                   '남은 보증금만큼 잔금이 줄어든다 — 집주인 자리를 넘겨받는 것이다.',
                   '만기에 돌려줄 보증금을 마련해 둔다.',
@@ -517,7 +560,7 @@ export const PHASES = [
           { id: 'day-defect', t: '빈 집에서 하자를 다시 본다', when: { tenant: ['empty', 'out'] }, d: ['가구가 빠지면 보이던 곳 뒤의 곰팡이·누수가 드러난다. 사진을 찍어 둔다.'] },
           { id: 'day-transfer', t: '소유권 이전 등기를 접수한다 — 잔금일부터 60일 안에', d: ['보통 잔금 당일 접수한다. 늦으면 과태료가 붙는다.'] },
           { id: 'day-acqtax', t: '취득세를 신고·납부한다 — 잔금일부터 60일 안에', d: ['취득세를 내야 등기가 된다. 감면 혜택은 요건을 따져 신청한다.'] },
-          { id: 'day-first-tax', t: '생애최초 취득세 감면을 신청한다', when: { first: ['never'] } },
+          { id: 'day-first-tax', t: '취득세를 신고할 때 생애최초 감면을 같이 신청한다', when: { firstHome: ['yes'] }, d: ['신청하지 않으면 감면되지 않는다. 법무사에게 맡기면 생애최초라고 미리 알린다.', '부부가 함께 사도 감면 한도는 집 하나에 한 번이다.'] },
           { id: 'day-fee', t: '중개보수를 치르고 영수증을 받는다', when: { broker: ['agent'] } },
         ],
       },
@@ -653,11 +696,11 @@ export const PHASES = [
           { id: 'aft-gas', t: '가스 설치와 안전 점검을 받는다', when: { tenant: ['empty', 'out'] } },
           { id: 'aft-residence', t: '대출·허가가 정한 실거주 기한을 지킨다', when: { loan: ['policy', 'company'] }, d: ['전입·실거주 기한과 의무 기간을 어기면 대출 회수가 따른다.'] },
           { id: 'aft-permit-live', t: '허가받은 실거주 의무 기간을 지킨다', when: { permit: ['yes'] }, d: ['어기면 이행강제금이 따른다.'] },
-          { id: 'aft-first-keep', t: '생애최초 감면의 거주 의무를 지킨다', when: { first: ['never'] }, d: ['정해진 기간 안에 전입하지 않거나 일찍 팔거나 세를 놓으면 감면받은 세금을 다시 낸다.'] },
+          { id: 'aft-first-keep', t: `생애최초 감면을 받았으면 ${FH.keepYears}년 동안 팔거나 세를 놓지 않는다`, when: { firstHome: ['yes'] }, d: ['취득일부터 그 안에 팔거나 증여하거나 세를 놓으면 감면받은 취득세를 다시 낸다. 배우자에게 지분을 넘기는 것은 괜찮다.', '세입자를 넘겨받았으면 남은 임대차가 끝난 날부터 센다.'] },
           { id: 'aft-sell-old', t: '기존 집을 처분 기한 안에 판다', when: { order: ['buy-first'] } },
           { id: 'aft-deposit-plan', t: '세입자 만기에 돌려줄 보증금을 준비한다', when: { tenant: ['keep'] } },
           { id: 'aft-duty-dates', t: '대출 실거주 의무 기간이 끝나는 날을 달력에 적는다', when: { horizon: { lo: { lte: 3 } }, loan: ['policy', 'company'] } },
-          { id: 'aft-first-date', t: '생애최초 감면 의무 기간이 끝나는 날을 달력에 적는다', when: { horizon: { lo: { lte: 3 } }, first: ['never'] } },
+          { id: 'aft-first-date', t: `생애최초 감면의 ${FH.keepYears}년이 끝나는 날을 달력에 적는다`, when: { firstHome: ['yes'] } },
           { id: 'aft-registered', t: '등기부에 내 이름이 올랐는지 확인한다' },
           { id: 'aft-certificate', t: '등기필정보를 잘 보관한다', d: ['다시 발급되지 않는다. 팔 때 필요하다.'] },
           { id: 'aft-receipts', t: '취득 서류와 수리 영수증을 모아 둔다', d: ['계약서, 취득세 영수증, 중개보수·법무사 영수증, 샷시·확장 같은 공사 영수증은 팔 때 양도세에서 필요경비로 뺄 수 있다.'] },
@@ -690,12 +733,72 @@ export function applies(when, choices) {
 
 /** 사람이 정하는 칸 — 고르는 갈림길과 기간. 체크 항목이 아니다. */
 export const isChoice = (it) => it.kind === 'decision' || it.kind === 'range'
+/** 앞의 답에서 계산한 판정 — 고르지도 체크하지도 않는다. */
+export const isVerdict = (it) => it.kind === 'verdict'
+
+/**
+ * 생애최초 감면 판정 — `{ state: 'yes'|'no'|'unknown', reasons, need, warns }`, 물을 것이 없으면 null.
+ *
+ * 지금 집이 내 집이거나 아직 '첫 집' 을 안 골랐으면 null 이다. 답을 바꿔 감춰진 갈림길의 옛 답은 저장에
+ * 남아 있으므로(답을 되돌리면 돌아오게), 감춰진 답으로 판정하지 않도록 그 갈림길이 보이는 조건을 여기서도 본다.
+ * `need` 는 판정에 모자란 갈림길 id, `warns` 는 대상이어도 추징될 수 있는 조건(`go` 는 그 갈림길 id)이다.
+ */
+export function firstHomeVerdict(choices, today = new Date()) {
+  const one = (k) => (choices[k] || [])[0]
+  const first = one('first')
+  if (!first || !['rent', 'none'].includes(one('home'))) return null
+  const purpose = one('purpose')
+  const reasons = []
+  if (first === 'before') reasons.push('본인·배우자가 집을 가진 적이 있다.')
+  if (purpose === 'invest') reasons.push('본인이 살 집이어야 한다 — 세를 놓을 집은 대상이 아니다.')
+  if (purpose === 'live' && one('first-price') === 'over') reasons.push(`집값이 ${FH.priceCap}억 원을 넘는다.`)
+  if (reasons.length) return { state: 'no', reasons, need: [], warns: [] }
+  const need = !purpose ? ['purpose'] : !one('first-price') ? ['first-price'] : []
+  if (need.length) return { state: 'unknown', reasons: [], need, warns: [] }
+  if (today > new Date(`${FH.until}T23:59:59`)) {
+    return { state: 'unknown', reasons: [`감면 기한(${FH.until} 취득분까지)이 지났다 — 연장됐는지 위택스에서 확인한다.`], need: [], warns: [] }
+  }
+  const warns = []
+  const h = choices.horizon
+  if (h?.length === 2 && h[0] < FH.keepYears) {
+    warns.push({ go: 'horizon', t: `짧게 잡은 기간(${h[0]}년)이 ${FH.keepYears}년보다 짧다 — 그 안에 팔면 감면받은 취득세를 다시 낸다.` })
+  }
+  if (one('tenant') === 'keep') {
+    warns.push({ go: 'tenant', t: `세입자를 그대로 두면 세를 놓은 것으로 본다 — 남은 임대차가 ${FH.leaseGrace}년 안이어야 감면이 유지된다.` })
+  }
+  return { state: 'yes', reasons: [], need: [], warns }
+}
+
+/** 대상일 때 펼치는 절세 혜택과 조건. */
+export const FIRST_HOME_PERKS = [
+  {
+    t: `취득세에서 ${FH.limit}만 원까지 뺀다 — 그보다 적으면 내지 않는다.`,
+    d: [
+      '부부가 함께 사도 한도는 집 하나에 한 번이다.',
+      `${FH.law}. ${FH.until} 취득분까지이고, ${FH.checked} 에 법제처 원문으로 확인했다. 한도·집값 상한은 법이 바뀌면 달라지니 위택스에서 다시 본다.`,
+    ],
+  },
+  { t: '취득세를 신고할 때 같이 신청해야 감면된다.', d: ['신고 기한은 잔금일부터 60일이다. 법무사에게 맡기면 생애최초라고 미리 알린다.'] },
+  {
+    tone: 'warn',
+    t: `취득일부터 ${FH.keepYears}년 안에 팔거나 증여하거나 세를 놓으면 감면받은 세금을 다시 낸다.`,
+    d: ['배우자에게 지분을 넘기는 것은 괜찮다.', '예전의 \'취득 3개월 안에 전입\' 요건은 2026년 개정으로 빠졌다 — 옛 안내가 많이 남아 있다.'],
+  },
+  { t: '대출 한도(LTV)와 정책 대출에도 생애최초 우대가 있다 — 은행에서 본다.' },
+  { t: '무주택 세대주가 장기 주담대로 사면 이자를 연말정산에서 소득공제받을 수 있다.', d: ['집값·상환 기간·상환 방식 요건이 있다. 대출을 고르면 입주 후 할 일에 다시 나온다.'] },
+]
+
+/** 고른 답에 판정을 섞는다 — 항목의 `when: { firstHome: ['yes'] }` 가 이것을 본다. 모르면 섞지 않는다. */
+export function withDerived(choices, today) {
+  const v = firstHomeVerdict(choices, today)
+  return v && v.state !== 'unknown' ? { ...choices, firstHome: [v.state] } : choices
+}
 
 const allEntries = () =>
   PHASES.flatMap((p) => p.steps.flatMap((s) => s.items.map((it) => ({ it, step: s, phase: p }))))
 
 /** 모든 항목 id — 저장된 체크 중 사라진 항목을 거를 때 쓴다. */
-export const ALL_ITEM_IDS = allEntries().filter((e) => !isChoice(e.it)).map((e) => e.it.id)
+export const ALL_ITEM_IDS = allEntries().filter((e) => !isChoice(e.it) && !isVerdict(e.it)).map((e) => e.it.id)
 
 /** 갈림길 id → 저장된 답을 걸러 주는 함수 — 사라진 답·범위 밖 기간을 버린다. */
 export const CLEANERS = Object.fromEntries(
