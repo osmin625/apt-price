@@ -338,7 +338,7 @@ export default function RankTable({ items, basis, cxParts, onDelete, deleting, o
                   <span
                     className="verdict"
                     data-tone={TONE[verdictOf(i, isFactor)]}
-                    style={{ fontSize: 13 }}
+                    style={{ fontSize: 'var(--fs-sm)' }}
                   >
                     {verdictOf(i, isFactor) || '—'}
                   </span>

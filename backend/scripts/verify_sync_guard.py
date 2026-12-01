@@ -154,6 +154,13 @@ CASES = [
     # 시험이 "못 바꿨다" 로 죽었다. 지금 그 변수를 쓰는 곳으로 옮겼다.
     ("CSS 변수 — 없는 것을 쓴다", "frontend/src/realestate/views/SupplyView.jsx",
      lambda s: s.replace("var(--series-1)", "var(--없는변수)", 1), "없는변수"),
+    # 글자 크기가 열다섯으로 흩어졌던 모양 — 토큰 대신 px 를 다시 적는다.
+    ("글자 크기 — CSS 에 맨 px", "frontend/src/styles.css",
+     lambda s: s.replace("font-size: var(--fs-sm)", "font-size: 13px", 1), "글자 크기를 13px"),
+    ("글자 크기 — 인라인 style 에 숫자", "frontend/src/realestate/components/RankTable.jsx",
+     lambda s: s.replace("fontSize: 'var(--fs-sm)'", "fontSize: 13", 1), "인라인 style 의 글자 크기"),
+    ("글자 크기 — SVG 표시 속성은 둔다(통과해야 함)", "frontend/src/realestate/components/QuadrantScatter.jsx",
+     lambda s: s.replace('fontSize="10"', 'fontSize="9"', 1), None),
     # 화면 문구에 그때 잰 값을 얼린 모양 — 실제로 있던 것 그대로('순위상관이 0.352').
     ("문구 — 화면 문구에 얼린 상관", "frontend/src/realestate/views/MacroView.jsx",
      lambda s: s.replace("'올랐는데 거래는 평상시보다 적다.'",
