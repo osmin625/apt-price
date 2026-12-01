@@ -296,5 +296,5 @@ python -m scripts.ingest_macro --metric m2
 | R-ONE 거시 표 | `backend/app/realestate/clients/reb.py` 의 `MACRO_TABLES` |
 | ECOS | `backend/app/macro/clients/ecos.py` |
 | API | `backend/app/realestate/routers/regime.py` (`/api/regime/overview` 하나) |
-| 화면 | `frontend/src/realestate/views/RegimeView.jsx` |
+| 화면 | `frontend/src/realestate/views/regime/` |
 | 적재 | `backend/scripts/ingest_macro.py` |
