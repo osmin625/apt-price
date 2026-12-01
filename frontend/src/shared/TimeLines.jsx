@@ -148,14 +148,16 @@ export default function TimeLines({
     const yearMarks = years.filter((_, i) => i % every === 0)
 
     const step = iw / Math.max(months.length - 1, 1)
+    // key 에 순번을 붙인다 — 같은 줄에 기간이 같은 띠가 둘 있을 수 있다(거시 탭: 정부 바탕과 정당 색 띠가
+    // 같은 달에서 시작·끝난다). 줄·기간만으로 지으면 React 가 key 중복 경고를 낸다.
     const shade = bands
-      .map((b) => {
+      .map((b, i) => {
         const a = months.find((m) => m >= b.from)
         const z = [...months].reverse().find((m) => m <= b.to)
         if (!a || !z || a > z) return null
         const x0 = Math.max(PAD.l, xOf(a) - step / 2)
         const x1 = Math.min(PAD.l + iw, xOf(z) + step / 2)
-        return { key: `${b.row || ''}${b.from}-${b.to}`, x: x0, w: x1 - x0, label: b.label, tone: b.tone,
+        return { key: `${i}:${b.row || ''}${b.from}-${b.to}`, x: x0, w: x1 - x0, label: b.label, tone: b.tone,
                  edge: b.edge, fill: b.fill, row: b.row }
       })
       .filter(Boolean)
