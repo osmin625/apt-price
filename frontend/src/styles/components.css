@@ -23,8 +23,11 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 18px;
-  margin-bottom: 16px;
 }
+/* 카드는 자기 바깥 여백을 갖지 않는다 — 카드 사이 간격은 카드를 담은 쪽이 정한다(conventions.md '간격은 담는 쪽이').
+   탭 본문(.app)과 카드 묶음(.stack)은 블록 흐름이다. 카드 뒤에 오는 것의 위 여백과 겹쳐(접혀) 큰 쪽 하나만 남는
+   지금 간격을 지키려고 gap 이 아니라 자식 규칙으로 둔다 — flex·grid 의 gap 은 그 여백에 더해진다. 격자는 gap 을 쓴다. */
+.app > .card, .stack > .card { margin-bottom: 16px; }
 .card > h2 { font-size: var(--fs-md); margin: 0 0 2px; letter-spacing: -0.01em; }
 .card > .sub { font-size: var(--fs-xs); color: var(--text-secondary); margin: 0 0 16px; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
