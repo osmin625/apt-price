@@ -143,18 +143,18 @@ function FactorPanel({ months }) {
         요인별 보정계수
         <Hint notes={[data.note, `기준: ${data.reference}`]} />
       </h2>
-      <div className="factor-grid">
+      <div className="mini-card-grid">
         {data.factors.map((f) => (
-          <div className="factor" key={f.key}>
-            <div className="factor-head">
+          <div className="mini-card" key={f.key}>
+            <div className="mini-card-head">
               {f.key === 'walk' ? (
                 <button
-                  className="linklike factor-open"
+                  className="linklike mini-card-open"
                   aria-haspopup="dialog"
                   onClick={() => setOpenWalk((v) => !v)}
                 >
                   <strong>{f.label}</strong>
-                  <span className="factor-caret" aria-hidden="true">
+                  <span className="mini-card-caret" aria-hidden="true">
                     ⤢
                   </span>
                 </button>
@@ -213,7 +213,7 @@ function FactorPanel({ months }) {
               </div>
             )}
             {f.key === 'walk' && (
-              <button className="linklike factor-open-hint" onClick={() => setOpenWalk(true)}>
+              <button className="linklike mini-card-hint" onClick={() => setOpenWalk(true)}>
                 산점도와 같은 단지 안 비교 보기 →
               </button>
             )}

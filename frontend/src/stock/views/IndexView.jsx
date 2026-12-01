@@ -72,7 +72,7 @@ function Strip({ r, ext }) {
 function IndicatorTile({ r, ext, onPick }) {
   const up = r.expect > 0
   const head = (
-    <div className="rg-tile-head">
+    <div className="stat-tile-head">
       <strong>{r.label}</strong>
       {/* 창을 여는 카드 안의 ⓘ — 누른 것이 카드까지 올라가 창이 열리지 않게 막는다. */}
       <span onClick={(e) => e.stopPropagation()}>
@@ -99,7 +99,7 @@ function IndicatorTile({ r, ext, onPick }) {
   )
   if (!r.n) {
     return (
-      <div className="rg-tile ix-tile">
+      <div className="stat-tile ix-tile">
         {head}
         {dir}
         <div className="muted small">표본이 짧아 재지 않음</div>
@@ -108,7 +108,7 @@ function IndicatorTile({ r, ext, onPick }) {
   }
   return (
     <div
-      className={`rg-tile ix-tile is-${r.verdict}`}
+      className={`stat-tile ix-tile is-${r.verdict}`}
       role="button"
       tabIndex={0}
       onClick={() => onPick(r)}
@@ -121,7 +121,7 @@ function IndicatorTile({ r, ext, onPick }) {
     >
       {head}
       {dir}
-      <div className="rg-tile-val">
+      <div className="stat-tile-val">
         <b className={tone(r.verdict)}>{signed(r.bar)}%</b>
         <span className="muted small">평소 폭만큼 오를 때</span>
       </div>
@@ -183,7 +183,7 @@ function EffectCard({ ix, stock }) {
         {from ? `${ym(from)}~${ym(to)}` : '—'} · 상식대로 {count('yes')} · 반대 {count('no')} · 뚜렷하지
         않음 {count('unclear')}
       </p>
-      <div className="rg-tiles ix-tiles">
+      <div className="stat-tiles ix-tiles">
         {e.rows.map((r) => <IndicatorTile key={r.id} r={r} ext={ext} onPick={(x) => setPick(x.id)} />)}
       </div>
       {row && (

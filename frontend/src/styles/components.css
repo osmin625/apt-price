@@ -2,19 +2,19 @@
    한 자산만 쓰는 규칙은 그 자산 폴더의 CSS 로(realestate/realestate.css · stock/stock.css).
 
    **한 자산만 쓰는데 여기 남은 규칙이 있다**(.map-canvas·.walk-detail·.tn-* 같은 것). 자산 CSS 는 이 파일 뒤에 붙으므로
-   옮기면 원래 뒤에 있던 같은 특이도의 공통 규칙을 이기게 되어 화면이 바뀐다. 실제로 .factor-open-hint 가 그랬다 — 뒤의
+   옮기면 원래 뒤에 있던 같은 특이도의 공통 규칙을 이기게 되어 화면이 바뀐다. 실제로 .mini-card-hint(그때 이름 factor-open-hint)가 그랬다 — 뒤의
    .linklike 에 덮여 한 번도 적용되지 않던 규칙이 옮기자마자 살아났다. 옮기려면 그 규칙의 특이도를 먼저 정리한다. */
 .stock-pick .seg button { white-space: nowrap; }
 .stock-pick > .muted { flex-shrink: 0; white-space: nowrap; }
 /* 그림 링크(#) — 제목 옆에 옅게, 카드에 올리면 진하게. 링크로 들어온 카드는 잠깐 테두리를 칠한다. */
 .chart-link { margin-left: 6px; font-size: var(--fs-sm); font-weight: 400; color: var(--text-muted); text-decoration: none;
   opacity: 0.45; }
-.card:hover .chart-link, .macro-card:hover .chart-link, .chart-link:focus-visible, .chart-link.is-copied { opacity: 1; }
+.card:hover .chart-link, .panel-card:hover .chart-link, .chart-link:focus-visible, .chart-link.is-copied { opacity: 1; }
 .chart-link:hover { color: var(--accent); }
 .chart-link.is-copied { color: var(--accent); font-size: var(--fs-2xs); }
-.card.is-target, .macro-card.is-target { outline: 2px solid var(--accent); outline-offset: 2px; transition: outline-color 0.3s; }
+.card.is-target, .panel-card.is-target { outline: 2px solid var(--accent); outline-offset: 2px; transition: outline-color 0.3s; }
 /* 그림 링크로 들어와 카드까지 내려갈 때(scrollToChart) 붙은 탭 줄이 카드 머리를 가리지 않게. */
-.card, .macro-card { scroll-margin-top: 96px; }
+.card, .panel-card { scroll-margin-top: 96px; }
 /* 넓은 화면에서 문장이 1500px 로 뻗으면 눈이 줄을 잃는다. 숫자·격자는 폭을 다
    쓰고 글줄만 묶는다. 90ch 는 한글 기준 한 줄 45자 안팎이다. */
 .card > p, .card > .sub { max-width: 90ch; }
@@ -84,9 +84,9 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); 
   .modal { max-width: none; max-height: 100vh; border-radius: 0; border: 0; }
 }
 /* 도보거리 카드에서 창을 여는 자리 */
-.factor-open { display: inline-flex; align-items: center; gap: 5px; }
-.factor-caret { font-size: var(--fs-2xs); color: var(--text-muted); }
-.factor-open-hint { margin-top: 8px; font-size: var(--fs-2xs); color: var(--accent); }
+.mini-card-open { display: inline-flex; align-items: center; gap: 5px; }
+.mini-card-caret { font-size: var(--fs-2xs); color: var(--text-muted); }
+.mini-card-hint { margin-top: 8px; font-size: var(--fs-2xs); color: var(--accent); }
 .walk-detail h3 { font-size: var(--fs-sm); margin: 18px 0 4px; }
 .walk-detail h3 + p { margin-top: 0; }
 .walk-detail .tiles { margin: 10px 0 0; }
@@ -263,13 +263,13 @@ tr.is-current { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 /* 안 보이는 쪽 기준. 카드에는 호버가 없으니 한 줄로 내려 적는다 — 열을 숨겼다고
    값까지 버리지는 않는다. 흐리게 둬서 지금 기준과 섞이지 않게 한다. */
 .rc-basis .rc-other { flex-basis: 100%; font-size: var(--fs-2xs); }
-.factor { border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 15px 11px; background: var(--surface-1); }
-.factor-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
-.factor-head strong { font-size: var(--fs-sm); }
-.factor .pbar { margin-bottom: 8px; }
-.factor .muted.small { line-height: 1.55; display: block; }
-.factor .muted.small + .muted.small { margin-top: 4px; }
-.factor-head { flex-wrap: wrap; }
+.mini-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 15px 11px; background: var(--surface-1); }
+.mini-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.mini-card-head strong { font-size: var(--fs-sm); }
+.mini-card .pbar { margin-bottom: 8px; }
+.mini-card .muted.small { line-height: 1.55; display: block; }
+.mini-card .muted.small + .muted.small { margin-top: 4px; }
+.mini-card-head { flex-wrap: wrap; }
 .paste-warn::before {
   content: '!'; position: absolute; left: 0; top: 0;
   font-weight: 700; color: var(--warning);
@@ -397,31 +397,31 @@ td[data-tone='bad'] { color: var(--critical); font-weight: 600; }
 /* 사분면 산점도 — 두 축을 겹쳐야 보이는 것을 보여 준다 */
 .quad-chart { width: 100%; margin-top: 10px; }
 .quad-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
-.macro-card { display: flex; flex-direction: column; }
-.macro-card .factor-head { margin-bottom: 4px; }
+.panel-card { display: flex; flex-direction: column; }
+.panel-card .mini-card-head { margin-bottom: 4px; }
 /* 높이를 맞춰야 격자가 들쭉날쭉하지 않다. 그림과 표가 같은 자리를 차지한다. */
-.macro-card-body { margin-top: 8px; min-height: 152px; display: flex; align-items: center; }
-.macro-card-body > * { width: 100%; }
-.macro-card-body .empty { padding: 18px 0; }
-.macro-card.is-heat {
+.panel-card-body { margin-top: 8px; min-height: 152px; display: flex; align-items: center; }
+.panel-card-body > * { width: 100%; }
+.panel-card-body .empty { padding: 18px 0; }
+.panel-card.is-heat {
   --heat-c: var(--heat-hi); --heat-mix: 0%; --heat-edge: 0%;
   background: color-mix(in srgb, var(--heat-c) var(--heat-mix), var(--surface-1));
   border-left: 4px solid color-mix(in srgb, var(--heat-c) var(--heat-edge), var(--border));
 }
 /* 거시 탭 '지금 상태' — 그림 없는 콤팩트 카드. 바탕·왼쪽 띠는 위치 색(--heat-*). 한 줄에 다섯
    장쯤 들어가게 좁게 둔다 — 아홉 요인이 한눈에 들어오는 것이 이 절의 일이다. */
-.rg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 8px; margin-top: 10px; }
-.rg-tile {
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 8px; margin-top: 10px; }
+.stat-tile {
   --heat-c: var(--heat-hi); --heat-mix: 0%; --heat-edge: 0%;
   padding: 8px 10px; font-size: var(--fs-xs);
   background: color-mix(in srgb, var(--heat-c) var(--heat-mix), var(--surface-1));
   border: 1px solid var(--border);
   border-left: 4px solid color-mix(in srgb, var(--heat-c) var(--heat-edge), var(--border));
 }
-.rg-tile-head { display: flex; align-items: center; gap: 2px; }
-.rg-tile-head strong { font-size: var(--fs-sm); }
-.rg-tile-val { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 3px 0 1px; }
-.rg-tile-val b { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.stat-tile-head { display: flex; align-items: center; gap: 2px; }
+.stat-tile-head strong { font-size: var(--fs-sm); }
+.stat-tile-val { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 3px 0 1px; }
+.stat-tile-val b { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
 .tn-ctrl label { display: flex; align-items: center; gap: 8px; }
 .tn-ctrl b { min-width: 34px; font-variant-numeric: tabular-nums; }
 .tn-now b { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }

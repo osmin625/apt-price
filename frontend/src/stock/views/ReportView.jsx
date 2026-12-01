@@ -95,11 +95,11 @@ export default function ReportView() {
             {g.label}
             <ChartLink id={g.id} />
           </h2>
-          <div className="rg-tiles tq-tiles">
+          <div className="stat-tiles tq-tiles">
             {ITEMS.filter((i) => i.group === g.id && ids.has(i.id)).map((i) => (
               <div
                 key={i.id}
-                className="rg-tile tq-tile"
+                className="stat-tile tq-tile"
                 role="button"
                 tabIndex={0}
                 onClick={() => setPick(i.id)}
@@ -110,7 +110,7 @@ export default function ReportView() {
                   }
                 }}
               >
-                <div className="rg-tile-head"><strong>{i.name}</strong></div>
+                <div className="stat-tile-head"><strong>{i.name}</strong></div>
                 <div className="muted small">{i.by}</div>
                 <p className="tq-one">{i.one}</p>
                 <div className="tq-badges">

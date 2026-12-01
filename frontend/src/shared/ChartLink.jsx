@@ -12,7 +12,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
  * ## 카드에 id 를 직접 달지 않는다
  *
  * 카드가 마흔 장 가까이 되고 로딩·오류 판에도 같은 제목이 있다. 링크가 들어간 그 카드만 찾아가면 되므로,
- * 링크가 자기를 감싼 카드(`.card`, `.macro-card`)에 `chart-<id>` 를 붙인다. id 는 탭 안에서만 겹치지
+ * 링크가 자기를 감싼 카드(`.card`, `.panel-card`)에 `chart-<id>` 를 붙인다. id 는 탭 안에서만 겹치지
  * 않으면 된다 — 한 번에 한 탭만 그려진다.
  */
 export const TabContext = createContext('')
@@ -26,7 +26,7 @@ export default function ChartLink({ id }) {
   const href = `#${tab}/${id}`
 
   useEffect(() => {
-    const card = ref.current?.closest('.card, .macro-card')
+    const card = ref.current?.closest('.card, .panel-card')
     if (card) card.id = chartDomId(id)
   }, [id])
 
