@@ -4,7 +4,7 @@ import { fmt, useTooltip } from '../../../shared/Charts'
 import HeatLegend from '../../../shared/HeatLegend'
 import Hint from '../../../shared/Hint'
 import { heatVars, zText } from '../../../shared/heat'
-import { campFill } from './Overlay'
+import { campFill } from '../../../shared/party'
 import { ymText } from './common'
 
 const dotDate = (d) => d.replaceAll('-', '.')

@@ -177,7 +177,7 @@ export default function App() {
       <header className="top">
         <div className="top-main">
           <div className="top-title">
-            <h1>자산 분석</h1>
+            <h1>자산</h1>
             <div className="seg asset-pick" role="tablist" aria-label="자산">
               {ASSETS.map((a) => (
                 <button key={a.id} role="tab" aria-selected={asset === a.id} onClick={() => goAsset(a.id)}>

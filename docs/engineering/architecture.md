@@ -23,16 +23,18 @@ backend/
     macro/clients/fred.py   FRED — 키 없는 CSV. 미국 금리·물가·M2·실업률·VIX·신용 스프레드·금융여건지수·시가총액·GDP(SERIES)·S&P 500(SP500, 최근 10년)
     macro/clients/shiller.py   실러 교수의 ie_data.xls — S&P 500 1871~ 월별 주가·이익·물가·10년 금리·CAPE (비공식, 받을 때 FRED 와 대조)
 
-    stock/                  주식 — 지수(다음은 종목)의 월~분기 수익률 구간 예측
+    stock/                  주식 — 지수에 경제지표가 미친 영향, 장기·단기 기법 저장소, 종목 비교
     stock/CLAUDE.md         주식 지침서 — 평가 장치가 먼저, 출처는 공식·대조는 비공식
     stock/models.py         bars — (시장, 종목, 날짜) 일봉 종가 한 줄, 현지 통화
     stock/store.py          stock.db(apt.db 옆) 읽기·쓰기
     stock/indices.py        지수 목록과 받는 곳(KOSPI←ECOS, S&P 500←FRED)·각자의 무위험 금리
-    stock/forecast.py       후보 넷(무작위 보행·과거 평균·금리+프리미엄·변동성 조정)과 walk-forward·구간 점수·DM 검정
+    stock/forecast.py       후보 넷(무작위 보행·과거 평균·금리+프리미엄·변동성 조정)과 walk-forward·구간 점수·DM 검정 — 화면에서 걷었고 장치만 남음, 월말 종가
                             (순수 파이썬 — CI 에서도 같은 코드)
     stock/indicators.py     지수 분석의 지표 목록·짝·꼴(diff·growth·level)·발표 시차 — 적재·응답·신선도가 여기서 읽는다
     stock/effects.py        지표 → 지수 영향(평소 폭 막대·등분산 Hansen–Hodrick 95% 범위·시기 나누기·함께 넣은 값)
-    stock/service.py        지수 분석 응답 — 지표 영향 + 지금 구간 + 같은 장치로 잰 과거 성적 · 단기 매매 응답
+    stock/service.py        지수 분석 응답 — 지표 영향 + 겹친 그림 · 단기 매매·장기 투자·종목 비교 응답
+    stock/overlay.py        지수 분석 '한 그림에' — 지표 아홉·S&P 500 1년 변화(실러 월평균 → FRED)를 1953년부터의 z 로
+    stock/politics.py       미국 대통령·하원·상원 다수당(1953~) — 겹친 그림의 정권 띠
     stock/trading.py        단기 매매 — 종가로 재는 기법 12개를 지수에 돌린 지금 상태·기저율 대비 성적·실제 사례(지그재그 패턴 탐지)
     stock/companies.py      고를 수 있는 종목(티커·CIK) — 알파벳·테슬라·IBM·디웨이브
     stock/clients/alphavantage.py   종목 주가 — 최근 100일 일봉·상장 때부터 월봉 수정 종가(무료 키)
@@ -153,6 +155,7 @@ frontend/
   src/shared/               자산과 무관한 화면 부품 — 자산 폴더는 여기를 쓰고, 여기는 자산 폴더를 모른다
   src/shared/Card.jsx       탭의 카드(제목·ⓘ·링크 순서) — useApi.js(받기)·ErrorState.jsx(받지 못했을 때)와 함께 새 화면의 틀
   src/shared/Charts.jsx     IQR 범위+중앙값 점, 층 프리미엄 막대, 추이 선
+  src/shared/party.jsx      정권 띠의 공통 조각(구간·여대야소 판정 구간·진영 색·범례) — 부동산 거시 '한 그림에'·주식 '한 그림에'
   src/shared/heat.js        평균 대비 위치(z)의 색·말 — 탭 공통의 자 (백엔드 regime.hist_z 와 같은 공식)
   src/realestate/CLAUDE.md  백엔드 쪽 부동산 지침서를 `@` 로 가져오는 한 줄
   src/realestate/tabs.jsx   부동산의 탭 — 이름·순서·정적 여부와 각 탭이 그리는 화면(render)이 한 곳에
@@ -181,8 +184,8 @@ frontend/
   src/stock/techniques/longStock.js   장기 기법을 고른 종목에 — 그림 스펙·계산 표·카드 한 줄, 해당 없음과 그 까닭
   src/stock/components/ValuationSection.jsx   장기 지수 평가 창의 '실제 지수에서' — 지금 값·역사 백분위·백분위 칸별 뒤 5·10년 수익
   src/stock/components/EffectModal.jsx   지표 카드를 누르면 — 산점도·오른/내린 시기·앞뒤 절반·함께 넣은 값
-  src/stock/components/ForecastCard.jsx  접힌 구간 예측 카드(후보별 성적표·실제 대 구간 그림)
-  src/stock/views/IndexView.jsx   지표 카드(상식의 방향 · 잰 값과 95% 범위 띠 · 맞는지) + 지수마다 접힌 예측 카드
+  src/stock/components/MarketOverlay.jsx  지표·S&P 500·정권(대통령 바탕, 하원·상원 띠)을 z 로 겹친 그림 — 기간·그룹 단추
+  src/stock/views/IndexView.jsx   지표 카드(상식의 방향 · 잰 값과 95% 범위 띠 · 맞는지) + S&P 500 아래 '한 그림에'
 ```
 
 차트 라이브러리는 쓰지 않는다. 백엔드가 곡선을 50점 가까이 조밀하게 보내므로 보간기가

@@ -7,11 +7,11 @@ import ErrorState from '../../shared/ErrorState'
 import Hint from '../../shared/Hint'
 import useApi from '../../shared/useApi'
 import EffectModal, { spread } from '../components/EffectModal'
-import ForecastCard from '../components/ForecastCard'
+import MarketOverlay from '../components/MarketOverlay'
 import { usePicked } from '../pick'
 
 /**
- * 지수 분석 — 경제지표가 움직일 때 S&P 500·KOSPI 는 어땠나(맨 위), 그리고 다음 1·3개월 범위(접힌 카드).
+ * 지수 분석 — 경제지표가 움직일 때 S&P 500·KOSPI 는 어땠나(지표 카드), 그리고 지표·S&P 500·정권을 겹친 그림.
  *
  * 2026-11 에 '지수 예측' 에서 바꿨다. 구간 예측 표가 무엇을 말하는지 와닿지 않는다는 말을 듣고, 정말
  * 묻고 싶은 질문 — **금리 같은 지표가 주가에 + 인가 − 인가, 얼마나** — 을 맨 위로 올렸다. 계산은
@@ -29,6 +29,10 @@ import { usePicked } from '../pick'
  *
  * 단추 셋이 같은 카드의 시점을 바꾼다: 같은 1년(지표가 움직인 그 1년의 지수) · 그 뒤 3개월 · 그 뒤 12개월
  * (지표를 알게 된 뒤의 지수). 카드를 누르면 창에 산점도·오른/내린 시기·앞뒤 절반·함께 넣은 값이 나온다.
+ *
+ * 지표 카드는 관계를 숫자 하나로 접는다. 그 아래 '경제지표와 S&P 500 — 한 그림에'(`MarketOverlay`, 2026-12-02)는
+ * 접지 않고 시간 위에 펼쳐, 여럿이 함께 어떻게 움직였고 그때 누가 정권을 잡았는지를 보인다. 같은 날 다음 1·3개월
+ * 범위(구간 예측 카드)를 걷었다 — 백엔드 장치는 남았다(backend/app/stock/service.py 머리말).
  *
  * 지수는 S&P 500 이 먼저다(2026-11-12 요청 — 주식의 모든 정보는 미국 우선, `indices.INDICES` 의 순서).
  *
@@ -192,6 +196,31 @@ function EffectCard({ ix, stock }) {
   )
 }
 
+function OverlayCard({ data }) {
+  return (
+    <Card
+      title="경제지표와 S&P 500 — 한 그림에"
+      linkId="spx-overlay"
+      hintWide
+      hint={[
+        '위 카드의 지표와 S&P 500 을 같은 자로 겹쳤습니다 — 자기 평균에서 평소 오르내림 폭(표준편차)의 몇 배인가. 단위가 %p·%·pt 로 제각각이라 값 그대로는 한 축에 놓을 수 없습니다.',
+        `평균과 폭은 ${data.start.slice(0, 4)}년부터(그 뒤에 시작한 지표는 시작부터) 잽니다. 기간 단추는 보이는 범위만 바꿉니다.`,
+        'S&P 500 은 1년 변화율로 그립니다(굵은 선). 지수 수준은 추세로만 올라, 지표들과 같은 결로 견주려면 변화율이어야 합니다. 달 값은 그 달 일별 종가의 평균입니다(실러 자료, 최근 달은 FRED 로 잇습니다).',
+        '지표의 움직임(1년 변화·1년 상승률·수준)은 위 카드와 같습니다 — 지표마다 무엇인지는 카드의 ⓘ 에 있습니다.',
+        '그룹마다 색이 같고 그룹 안에서는 선 모양이 다릅니다. 단추로 그룹을 켜고 끕니다. 그림 위에 마우스를 올리면 그 달의 모든 값과 정권이 나옵니다.',
+        '같이 움직였다고 원인이라는 뜻은 아닙니다 — 지표들도 서로 얽혀 움직입니다.',
+        '바탕색은 대통령 정당, 이름 아래 띠 둘은 하원·상원 다수당입니다 — 민주당 파랑, 공화당 빨강. 띠 둘이 바탕과 같은 색이면 대통령 정당이 양원을 다 가진 때(여대야소), 하나라도 다르면 여소야대(분점 정부)입니다. 상원이 50:50 이면 부통령의 캐스팅 보트가 다수를 정합니다.',
+        '달 안에 바뀌면 새로 들어선 쪽이 그 달을 갖습니다. 무소속이 민주당과 함께한 상원은 민주 다수로 셉니다.',
+      ]}
+    >
+      <MarketOverlay data={data} />
+      <p className="muted small">
+        정권 출처: <a href={data.politics_source} target="_blank" rel="noreferrer">위키백과</a>
+      </p>
+    </Card>
+  )
+}
+
 /** 고른 종목의 카드 — EffectCard 에 종목을 지수처럼 넘긴다. 창의 축 이름에 '시장 몫 뺌' 이 붙는다. */
 function PickCard() {
   const { sym, pick, error, loading } = usePicked()
@@ -226,7 +255,7 @@ export default function IndexView() {
         ix.available ? (
           <div key={ix.id} className="stack">
             <EffectCard ix={ix} />
-            <ForecastCard ix={ix} />
+            {ix.id === 'spx' && data.overlay && <OverlayCard data={data.overlay} />}
           </div>
         ) : (
           <Card key={ix.id} title={ix.label}>

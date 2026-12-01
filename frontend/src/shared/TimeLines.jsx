@@ -37,8 +37,9 @@ import { fmt, niceTicks, useMeasure } from './Charts'
  * 두어 달은 글자가 안 들어간다). 마우스를 올린 달의 띠 이름(`tip`, 없으면 `label`)은 툴팁 제목에 붙는다.
  *
  * `fill` 은 색을 직접 준다(정당 색, 2026-10-22). `row: 'strip'` 인 띠는 그림 안이 아니라 이름 줄 아래
- * 얇은 한 줄에 칠한다 — 바탕(정부)과 띠(국회)를 한눈에 견주게. 칠하지 않고 툴팁 이름만 주는 띠
- * (`fill: 'none'`)도 된다. `rowLabels` 는 이름 줄·띠 줄 왼쪽 여백에 적는 이름이다.
+ * 얇은 한 줄에 칠한다 — 바탕(정부)과 띠(국회)를 한눈에 견주게. 띠 줄은 둘까지다(`'strip2'` — 미국은 하원·상원이
+ * 따로라, 2026-12-02). 칠하지 않고 툴팁 이름만 주는 띠(`fill: 'none'`)도 된다. `rowLabels` 는 이름 줄·띠 줄
+ * 왼쪽 여백에 적는 이름이다(`label`·`strip`·`strip2`).
  */
 /* 축 범위 안의 눈금. 0 선을 맞추려고 범위를 늘리면 눈금 계산에서 -0 이 나와 축에
    '-0' 이 찍혔다(미분양 창 오른쪽 축) — 0 으로 바로잡는다. */
@@ -47,6 +48,9 @@ function axisTicks([lo, hi]) {
     .filter((t) => t >= lo && t <= hi)
     .map((t) => (Math.abs(t) < 1e-9 ? 0 : t))
 }
+
+const STRIP_ROWS = ['strip', 'strip2']
+const STRIP_STEP = 11 // 띠 8px + 틈 3px
 
 export default function TimeLines({
   series,
@@ -73,11 +77,12 @@ export default function TimeLines({
   const hasRight = series.some((s) => s.axis === 'right')
   // 띠 이름을 적을 한 줄을 그림 위에 둔다 — 그림 안에 적으면 선과 겹친다.
   const hasBandLabel = bands.some((b) => b.label)
-  const hasStrip = bands.some((b) => b.row === 'strip')
+  const strips = STRIP_ROWS.filter((r) => bands.some((b) => b.row === r))
   const labelY = 11
   const stripY = hasBandLabel ? 16 : 4
+  const stripAt = (row) => stripY + strips.indexOf(row) * STRIP_STEP
   const PAD = {
-    t: hasStrip ? stripY + 12 : hasBandLabel ? 26 : 12,
+    t: strips.length ? stripY + (strips.length - 1) * STRIP_STEP + 12 : hasBandLabel ? 26 : 12,
     r: hasRight ? 52 : 14, b: 26, l: 56,
   }
   const W = Math.max(width || 640, 280)
@@ -210,8 +215,8 @@ export default function TimeLines({
            onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         {g.shade.map((b) => (
           <g key={b.key}>
-            {b.fill !== 'none' && (b.row === 'strip'
-              ? <rect x={b.x} y={stripY} width={b.w} height={8} fill={b.fill} />
+            {b.fill !== 'none' && (strips.includes(b.row)
+              ? <rect x={b.x} y={stripAt(b.row)} width={b.w} height={8} fill={b.fill} />
               : <rect x={b.x} y={PAD.t} width={b.w} height={g.ih}
                       fill={b.fill || (b.tone === 'alt' ? 'var(--era)' : b.tone === 'plain' ? 'transparent' : 'var(--band)')} />)}
             {b.edge && b.x > PAD.l + 1 && (
@@ -226,9 +231,9 @@ export default function TimeLines({
         {rowLabels.label && hasBandLabel && (
           <text x={PAD.l - 6} y={labelY} textAnchor="end" fontSize="10" fill="var(--text-muted)">{rowLabels.label}</text>
         )}
-        {rowLabels.strip && hasStrip && (
-          <text x={PAD.l - 6} y={stripY + 8} textAnchor="end" fontSize="10" fill="var(--text-muted)">{rowLabels.strip}</text>
-        )}
+        {strips.filter((r) => rowLabels[r]).map((r) => (
+          <text key={r} x={PAD.l - 6} y={stripAt(r) + 8} textAnchor="end" fontSize="10" fill="var(--text-muted)">{rowLabels[r]}</text>
+        ))}
         {g.ticksL.map((t) => (
           <g key={`l${t}`}>
             <line x1={PAD.l} x2={W - PAD.r} y1={g.yL(t)} y2={g.yL(t)}
