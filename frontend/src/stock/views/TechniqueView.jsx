@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import ChartLink from '../../shared/ChartLink'
-import Hint from '../../shared/Hint'
+import Card from '../../shared/Card'
 import { nowShort } from '../components/LiveSection'
 import { valShort } from '../components/ValuationSection'
 import TechniqueModal from '../components/TechniqueModal'
@@ -49,11 +48,7 @@ export default function TechniqueView({ title, notes, catalog, load, stock }) {
 
   return (
     <>
-      <section className="card">
-        <h2>
-          {title}
-          <Hint wide notes={notes} />
-        </h2>
+      <Card title={title} hint={notes} hintWide>
         <p className="muted small">
           기법 {TECHNIQUES.length}개 · 묶음 {GROUPS.length}개 · 카드를 누르면 설명
         </p>
@@ -73,13 +68,9 @@ export default function TechniqueView({ title, notes, catalog, load, stock }) {
             </a>
           ))}
         </div>
-      </section>
+      </Card>
       {GROUPS.map((g) => (
-        <section className="card" key={g.id}>
-          <h2>
-            {g.label}
-            <ChartLink id={g.id} />
-          </h2>
+        <Card key={g.id} title={g.label} linkId={g.id}>
           <div className="stat-tiles tq-tiles">
             {TECHNIQUES.filter((x) => x.group === g.id).map((x) => (
               <div
@@ -124,7 +115,7 @@ export default function TechniqueView({ title, notes, catalog, load, stock }) {
               </div>
             ))}
           </div>
-        </section>
+        </Card>
       ))}
       {t && (
         <TechniqueModal t={t} needLabel={NEED[t.need]} onClose={() => setPick(null)} live={live} liveError={error}
