@@ -31,7 +31,7 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.par
 
 from app.realestate import pricing  # noqa: E402
 from app.realestate.clients.molit import DISTRICTS, MolitError, RawTrade, fetch_month  # noqa: E402
-from app.core.db import SessionLocal, engine  # noqa: E402
+from app.core.db import SessionLocal, allow_create, engine  # noqa: E402
 from app.realestate.models import Base, Complex, Trade  # noqa: E402
 
 
@@ -177,6 +177,8 @@ def ingest(
     refetch_recent: int = 3,
     refetch_all: bool = False,
 ) -> None:
+    # 처음 적재하는 스크립트라 apt.db 가 없어도 된다(app/core/db.py — 없으면 다른 곳은 실패한다).
+    allow_create()
     Base.metadata.create_all(engine)
     months_list = month_range(months)
 
