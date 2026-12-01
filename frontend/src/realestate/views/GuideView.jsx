@@ -10,7 +10,10 @@ import {
   FIRST_HOME_PERKS,
   PHASES,
   applies,
+  calcResult,
+  cleanInputs,
   firstHomeVerdict,
+  isCalc,
   isChoice,
   isVerdict,
   withDerived,
@@ -58,11 +61,18 @@ import {
  * 위의 갈림길이 접히면 그 아래가 통째로 올라가, 방금 누른 선택지가 손 밑에서 달아난다. 그래서 펼침이 바뀔 때
  * 누른 갈림길의 화면 위치를 재 두었다가 그리고 난 뒤 그만큼 스크롤을 되돌린다(`anchor`).
  *
+ * ## 받아서 계산하는 칸 (2026-12-01 요청)
+ *
+ * '조건을 나눈다'·'현금을 더한다' 처럼 읽고 알아서 하라는 항목은 입력 칸이다(`SortBlock`·`CalcBlock`). 받은 값은
+ * 답과 같이 이 브라우저에만 두고, 결과는 그 자리에서 계산해 보인다 — 무엇을 왜 계산하나는 `buyGuide.js` 머리 주석.
+ * 숫자 칸은 타이핑할 때마다 그 칸을 펼친 채로 둔다(`focus`). 다른 칸을 만지면 결과 한 줄로 접힌다.
+ *
  * CSS 는 `buy-*` 다. `guide-*` 는 시군구 가격의 '읽는 법' 이 먼저 쓰고 있다.
  */
 
 const STORE_KEY = 'buy-guide-checked-v1'
 const CHOICE_KEY = 'buy-guide-choices-v1'
+const INPUT_KEY = 'buy-guide-inputs-v1'
 
 function load(key, fallback, clean) {
   try {
@@ -106,6 +116,10 @@ const pending = (when, choices) => Object.keys(when || {}).filter((k) => !(choic
 function answerText(d, picked) {
   if (!picked?.length) return ''
   if (d.kind === 'range') return rangeText(picked, d.max)
+  if (d.kind === 'sort') {
+    const [must, flex] = sorted(d, picked)
+    return [must.length && `꼭 ${must.length}`, flex.length && `양보 ${flex.length}`].filter(Boolean).join(' · ')
+  }
   return d.options.filter((o) => picked.includes(o.v)).map((o) => o.label).join(' · ')
 }
 const yearText = (x, max) => (x >= max ? `${max}년 넘게` : `${x}년`)
@@ -372,6 +386,127 @@ function VerdictBlock({ id, v, open, onOpen, onClose, onJump }) {
   )
 }
 
+/** 나누기 답 → [꼭 이름들, 양보 이름들] — 보기 순서대로. */
+function sorted(d, picked = []) {
+  const state = (v) => (picked.includes(`${v}:must`) ? 'must' : picked.includes(`${v}:flex`) ? 'flex' : null)
+  const pick = (st) => d.options.filter((o) => state(o.v) === st).map((o) => o.label)
+  return [pick('must'), pick('flex')]
+}
+const SORT_NEXT = { null: 'must', must: 'flex', flex: null }
+const SORT_LABEL = { must: '꼭', flex: '양보' }
+
+/**
+ * 꼭 지킬 조건과 양보할 조건 — 칩을 누를 때마다 꼭 → 양보 → 상관없음으로 돈다. 셋을 따로 고르는 칸을 두면
+ * 조건 열다섯에 단추가 마흔다섯이라, 한 칩을 돌리게 했다.
+ */
+function SortBlock({ d, chosen, onSet, open, onOpen, onClose }) {
+  const picked = chosen || []
+  const [must, flex] = sorted(d, picked)
+  const line = [must.length && `꼭: ${must.join('·')}`, flex.length && `양보: ${flex.join('·')}`].filter(Boolean).join('  /  ')
+  if (picked.length && !open) return <Compact id={d.id} q={d.q} answer={line} onOpen={onOpen} />
+  const cycle = (v) => {
+    const cur = picked.includes(`${v}:must`) ? 'must' : picked.includes(`${v}:flex`) ? 'flex' : null
+    const nx = SORT_NEXT[cur]
+    onSet(d, [...picked.filter((x) => !x.startsWith(`${v}:`)), ...(nx ? [`${v}:${nx}`] : [])])
+  }
+  return (
+    <li className={`buy-decision${picked.length ? ' is-answered' : ''}`} id={`buy-dec-${d.id}`}>
+      <span className="buy-q-mark" aria-hidden="true">◆</span>
+      <div className="buy-body">
+        <div className="buy-q">
+          {d.q}
+          {d.hint && <Hint wide notes={d.hint} />}
+          {picked.length > 0 && <Fold onClose={onClose} />}
+        </div>
+        <div className="buy-sort" role="group" aria-label={d.q}>
+          {d.options.map((o) => {
+            const st = picked.includes(`${o.v}:must`) ? 'must' : picked.includes(`${o.v}:flex`) ? 'flex' : null
+            return (
+              <button key={o.v} type="button" className={`buy-sort-chip${st ? ` is-${st}` : ''}`} onClick={() => cycle(o.v)}
+                      aria-label={`${o.label} — ${st ? SORT_LABEL[st] : '상관없음'}`}>
+                {st && <b>{SORT_LABEL[st]}</b>}
+                {o.label}
+              </button>
+            )
+          })}
+        </div>
+        {line && <div className="buy-sort-read">{line}</div>}
+      </div>
+    </li>
+  )
+}
+
+/** 앞에서 나눈 조건을 매물 선정·임장에서 다시 보인다. 나눈 것이 없으면 그리지 않는다. */
+function RecallBlock({ it, d, chosen, onJump }) {
+  const [must, flex] = sorted(d, chosen)
+  return (
+    <li className="buy-decision is-compact buy-recall" id={`buy-dec-${it.id}`}>
+      <span className="buy-q-mark" aria-hidden="true">✦</span>
+      <div className="buy-body">
+        <span className="buy-q">{it.title}</span>{' '}
+        {must.length > 0 && <span>꼭 <strong>{must.join('·')}</strong></span>}
+        {must.length > 0 && flex.length > 0 && ' · '}
+        {flex.length > 0 && <span>양보 {flex.join('·')}</span>}
+        <a className="buy-go" href={`#buy-dec-${d.id}`} onClick={(e) => { e.preventDefault(); onJump(d.id) }}>
+          고치기 <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </li>
+  )
+}
+
+/** 숫자·날짜를 받아 그 자리에서 계산하는 칸. 지금 답에 안 맞는 입력 칸(보증금 — 전월세일 때만 등)은 감춘다. */
+function CalcBlock({ d, values, result, choices, onInput, open, onOpen, onClose }) {
+  if (result?.done && !open) {
+    const warns = result.lines.filter((l) => l.tone === 'warn').map((l) => `${l.label} — ${l.value}`)
+    return <Compact id={d.id} q={d.q} answer={result.summary} warns={warns} onOpen={onOpen} />
+  }
+  const fields = d.fields.filter((f) => applies(f.when, choices))
+  return (
+    <li className={`buy-decision${result?.done ? ' is-answered' : ''}`} id={`buy-dec-${d.id}`}>
+      <span className="buy-q-mark" aria-hidden="true">◆</span>
+      <div className="buy-body">
+        <div className="buy-q">
+          {d.q}
+          {d.hint && <Hint wide notes={d.hint} />}
+          {result?.done && <Fold onClose={onClose} />}
+        </div>
+        <div className="buy-calc">
+          {fields.map((f) => (
+            <label key={f.k} className="buy-calc-field">
+              <span className="buy-calc-label">
+                {f.label}
+                {f.sub && <span className="buy-option-sub"> {f.sub}</span>}
+              </span>
+              <span className="buy-calc-input">
+                <input
+                  type={f.type === 'date' ? 'date' : 'number'}
+                  inputMode={f.type === 'date' ? undefined : 'decimal'}
+                  min={f.type === 'date' ? undefined : 0}
+                  step="any"
+                  value={values?.[f.k] ?? ''}
+                  onChange={(e) => onInput(d, f, e.target.value)}
+                />
+                {f.unit && <span className="buy-calc-unit">{f.unit}</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+        {result && (
+          <ul className="buy-calc-out">
+            {result.lines.map((l, i) => (
+              <li key={i} className={`${l.tone === 'warn' ? 'is-warn' : ''}${l.strong ? ' is-strong' : ''}`}>
+                <span>{l.label}</span> <b>{l.value}</b>
+                {l.note && <Hint wide notes={[l.note]} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </li>
+  )
+}
+
 function Waiting({ keys, label }) {
   return (
     <p className="buy-waiting">
@@ -395,6 +530,7 @@ const jumpTo = (domId) => document.getElementById(domId)?.scrollIntoView({ behav
 export default function GuideView() {
   const [checked, setChecked] = useState(() => load(STORE_KEY, new Set(), cleanChecked))
   const [choices, setChoices] = useState(() => load(CHOICE_KEY, {}, cleanChoices))
+  const [inputs, setInputs] = useState(() => load(INPUT_KEY, {}, cleanInputs))
   const [hideDone, setHideDone] = useState(false)
   // 펼쳐 둔 갈림길 하나. 답한 갈림길은 이것만 펼치고 나머지는 한 줄로 접는다(머리 주석 '답한 것은 저절로 접는다').
   const [openId, setOpenId] = useState(null)
@@ -402,6 +538,7 @@ export default function GuideView() {
 
   useEffect(() => save(STORE_KEY, [...checked]), [checked])
   useEffect(() => save(CHOICE_KEY, choices), [choices])
+  useEffect(() => save(INPUT_KEY, inputs), [inputs])
 
   // 펼침을 바꾸기 전 그 갈림길의 화면 위치를 재 둔다 — 그린 뒤 위가 접혀 줄어든 만큼 스크롤을 되돌린다.
   const focus = (id) => {
@@ -458,10 +595,38 @@ export default function GuideView() {
     })
   }
 
+  // 나누기처럼 여러 값을 그대로 저장하는 답. 비면 지운다.
+  const setList = (d, v) => {
+    focus(d.id)
+    setChoices((prev) => {
+      const out = { ...prev }
+      if (v.length) out[d.id] = v
+      else delete out[d.id]
+      return out
+    })
+  }
+
+  // 빈 칸은 값을 지운다 — 0 과 '안 넣음' 은 다르다(현금 0 은 계산하지만 빈 칸은 안 넣은 것).
+  const setInput = (d, f, raw) => {
+    focus(d.id)
+    setInputs((prev) => {
+      const cur = { ...(prev[d.id] || {}) }
+      const x = f.type === 'date' ? raw : raw === '' ? null : Number(raw)
+      if (x === null || x === '' || (f.type !== 'date' && !Number.isFinite(x))) delete cur[f.k]
+      else cur[f.k] = x
+      const out = { ...prev }
+      if (Object.keys(cur).length) out[d.id] = cur
+      else delete out[d.id]
+      return out
+    })
+  }
+
   const reset = () => {
-    if ((checked.size || Object.keys(choices).length) && window.confirm('체크와 고른 답을 모두 지울까요?')) {
+    const any = checked.size || Object.keys(choices).length || Object.keys(inputs).length
+    if (any && window.confirm('체크·고른 답·넣은 값을 모두 지울까요?')) {
       setChecked(new Set())
       setChoices({})
+      setInputs({})
     }
   }
 
@@ -479,7 +644,10 @@ export default function GuideView() {
     for (const [p, s, it] of list) {
       if (!live(p, s, it) || isVerdict(it)) continue
       total += 1
-      if (isDecision(it) ? (choices[it.id] || []).length : checked.has(it.id)) n += 1
+      const done = isCalc(it)
+        ? calcResult(it.id, inputs, ctx)?.done
+        : isDecision(it) ? (choices[it.id] || []).length : checked.has(it.id)
+      if (done) n += 1
     }
     return [n, total]
   }
@@ -490,7 +658,10 @@ export default function GuideView() {
     (d) => applies(d.phaseWhen, ctx) && applies(d.stepWhen, ctx) && applies(d.when, ctx),
   )
   const lastFirstInput = liveDecisions.filter((d) => d.id === 'first' || d.id === 'first-price').at(-1)?.id
-  const anything = checked.size > 0 || Object.keys(choices).length > 0
+  const anything = checked.size > 0 || Object.keys(choices).length > 0 || Object.keys(inputs).length > 0
+  // 판정은 판정이 있을 때만, 다시 보기는 나눈 것이 있을 때만 그린다.
+  const drawable = (it) =>
+    it.kind === 'verdict' ? !!verdict : it.kind === 'recall' ? (choices[it.of] || []).length > 0 : true
   let stepNo = 0
 
   return (
@@ -609,8 +780,10 @@ export default function GuideView() {
                   }
                   stepNo += 1
                   const [n, t] = tally(triples(p, [s]))
-                  const items = s.items.filter((it) => applies(it.when, ctx) && (!isVerdict(it) || verdict))
-                  const shown = hideDone ? items.filter((it) => isDecision(it) || isVerdict(it) || !checked.has(it.id)) : items
+                  const items = s.items.filter((it) => applies(it.when, ctx) && drawable(it))
+                  const shown = hideDone
+                    ? items.filter((it) => isDecision(it) || isVerdict(it) || isCalc(it) || !checked.has(it.id))
+                    : items
                   return (
                     <div key={s.id} className={`card buy-step${n === t ? ' is-done' : ''}`}>
                       <h2>
@@ -623,7 +796,31 @@ export default function GuideView() {
                       </h2>
                       <ul className="buy-items">
                         {shown.map((it) =>
-                          isVerdict(it) ? (
+                          it.kind === 'recall' ? (
+                            <RecallBlock key={it.id} it={it} d={decisionOf[it.of]} chosen={choices[it.of]} onJump={goTo} />
+                          ) : it.kind === 'sort' ? (
+                            <SortBlock
+                              key={it.id}
+                              d={it}
+                              chosen={choices[it.id]}
+                              onSet={setList}
+                              open={openId === it.id}
+                              onOpen={() => focus(it.id)}
+                              onClose={() => setOpenId(null)}
+                            />
+                          ) : isCalc(it) ? (
+                            <CalcBlock
+                              key={it.id}
+                              d={it}
+                              values={inputs[it.id]}
+                              result={calcResult(it.id, inputs, ctx)}
+                              choices={ctx}
+                              onInput={setInput}
+                              open={openId === it.id}
+                              onOpen={() => focus(it.id)}
+                              onClose={() => setOpenId(null)}
+                            />
+                          ) : isVerdict(it) ? (
                             <VerdictBlock
                               key={it.id}
                               id={it.id}
