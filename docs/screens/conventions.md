@@ -95,11 +95,15 @@
 | `realestate/realestate.css` | 부동산만 쓰는 것 |
 | `stock/stock.css` | 주식만 쓰는 것 |
 
+- **공통 클래스 이름에 자산·탭 낱말을 쓰지 않는다.** 주식 화면 셋이 거시 탭의 `rg-tile` 을, `shared/PanelCard` 가
+  `factor macro-card` 를 달고 있었다 — 자산끼리 import 하지 않는다는 규칙을 CSS 이름이 우회한 것이다. 지금은
+  `stat-tile`(값 타일)·`panel-card`(누르면 창이 뜨는 카드)·`mini-card`(작은 테두리 카드)다. 다른 자산의 CSS 에만 있는
+  클래스를 쓰거나 옛 이름(`verify_sync` 의 `RETIRED_CLASSES`)이 돌아오면 `verify_sync` 가 잡는다.
 - **한 자산만 쓰면 그 자산 파일에.** 다른 자산이 쓰기 시작하면 그때 `components.css` 로 올린다('겹치면 그때 뽑는다').
 - **들이는 순서가 뜻이다.** `main.jsx` 가 공통 셋을 `App` 보다 먼저, 자산 CSS 는 그 자산의 `tabs.jsx` 가 들인다. 순서가
   바뀌면 같은 특이도의 규칙이 뒤집힌다.
 - **한 자산만 쓰는데 `components.css` 에 남은 규칙이 있다.** 나눌 때 옮기면 원래 뒤에 있던 공통 규칙과의 승부가
-  뒤집히는 것들이다 — `.factor-open-hint` 는 뒤의 `.linklike` 에 덮여 한 번도 적용되지 않다가, 옮기자마자 살아나
+  뒤집히는 것들이다 — `.mini-card-hint`(그때 이름 factor-open-hint)는 뒤의 `.linklike` 에 덮여 한 번도 적용되지 않다가, 옮기자마자 살아나
   글자가 작아지고 색이 바뀌었다. 옮기려면 그 규칙의 특이도부터 정리하고, 바꾸기 전·후 계산된 스타일을 대조한다.
 
 ## 글자 크기는 토큰으로 — 아홉 단

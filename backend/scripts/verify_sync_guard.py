@@ -161,6 +161,14 @@ CASES = [
      lambda s: s.replace("fontSize: 'var(--fs-sm)'", "fontSize: 13", 1), "인라인 style 의 글자 크기"),
     ("글자 크기 — SVG 표시 속성은 둔다(통과해야 함)", "frontend/src/realestate/components/QuadrantScatter.jsx",
      lambda s: s.replace('fontSize="10"', 'fontSize="9"', 1), None),
+    # 주식 화면이 부동산 거시 탭의 rg-tile 을 빌려 쓰던 모양 — 부동산 CSS 에만 있는 클래스를 주식이 쓴다.
+    ("CSS 이름 — 주식이 부동산 클래스를 씀", "frontend/src/stock/views/ChartView.jsx",
+     lambda s: s.replace('className="stat-tiles tq-tiles"', 'className="stat-tiles tq-tiles mini-card-grid"', 1),
+     "realestate.css 에만 있는 클래스"),
+    ("CSS 이름 — 바꾼 옛 이름이 돌아옴", "frontend/src/stock/views/IndexView.jsx",
+     lambda s: s.replace('"stat-tile-head"', '"rg-tile-head"', 1), "옛 클래스"),
+    ("CSS 이름 — 공통 클래스는 둔다(통과해야 함)", "frontend/src/stock/views/ChartView.jsx",
+     lambda s: s.replace('className="stat-tiles tq-tiles"', 'className="stat-tiles tq-tiles muted"', 1), None),
     # 화면 문구에 그때 잰 값을 얼린 모양 — 실제로 있던 것 그대로('순위상관이 0.352').
     ("문구 — 화면 문구에 얼린 상관", "frontend/src/realestate/views/MacroView.jsx",
      lambda s: s.replace("'올랐는데 거래는 평상시보다 적다.'",

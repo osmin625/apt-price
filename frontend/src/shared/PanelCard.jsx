@@ -18,23 +18,23 @@ import ChartLink from './ChartLink'
 // 그만두며(2026-10-18) 그 판정도 걷었다 — 막대는 바탕과 같은 위치 색이다.
 export default function PanelCard({ title, sub, onOpen, ready = true, heat, children, linkId }) {
   return (
-    <div className={`factor macro-card${heat ? ' is-heat' : ''}`} style={heat}>
-      <div className="factor-head">
+    <div className={`mini-card panel-card${heat ? ' is-heat' : ''}`} style={heat}>
+      <div className="mini-card-head">
         <button
-          className="linklike factor-open"
+          className="linklike mini-card-open"
           onClick={onOpen}
           disabled={!ready}
           aria-haspopup="dialog"
         >
           <strong>{title}</strong>
-          <span className="factor-caret" aria-hidden="true">
+          <span className="mini-card-caret" aria-hidden="true">
             &#10530;
           </span>
         </button>
         {linkId && <ChartLink id={linkId} />}
       </div>
       <div className="muted small">{sub}</div>
-      <div className="macro-card-body">{ready ? children : <div className="empty">준비 중</div>}</div>
+      <div className="panel-card-body">{ready ? children : <div className="empty">준비 중</div>}</div>
     </div>
   )
 }

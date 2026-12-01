@@ -738,6 +738,7 @@ def check_css(r: Result) -> None:
     print(f"  CSS {len(css_files)}개 검사 · 깨진 곳 {hits}")
     check_css_vars(r)
     check_type_scale(r)
+    check_css_owner(r)
 
 
 def check_type_scale(r: Result) -> None:
@@ -769,6 +770,81 @@ def check_type_scale(r: Result) -> None:
             r.bad(f"{p.relative_to(ROOT).as_posix()}:{text[:m.start()].count(chr(10)) + 1} "
                   f"인라인 style 의 글자 크기를 숫자로 적었습니다 — `var(--fs-…)` 토큰을 쓰세요")
     print(f"  맨 px 글자 크기 {hits}곳")
+
+
+# 이름을 바꾼 클래스. 옛 이름이 CSS 선택자나 className 에 다시 나타나면 걸린다 — 새 화면이 옛 이름을 베껴 오면
+# 규칙 없는 클래스가 조용히 늘고(모양이 안 붙는다), 같은 이름을 다시 정의하면 두 갈래가 된다.
+RETIRED_CLASSES = {
+    # 2026-12-01 — 주식 화면이 부동산 거시 탭의 이름을 빌려 쓰던 것을 공통 이름으로 올렸다
+    "rg-tiles": "stat-tiles", "rg-tile": "stat-tile", "rg-tile-head": "stat-tile-head",
+    "rg-tile-val": "stat-tile-val",
+    # shared/PanelCard 가 부동산 탭 이름(거시 카드·요인 카드)을 달고 있던 것
+    "macro-card": "panel-card", "macro-card-body": "panel-card-body",
+    "factor": "mini-card", "factor-head": "mini-card-head", "factor-open": "mini-card-open",
+    "factor-caret": "mini-card-caret", "factor-grid": "mini-card-grid", "factor-open-hint": "mini-card-hint",
+}
+
+_CLASSNAME = re.compile(r'className=(?:"([^"]*)"|\{`([^`]*)`\}|\{([^}]*)\})')
+
+
+def _class_tokens(jsx: str) -> list[tuple[int, str]]:
+    """className 안의 클래스 이름 후보(줄 번호와 함께). 조건식 안의 문자열 조각까지 본다."""
+    out = []
+    for m in _CLASSNAME.finditer(jsx):
+        raw = m.group(1) or m.group(2) or m.group(3) or ""
+        if m.group(3) is not None:  # {cond ? 'a' : 'b'} — 문자열 조각만
+            raw = " ".join(re.findall(r"['\"`]([^'\"`]*)['\"`]", raw))
+        raw = re.sub(r"\$\{[^}]*\}", " ", raw)
+        line = jsx[: m.start()].count("\n") + 1
+        out += [(line, t) for t in re.findall(r"(?<![\w$-])([a-zA-Z][\w-]*)(?![\w-])", raw)]
+    return out
+
+
+def check_css_owner(r: Result) -> None:
+    """자산 CSS 에만 있는 클래스를 다른 자산·shared 가 쓰나, 바꾼 옛 이름이 남았나.
+
+    CSS 를 자산마다 나눈 뒤(2026-12-01) 지키는 것. 나누기 전에는 주식 화면 셋이 부동산 거시 탭의 `rg-tile` 을,
+    `shared/PanelCard` 가 부동산의 `factor macro-card` 를 빌려 쓰고 있었다 — 자산끼리 import 하지 않는다는 규칙을
+    CSS 이름이 우회한 것이다. 그 이름을 부동산 쪽에서 고치면 주식 화면이 조용히 모양을 잃는다.
+    """
+    header("CSS 이름 — 자산 CSS 의 클래스를 다른 자산이 쓰나")
+    import re as _re
+
+    def defined(paths):
+        names = set()
+        for p in paths:
+            text = _re.sub(r"/\*.*?\*/", " ", p.read_text(encoding="utf-8"), flags=_re.S)
+            for sel in _re.findall(r"([^{}]+)\{", text):
+                names |= set(_re.findall(r"\.([a-zA-Z][\w-]*)", sel))
+        return names
+
+    common = defined(sorted((FRONT / "styles").glob("*.css")))
+    own = {a: defined([FRONT / a / f"{a}.css"]) - common for a in ("realestate", "stock")}
+    hits = 0
+    for p in sorted(FRONT.rglob("*.jsx")):
+        rel = p.relative_to(FRONT).as_posix()
+        home = rel.split("/")[0]
+        tokens = _class_tokens(p.read_text(encoding="utf-8"))
+        for asset, names in own.items():
+            if home == asset:
+                continue
+            for line, t in tokens:
+                if t in names and t not in own.get(home, set()):
+                    hits += 1
+                    r.bad(f"frontend/src/{rel}:{line} 가 `{t}` 를 씁니다 — {asset}.css 에만 있는 클래스입니다. "
+                          f"같이 쓸 것이면 styles/components.css 로 올리세요")
+        for line, t in tokens:
+            if t in RETIRED_CLASSES:
+                hits += 1
+                r.bad(f"frontend/src/{rel}:{line} 옛 클래스 `{t}` — `{RETIRED_CLASSES[t]}` 로 바꿨습니다")
+    for p in sorted(FRONT.rglob("*.css")):
+        text = _re.sub(r"/\*.*?\*/", " ", p.read_text(encoding="utf-8"), flags=_re.S)
+        for sel in _re.findall(r"([^{}]+)\{", text):
+            for c in _re.findall(r"\.([a-zA-Z][\w-]*)", sel):
+                if c in RETIRED_CLASSES:
+                    hits += 1
+                    r.bad(f"{p.relative_to(ROOT).as_posix()} 옛 클래스 `.{c}` — `.{RETIRED_CLASSES[c]}` 로 바꿨습니다")
+    print(f"  자산 CSS 클래스 부동산 {len(own['realestate'])}개 · 주식 {len(own['stock'])}개 · 걸린 곳 {hits}")
 
 
 def check_css_vars(r: Result) -> None:

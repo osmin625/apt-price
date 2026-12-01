@@ -89,7 +89,7 @@ export default function RegimeView() {
         <HeatLegend>카드 색은 자기 평균에서의 위치입니다. 좋고 나쁨이 아닙니다.</HeatLegend>
         {/* 그림 없는 작은 카드로 한눈에. 추이는 아래 '한 그림에' 가 모든 요인을 겹쳐 보이므로
             카드마다 그리지 않는다(2026-10-19). 눌러서 여는 창도 없다 — 시기 목록은 '그때는' 호버에. */}
-        <div className="rg-tiles">
+        <div className="stat-tiles">
           {data.factors.map((f) => <FactorTile key={f.key} f={f} />)}
         </div>
       </section>
@@ -169,8 +169,8 @@ const ymText = (ym) => `${ym.slice(0, 4)}.${ym.slice(4)}`
  */
 function FactorTile({ f }) {
   return (
-    <div className="rg-tile" style={heatVars(f.z)}>
-      <div className="rg-tile-head">
+    <div className="stat-tile" style={heatVars(f.z)}>
+      <div className="stat-tile-head">
         <strong>{f.label}</strong>
         <Hint
           notes={[
@@ -181,7 +181,7 @@ function FactorTile({ f }) {
           tone={f.caveat ? 'warn' : 'info'}
         />
       </div>
-      <div className="rg-tile-val">
+      <div className="stat-tile-val">
         <b>{fmt(f.latest.value, f.unit === '호' ? 0 : f.unit === '%p' ? 2 : 1)}{f.unit}</b>
         <span className="heat-pos">{f.z > 0 ? '+' : ''}{fmt(f.z, 1)}배</span>
       </div>

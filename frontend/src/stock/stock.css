@@ -3,7 +3,7 @@
 .stock-pick { display: flex; align-items: center; gap: 8px; margin-top: 14px; min-width: 0; }
 .stock-pick .seg { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
 .stock-pick .seg::-webkit-scrollbar { display: none; }
-/* 주식 지수 분석 — 지표 카드. 거시 탭 요인 카드(.rg-tile)를 빌리고, 왼쪽 띠를 잰 값의 부호로 칠한다
+/* 주식 지수 분석 — 지표 카드. 공통 타일(.stat-tile)을 쓰고, 왼쪽 띠를 잰 값의 부호로 칠한다
    (+ 초록 · − 빨강 · 뚜렷하지 않으면 무채색, 화면 공통 규칙). 카드 안 띠는 가운데 0 의 작은 막대. */
 .ix-tiles { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
 .ix-tile[role='button'] { cursor: pointer; }
@@ -19,7 +19,7 @@
 .ix-agree.is-unclear { font-weight: 400; color: var(--text-secondary); }
 .ix-agree.is-no { color: var(--warning); }
 .ix-flip { color: var(--warning); }
-/* 주식 기법 저장소(장기 투자·단기 매매) — 기법 카드와 설명 창. 카드는 요인 카드(.rg-tile)를 빌린다. */
+/* 주식 기법 저장소(장기 투자·단기 매매) — 기법 카드와 설명 창. 카드는 공통 타일(.stat-tile)이다. */
 .tq-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tq-jump .chip { text-decoration: none; }
 /* 차트 탭(stock/views/ChartView.jsx) — 이름으로 찾는 칸, 그림 없는 항목의 배지. */

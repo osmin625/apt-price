@@ -80,11 +80,11 @@ export default function TechniqueView({ title, notes, catalog, load, stock }) {
             {g.label}
             <ChartLink id={g.id} />
           </h2>
-          <div className="rg-tiles tq-tiles">
+          <div className="stat-tiles tq-tiles">
             {TECHNIQUES.filter((x) => x.group === g.id).map((x) => (
               <div
                 key={x.id}
-                className={`rg-tile tq-tile${picked && stock.NA_WHY[x.id] ? ' is-na' : ''}`}
+                className={`stat-tile tq-tile${picked && stock.NA_WHY[x.id] ? ' is-na' : ''}`}
                 role="button"
                 tabIndex={0}
                 onClick={() => setPick(x.id)}
@@ -95,7 +95,7 @@ export default function TechniqueView({ title, notes, catalog, load, stock }) {
                   }
                 }}
               >
-                <div className="rg-tile-head">
+                <div className="stat-tile-head">
                   <strong>{x.name}</strong>
                 </div>
                 <div className="muted small">{x.en}</div>
