@@ -146,6 +146,9 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); 
 .chart-tooltip .t-band { color: var(--text-muted); white-space: normal; max-width: 280px; margin: -2px 0 4px; }
 .chart-tooltip .t-key { display: inline-block; width: 18px; margin-right: 6px; vertical-align: 3px; }
 .empty { color: var(--text-muted); font-size: var(--fs-sm); padding: 24px 0; text-align: center; }
+/* 받지 못했을 때(shared/ErrorState) — 문구가 .empty 라 가운데이므로 '다시 시도' 도 그 아래 가운데에 둔다. */
+.error-state { text-align: center; padding-bottom: 8px; }
+.error-state .empty { padding-bottom: 12px; }
 .notice {
   font-size: var(--fs-xs); color: var(--text-secondary); background: color-mix(in srgb, var(--warning) 12%, var(--surface-1));
   border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 12px; margin-bottom: 16px;

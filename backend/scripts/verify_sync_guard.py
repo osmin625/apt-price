@@ -152,7 +152,7 @@ CASES = [
     # 준공선이 통째로 사라졌던 모양. 쓰는 쪽의 이름을 없는 것으로 바꿔 본다.
     # 처음에는 Charts.jsx 를 고쳤는데, 죽은 코드를 치우며(512bd50) 그 줄이 사라져
     # 시험이 "못 바꿨다" 로 죽었다. 지금 그 변수를 쓰는 곳으로 옮겼다.
-    ("CSS 변수 — 없는 것을 쓴다", "frontend/src/realestate/views/SupplyView.jsx",
+    ("CSS 변수 — 없는 것을 쓴다", "frontend/src/realestate/views/supply/Unsold.jsx",
      lambda s: s.replace("var(--series-1)", "var(--없는변수)", 1), "없는변수"),
     # 글자 크기가 열다섯으로 흩어졌던 모양 — 토큰 대신 px 를 다시 적는다.
     ("글자 크기 — CSS 에 맨 px", "frontend/src/styles/components.css",
@@ -170,14 +170,14 @@ CASES = [
     ("CSS 이름 — 공통 클래스는 둔다(통과해야 함)", "frontend/src/stock/views/ChartView.jsx",
      lambda s: s.replace('className="stat-tiles tq-tiles"', 'className="stat-tiles tq-tiles tiles"', 1), None),
     # 화면 문구에 그때 잰 값을 얼린 모양 — 실제로 있던 것 그대로('순위상관이 0.352').
-    ("문구 — 화면 문구에 얼린 상관", "frontend/src/realestate/views/MacroView.jsx",
+    ("문구 — 화면 문구에 얼린 상관", "frontend/src/realestate/views/macro/index.jsx",
      lambda s: s.replace("'올랐는데 거래는 평상시보다 적다.'",
                          "'순위상관이 0.352 밖에 안 된다.'", 1),
      "얼린 값"),
     ("문구 — note 에 얼린 건수", "backend/app/realestate/routers/supply.py",
      lambda s: s.replace("적정 공급량은 가구", "미분양 14,509호. 적정 공급량은 가구", 1), "얼린 값"),
     # **걸리지 말아야 할 때** — 템플릿에서 계산해 넣는 값은 얼린 것이 아니다.
-    ("문구 — 계산해 넣는 값은 둔다(통과해야 함)", "frontend/src/realestate/views/MacroView.jsx",
+    ("문구 — 계산해 넣는 값은 둔다(통과해야 함)", "frontend/src/realestate/views/macro/index.jsx",
      lambda s: s.replace("'올랐는데 거래는 평상시보다 적다.'",
                          "`순위상관 ${fmt(0.352, 3)} 이다.`", 1),
      None),

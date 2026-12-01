@@ -150,12 +150,16 @@ frontend/
   src/api.js                API 호출 + 정적 모드의 스냅샷 경로(snapshotPath — export_static 과 같은 규칙)
   src/styles/               공통 CSS — tokens.css(색·글자 크기)·base.css(틀·GNB·LNB)·components.css(공통 부품). 자산 CSS 는 src/<자산>/<자산>.css
   src/shared/               자산과 무관한 화면 부품 — 자산 폴더는 여기를 쓰고, 여기는 자산 폴더를 모른다
+  src/shared/Card.jsx       탭의 카드(제목·ⓘ·링크 순서) — useApi.js(받기)·ErrorState.jsx(받지 못했을 때)와 함께 새 화면의 틀
   src/shared/Charts.jsx     IQR 범위+중앙값 점, 층 프리미엄 막대, 추이 선
   src/shared/heat.js        평균 대비 위치(z)의 색·말 — 탭 공통의 자 (백엔드 regime.hist_z 와 같은 공식)
   src/realestate/CLAUDE.md  백엔드 쪽 부동산 지침서를 `@` 로 가져오는 한 줄
   src/realestate/tabs.jsx   부동산의 탭 — 이름·순서·정적 여부와 각 탭이 그리는 화면(render)이 한 곳에
   src/realestate/views/     단지 요인 / 시군구 가격 / 공급 / 거시 / 매매·전세·월세 / 단지 상세
                             / 호가 입력 / 호가 분석 / 지도 / 분해 모델 / 집 구하기
+                            큰 화면은 탭 id 폴더(macro/·regime/·supply/·tenure/) — index.jsx 가 받기·배치, 카드별 파일이 그림.
+                            카드를 여럿 그리는 큰 화면은 폴더로 나눈다. 시군구 가격 index.jsx 는 본체 하나가 길어 아직 길고,
+                            집 구하기는 다른 작업이 이어지는 중이라 아직 한 파일이다
   src/realestate/lib/buyGuide.js            집 구하기 탭의 단계·항목 목록 — 출처와 일부러 안 적은 숫자가 머리 주석에
   src/realestate/components/ScatterFit.jsx   산점도 + 적합 곡선 + 신뢰밴드 + 시드 참값 점선
   src/realestate/components/KakaoMap.jsx     카카오맵 래퍼 (CustomOverlay 마커 → 다크모드 자동)
