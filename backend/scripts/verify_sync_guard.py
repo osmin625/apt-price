@@ -143,11 +143,11 @@ CASES = [
      "memo-tags/{name}"),
     # 실제로 겪은 모양 그대로 — 닫는 `*/` 가 선택자와 함께 지워지면 뒤따르는
     # 규칙들이 주석에 먹힌다. 호가 분석 탭 버튼이 이렇게 죽었다.
-    ("CSS — 주석을 닫지 않음", "frontend/src/styles.css",
+    ("CSS — 주석을 닫지 않음", "frontend/src/styles/components.css",
      lambda s: s.replace("/* 자동 계산 중 표시 — 버튼이 없으니 진행 상태가 보여야 한다 */",
                          "/* 자동 계산 중 표시 — 버튼이 없으니 진행 상태가 보여야 한다", 1),
      "주석이"),  # 파일 끝까지 열리든(1) 규칙을 먹든(2) 둘 중 하나로 잡힌다
-    ("CSS — 선택자 자리에 산문", "frontend/src/styles.css",
+    ("CSS — 선택자 자리에 산문", "frontend/src/styles/components.css",
      lambda s: s.replace(".chip {", "더 높아서 {", 1), "선택자 자리에"),
     # 준공선이 통째로 사라졌던 모양. 쓰는 쪽의 이름을 없는 것으로 바꿔 본다.
     # 처음에는 Charts.jsx 를 고쳤는데, 죽은 코드를 치우며(512bd50) 그 줄이 사라져
@@ -155,7 +155,7 @@ CASES = [
     ("CSS 변수 — 없는 것을 쓴다", "frontend/src/realestate/views/SupplyView.jsx",
      lambda s: s.replace("var(--series-1)", "var(--없는변수)", 1), "없는변수"),
     # 글자 크기가 열다섯으로 흩어졌던 모양 — 토큰 대신 px 를 다시 적는다.
-    ("글자 크기 — CSS 에 맨 px", "frontend/src/styles.css",
+    ("글자 크기 — CSS 에 맨 px", "frontend/src/styles/components.css",
      lambda s: s.replace("font-size: var(--fs-sm)", "font-size: 13px", 1), "글자 크기를 13px"),
     ("글자 크기 — 인라인 style 에 숫자", "frontend/src/realestate/components/RankTable.jsx",
      lambda s: s.replace("fontSize: 'var(--fs-sm)'", "fontSize: 13", 1), "인라인 style 의 글자 크기"),

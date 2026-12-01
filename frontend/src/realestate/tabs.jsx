@@ -9,6 +9,7 @@ import RankingView from './views/RankingView'
 import RegimeView from './views/RegimeView'
 import SupplyView from './views/SupplyView'
 import TenureView from './views/TenureView'
+import './realestate.css'
 
 /**
  * 부동산의 탭 — 이 자산에 무슨 탭이 있고, 각 탭이 어떤 화면인지는 **여기 한 곳**이 정한다.

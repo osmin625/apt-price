@@ -1,0 +1,460 @@
+/* 공통 부품 — 카드·표·단추·입력·창·로딩·ⓘ·막대·타일. 두 자산이 같이 쓰거나 shared/ 가 쓰는 것.
+   한 자산만 쓰는 규칙은 그 자산 폴더의 CSS 로(realestate/realestate.css · stock/stock.css).
+
+   **한 자산만 쓰는데 여기 남은 규칙이 있다**(.map-canvas·.walk-detail·.tn-* 같은 것). 자산 CSS 는 이 파일 뒤에 붙으므로
+   옮기면 원래 뒤에 있던 같은 특이도의 공통 규칙을 이기게 되어 화면이 바뀐다. 실제로 .factor-open-hint 가 그랬다 — 뒤의
+   .linklike 에 덮여 한 번도 적용되지 않던 규칙이 옮기자마자 살아났다. 옮기려면 그 규칙의 특이도를 먼저 정리한다. */
+.stock-pick .seg button { white-space: nowrap; }
+.stock-pick > .muted { flex-shrink: 0; white-space: nowrap; }
+/* 그림 링크(#) — 제목 옆에 옅게, 카드에 올리면 진하게. 링크로 들어온 카드는 잠깐 테두리를 칠한다. */
+.chart-link { margin-left: 6px; font-size: var(--fs-sm); font-weight: 400; color: var(--text-muted); text-decoration: none;
+  opacity: 0.45; }
+.card:hover .chart-link, .macro-card:hover .chart-link, .chart-link:focus-visible, .chart-link.is-copied { opacity: 1; }
+.chart-link:hover { color: var(--accent); }
+.chart-link.is-copied { color: var(--accent); font-size: var(--fs-2xs); }
+.card.is-target, .macro-card.is-target { outline: 2px solid var(--accent); outline-offset: 2px; transition: outline-color 0.3s; }
+/* 그림 링크로 들어와 카드까지 내려갈 때(scrollToChart) 붙은 탭 줄이 카드 머리를 가리지 않게. */
+.card, .macro-card { scroll-margin-top: 96px; }
+/* 넓은 화면에서 문장이 1500px 로 뻗으면 눈이 줄을 잃는다. 숫자·격자는 폭을 다
+   쓰고 글줄만 묶는다. 90ch 는 한글 기준 한 줄 45자 안팎이다. */
+.card > p, .card > .sub { max-width: 90ch; }
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.card > h2 { font-size: var(--fs-md); margin: 0 0 2px; letter-spacing: -0.01em; }
+.card > .sub { font-size: var(--fs-xs); color: var(--text-secondary); margin: 0 0 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.field label { font-size: var(--fs-2xs); color: var(--text-muted); }
+.field select, .field input {
+  font: inherit; font-size: var(--fs-sm); padding: 6px 9px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-1); color: var(--text-primary); min-width: 132px;
+}
+button.primary {
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 8px 16px;
+  border: none; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.ghost {
+  font: inherit; font-size: var(--fs-xs); padding: 5px 11px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: transparent; color: var(--text-secondary);
+}
+button.ghost:hover { color: var(--accent); border-color: var(--accent); }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.tile .label { font-size: var(--fs-xs); color: var(--text-secondary); }
+.tile .value { font-size: var(--fs-2xl); font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; }
+.tile .unit { font-size: var(--fs-sm); font-weight: 400; color: var(--text-secondary); margin-left: 3px; }
+.tile .note { font-size: var(--fs-2xs); color: var(--text-muted); margin-top: 3px; }
+table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); }
+th { font-size: var(--fs-2xs); color: var(--text-muted); font-weight: 500; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+/* ── 창 (Modal) ──────────────────────────────────────
+ * 내용이 칸보다 크면 칸을 늘리는 게 아니라 칸 밖으로 꺼낸다. Modal.jsx 주석 참조. */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: rgba(0, 0, 0, 0.42);
+  animation: modal-in 0.12s ease-out;
+}
+@keyframes modal-in { from { opacity: 0; } to { opacity: 1; } }
+.modal {
+  display: flex; flex-direction: column;
+  width: 100%; max-width: 560px; max-height: calc(100vh - 48px);
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+}
+.modal.is-wide { max-width: 860px; }
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; border-bottom: 1px solid var(--border);
+}
+.modal-head strong { font-size: var(--fs-base); }
+.modal-body { overflow: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
+@media (prefers-reduced-motion: reduce) { .modal-backdrop { animation: none; } }
+@media (max-width: 720px) {
+  .modal-backdrop { padding: 0; align-items: stretch; }
+  .modal { max-width: none; max-height: 100vh; border-radius: 0; border: 0; }
+}
+/* 도보거리 카드에서 창을 여는 자리 */
+.factor-open { display: inline-flex; align-items: center; gap: 5px; }
+.factor-caret { font-size: var(--fs-2xs); color: var(--text-muted); }
+.factor-open-hint { margin-top: 8px; font-size: var(--fs-2xs); color: var(--accent); }
+.walk-detail h3 { font-size: var(--fs-sm); margin: 18px 0 4px; }
+.walk-detail h3 + p { margin-top: 0; }
+.walk-detail .tiles { margin: 10px 0 0; }
+.walk-detail > *:last-child { margin-bottom: 0; }
+/* ── 계수표 · 계수 쓰임새 ─────────────────────────── */
+.coef td:first-child { font-weight: 500; }
+.coef .coef-basis td { color: var(--text-muted); font-size: var(--fs-xs); padding-left: 22px; }
+.coef-sep td {
+  padding-top: 16px; font-size: var(--fs-2xs); color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+.coef-more { margin-left: 8px; font-size: var(--fs-2xs); color: var(--text-muted); }
+.usage li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--fs-sm); }
+/* 표·카드 안에서 단지 상세로 가는 이름. 버튼이지만 본문처럼 보여야 해서
+   버튼 기본 모양을 지운다 — 줄마다 파란 링크가 깔리면 표가 시끄럽다. */
+.linklike {
+  border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit;
+  text-align: left; cursor: pointer;
+}
+.linklike:hover, .linklike:focus-visible { color: var(--accent); text-decoration: underline; }
+.table-wrap { overflow-x: auto; }
+.badge {
+  display: inline-block; font-size: var(--fs-2xs); padding: 2px 7px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap;
+}
+.verdict { font-size: var(--fs-md); font-weight: 600; }
+.verdict[data-tone='good'] { color: var(--good); }
+.verdict[data-tone='bad'] { color: var(--critical); }
+.verdict[data-tone='mid'] { color: var(--text-primary); }
+/* 이 화면의 z-index 사다리.
+ *
+ * 지도 도크(`.map-dock`)를 만들며 알아낸 것이라 그 규칙 위에 적혀 있었는데, 도크를
+ * 빼면서 주석까지 같이 날아갔다. **사다리는 도크만의 것이 아니다** — 값을 새로 줄
+ * 때마다 필요하다.
+ *
+ *   0~2   카카오 지도 타일·오버레이 (카카오가 정한다)
+ *   5~6   마커 강조(호버·선택)
+ *   20    탭 줄(.lnb) — 스크롤해도 위에 붙는다. 지도 타일·마커보다 위, 툴팁·팝업보다 아래
+ *   40    차트 툴팁 (.chart-tooltip)
+ *   60    주석 팝업 (.hint-pop)
+ *
+ * 값을 새로 줄 때는 이 사다리에 끼워 넣고 여기에 적을 것. 흩어져 있으면 다음에 또
+ * 같은 일이 난다.
+ *
+ * 그때 배운 것: `.map-canvas` 는 `position: relative` 지만 z-index 가 auto 라
+ * **쌓임 맥락을 만들지 않는다.** 카카오가 그 안에 만드는 타일(z-index 1~2)과 같은
+ * 맥락에서 겨루게 되므로, 지도 위에 무언가를 얹으려면 z-index 를 반드시 준다. */
+.chart-tooltip {
+  position: fixed; pointer-events: none; z-index: 40;
+  background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 8px 10px; font-size: var(--fs-xs); line-height: 1.45;
+  white-space: nowrap;
+}
+.chart-tooltip .t-title { font-weight: 600; margin-bottom: 3px; }
+.chart-tooltip .t-row { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.chart-tooltip .t-band { color: var(--text-muted); white-space: normal; max-width: 280px; margin: -2px 0 4px; }
+.chart-tooltip .t-key { display: inline-block; width: 18px; margin-right: 6px; vertical-align: 3px; }
+.empty { color: var(--text-muted); font-size: var(--fs-sm); padding: 24px 0; text-align: center; }
+.notice {
+  font-size: var(--fs-xs); color: var(--text-secondary); background: color-mix(in srgb, var(--warning) 12%, var(--surface-1));
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 12px; margin-bottom: 16px;
+}
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 10px; }
+.legend .key { display: inline-flex; align-items: center; gap: 6px; }
+.legend .swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--series-1); }
+.legend .swatch.wash { background: var(--series-1-wash); }
+.legend .swatch.dot { border-radius: 50%; }
+/* 점선으로 그린 계열의 범례. 색만으로는 실선과 구분되지 않는다 */
+.legend .swatch.dash { height: 3px; border-radius: 0; background-image: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px); }
+/* 구간별 평당가 (IQR 범위 + 중앙값 점) */
+.rdc-row {
+  display: grid;
+  grid-template-columns: 148px 1fr 64px 52px;
+  align-items: center; gap: 10px; padding: 3px 0; border-radius: var(--radius);
+}
+.rdc-row:not(.rdc-axis):hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.rdc-label {
+  font-size: var(--fs-xs); color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rdc-track { position: relative; height: 24px; }
+.rdc-grid { position: absolute; top: 2px; bottom: 2px; width: 1px; background: var(--grid); }
+.rdc-range {
+  position: absolute; top: 9px; height: 6px; border-radius: 3px;
+  background: var(--series-1-wash); min-width: 2px;
+}
+.rdc-dot {
+  position: absolute; top: 6px; width: 12px; height: 12px; margin-left: -6px;
+  border-radius: 50%; background: var(--series-1);
+  box-shadow: 0 0 0 2px var(--surface-1);
+}
+.rdc-value { font-size: var(--fs-sm); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.rdc-count { font-size: var(--fs-2xs); color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.rdc-axis { margin-top: 4px; border-top: 1px solid var(--grid); padding-top: 4px; }
+.rdc-axis .rdc-track { height: 16px; }
+.rdc-tick {
+  position: absolute; top: 0; transform: translateX(-50%);
+  font-size: var(--fs-2xs); color: var(--text-muted); font-variant-numeric: tabular-nums;
+}
+.rdc-unit { font-size: var(--fs-2xs); color: var(--text-muted); font-weight: 400; }
+/* 층 프리미엄 (0% 기준 발산 막대) */
+.pbar-row { display: grid; grid-template-columns: 96px 1fr 62px; align-items: center; gap: 10px; padding: 3px 0; border-radius: var(--radius); }
+.pbar-row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.pbar-label { font-size: var(--fs-xs); color: var(--text-secondary); }
+.pbar-track { position: relative; height: 22px; }
+.pbar-zero { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--axis); }
+.pbar-fill { position: absolute; top: 5px; height: 12px; min-width: 2px; }
+/* 색 규칙은 화면 전체가 하나다 — **오름(+)은 초록, 내림(−)은 빨강.** 부호가 없는 크기 막대
+   (세대수·비율)는 plain, 부호와 상관없이 눈여겨볼 칸은 warn 이다. 예전에는 + 를 파랑으로
+   칠한 곳과 초록으로 칠한 곳이 섞여 있었고, 미분양 증가처럼 '나쁜 +' 를 빨강으로 칠한 곳도 있었다. */
+.pbar-fill.pos { background: var(--good); border-radius: 0 4px 4px 0; }
+.pbar-fill.plain { background: var(--series-1); border-radius: 0 4px 4px 0; }
+.pbar-fill.warn { background: var(--warning); border-radius: 0 4px 4px 0; }
+.pbar-fill.neg { background: var(--neg); border-radius: 4px 0 0 4px; }
+.pbar-value { font-size: var(--fs-sm); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.pbar-value.pos { color: var(--text-primary); }
+.pbar-value.neg { color: var(--text-primary); }
+/* ── 지도 · 분해 모델 ─────────────────────────────────── */
+
+.muted { color: var(--text-secondary); }
+.small { font-size: var(--fs-xs); }
+/* 오름 초록 · 내림 빨강(위 .pbar-fill 주석). 예전에는 이 규칙이 세 곳에 있었고 첫 줄은 파랑이었다 —
+   뒤의 것이 이겨서 초록으로 보였을 뿐이다. 한 곳에만 둔다. */
+.tone-pos { color: var(--good); }
+.tone-neg { color: var(--neg); }
+.tile .value.sm { font-size: var(--fs-lg); }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+tr.is-current { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.seg button {
+  border: 0; background: transparent; color: var(--text-secondary);
+  padding: 7px 13px; font-size: var(--fs-xs); cursor: pointer; font-family: inherit;
+}
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-selected='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* 켜고 끄는 단추 묶음(겹친 그림의 그룹). 꺼진 것은 흐리게 — 켜진 것이 기본이다. */
+.seg button[aria-pressed='false'] { opacity: 0.45; }
+.seg .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+.map-scale i { width: 96px; height: 9px; border-radius: var(--radius); border: 1px solid var(--border); }
+.map-canvas { width: 100%; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; }
+.map-fallback strong { color: var(--text-primary); font-size: var(--fs-md); }
+.map-fallback ol { margin: 4px 0 0; padding-left: 20px; font-size: var(--fs-xs); line-height: 1.8; }
+.map-fallback code { background: color-mix(in srgb, var(--text-primary) 7%, transparent); padding: 1px 5px; border-radius: 4px; font-size: var(--fs-2xs); }
+/* 마커는 CustomOverlay 의 DOM 노드라 CSS 변수를 그대로 상속한다 → 다크모드 자동 */
+.marker {
+  width: 15px; height: 15px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1.5px solid var(--surface-1);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+  transition: transform 0.12s ease, width 0.12s ease, height 0.12s ease;
+}
+.scatter-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.scatter-legend i { width: 16px; height: 3px; border-radius: 2px; }
+/* ── 좁은 화면 ───────────────────────────────────────
+ *
+ * 탭이 가장 크게 망가졌다. `.tabs` 가 `display: flex` 인데 줄바꿈을 막지 않아, * 375px 에서 '시장 분석' 이 시/장/분/석 으로 **글자마다 세로로 쪼개졌다.**
+ * 좁으면 줄을 바꾸는 대신 가로로 민다 — 탭은 원래 한 줄이어야 읽힌다. */
+@media (max-width: 720px) {
+  .tabs { -webkit-overflow-scrolling: touch; }
+  .card { padding: 14px; }
+  h1 { font-size: var(--fs-xl); }
+  /* 필터는 한 줄에 억지로 넣지 않고 접어 내린다. */
+  .filters { gap: 8px; }
+  .field select, .field input { width: 100%; }
+  /* 표는 가로로 민다. 열을 줄이면 비교가 안 된다. */
+  .table-wrap { -webkit-overflow-scrolling: touch; }
+  .loading { max-width: none; }
+}
+.rc-head .verdict { flex: none; font-size: var(--fs-xs); }
+.rc-basis em { font-style: normal; color: var(--text-secondary); }
+/* 지금 정렬 기준인 쪽을 굵게 — 표의 is-sort 와 같은 뜻이다 */
+.rc-basis .is-sort { color: var(--text-primary); font-weight: 600; }
+/* 안 보이는 쪽 기준. 카드에는 호버가 없으니 한 줄로 내려 적는다 — 열을 숨겼다고
+   값까지 버리지는 않는다. 흐리게 둬서 지금 기준과 섞이지 않게 한다. */
+.rc-basis .rc-other { flex-basis: 100%; font-size: var(--fs-2xs); }
+.factor { border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 15px 11px; background: var(--surface-1); }
+.factor-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.factor-head strong { font-size: var(--fs-sm); }
+.factor .pbar { margin-bottom: 8px; }
+.factor .muted.small { line-height: 1.55; display: block; }
+.factor .muted.small + .muted.small { margin-top: 4px; }
+.factor-head { flex-wrap: wrap; }
+.paste-warn::before {
+  content: '!'; position: absolute; left: 0; top: 0;
+  font-weight: 700; color: var(--warning);
+}
+.cmp-actions {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 16px;
+  padding-top: 14px; border-top: 1px solid var(--border);
+}
+.chip {
+  font-size: var(--fs-xs); padding: 4px 9px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--page); color: inherit;
+}
+.chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip.on .muted { color: rgba(255, 255, 255, 0.75); }
+/* 자동 계산 중 표시 — 버튼이 없으니 진행 상태가 보여야 한다 */
+.live { animation: live-pulse 1.4s ease-in-out infinite; }
+@keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .live { animation: none; }
+}
+/* 로딩 — 진행률이 아니라 경과 시간을 보여 준다(Loading.jsx 주석 참조) */
+.loading { padding: 28px 0 24px; max-width: 360px; margin: 0 auto; }
+.loading.is-compact { padding: 12px 0; }
+.loading-top {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; margin-bottom: 8px;
+}
+.loading-label { font-size: var(--fs-sm); color: var(--text-secondary); }
+.loading-sec {
+  font-size: var(--fs-xs); color: var(--text-muted);
+  font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
+}
+.loading-bar {
+  position: relative; height: 3px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+}
+/* 끝이 없는 막대. 진행률이 아니라 '살아 있다' 는 표시다. */
+.loading-bar > span {
+  position: absolute; inset: 0 auto 0 0; width: 38%;
+  border-radius: 999px; background: var(--accent);
+  animation: loading-slide 1.25s ease-in-out infinite;
+}
+@keyframes loading-slide {
+  0% { left: -38%; }
+  100% { left: 100%; }
+}
+.loading-hint {
+  margin: 10px 0 0; font-size: var(--fs-2xs); line-height: 1.55; color: var(--text-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar > span { animation: none; left: 0; width: 100%; opacity: 0.5; }
+}
+/* 적정가 진단 실거래 표에서 '같은 동' 거래를 강조 */
+tr.is-same-dong td { background: color-mix(in srgb, var(--series-1) 9%, transparent); }
+tr.is-same-dong td:first-child { box-shadow: inset 2px 0 0 var(--series-1); }
+/* 값에 붙는 주석 — 호버/포커스에서만 펼친다 */
+.hint { position: relative; display: inline-block; margin-left: 4px; outline: none; }
+.hint-dot {
+  display: inline-grid; place-items: center; width: 13px; height: 13px;
+  border-radius: 50%; font-size: var(--fs-3xs); font-weight: 700; cursor: help;
+  background: color-mix(in srgb, var(--text-muted) 22%, transparent);
+  color: var(--text-secondary); line-height: 1;
+}
+.hint.is-warn .hint-dot { background: color-mix(in srgb, var(--warning) 32%, transparent); color: #6b4a00; }
+.hint:hover .hint-dot, .hint:focus-visible .hint-dot { background: var(--accent); color: var(--on-accent); }
+/* 호가 변동 배지 — 원이 아니라 알약이라 값이 들어간다(▼ 6.6%) */
+.hint-dot.is-pill {
+  width: auto; height: auto; border-radius: 999px;
+  padding: 1px 5px; font-size: var(--fs-3xs); letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.hint.is-good .hint-dot { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
+.hint.is-bad .hint-dot { background: color-mix(in srgb, var(--critical) 18%, transparent); color: var(--critical); }
+.hint-pop {
+  position: fixed; z-index: 60;
+  display: flex; flex-direction: column; gap: 5px;
+  max-width: 290px; padding: 8px 10px;
+  border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-1);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  font-size: var(--fs-2xs); font-weight: 400; line-height: 1.5; color: var(--text-primary);
+  white-space: normal; text-align: left;
+}
+.hint-line { display: block; }
+/* 제목 옆 ⓘ 는 제목 크기에 눌리지 않게 살짝 키운다 */
+h2 .hint-dot { width: 15px; height: 15px; font-size: var(--fs-3xs); vertical-align: middle; }
+.cmp-actions { margin-top: 12px; padding-top: 11px; }
+/* 외부 링크 — 매물을 찾아오는 곳 */
+.ext-link {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 12px; border-radius: 999px; text-decoration: none;
+  font-size: var(--fs-xs); font-weight: 600; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary);
+}
+.ext-link:hover { border-color: var(--accent); color: var(--accent); }
+th.is-sort, td.is-sort { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+td[data-tone='good'] { color: var(--good); font-weight: 600; }
+td[data-tone='bad'] { color: var(--critical); font-weight: 600; }
+/* 여러 매물 한 번에 */
+.bulk-input {
+  width: 100%; box-sizing: border-box; resize: vertical; font: inherit;
+  font-size: var(--fs-xs); line-height: 1.5; padding: 8px 10px; border-radius: var(--radius);
+  color: inherit; margin-top: 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.bulk-input:focus { outline: none; border-style: solid; border-color: var(--accent); background: var(--surface-1); }
+/* 여러 매물 한 번에 */
+.bulk-input {
+  width: 100%; box-sizing: border-box; resize: vertical; font: inherit;
+  font-size: var(--fs-xs); line-height: 1.5; padding: 8px 10px; border-radius: var(--radius);
+  color: inherit; margin-top: 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.bulk-input:focus { outline: none; border-style: solid; border-color: var(--accent); background: var(--surface-1); }
+/* 요인 분해 호버 */
+.hint-pop.is-wide { max-width: 360px; }
+/* ── 매크로 ───────────────────────────────────────────────────────────────
+   시군구 17개를 한 축에 그린다. KB 가 5개까지만 그려 주던 것을 전부 펼치는 것이
+   이 탭의 요점이라, 범례가 길어지는 것은 감수하고 접지 않는다. */
+.macro-chart { width: 100%; margin-top: 10px; }
+.macro-chart svg { width: 100%; height: auto; display: block; }
+.macro-key i { width: 10px; height: 3px; border-radius: 2px; flex: none; }
+/* 사분면 산점도 — 두 축을 겹쳐야 보이는 것을 보여 준다 */
+.quad-chart { width: 100%; margin-top: 10px; }
+.quad-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.macro-card { display: flex; flex-direction: column; }
+.macro-card .factor-head { margin-bottom: 4px; }
+/* 높이를 맞춰야 격자가 들쭉날쭉하지 않다. 그림과 표가 같은 자리를 차지한다. */
+.macro-card-body { margin-top: 8px; min-height: 152px; display: flex; align-items: center; }
+.macro-card-body > * { width: 100%; }
+.macro-card-body .empty { padding: 18px 0; }
+.macro-card.is-heat {
+  --heat-c: var(--heat-hi); --heat-mix: 0%; --heat-edge: 0%;
+  background: color-mix(in srgb, var(--heat-c) var(--heat-mix), var(--surface-1));
+  border-left: 4px solid color-mix(in srgb, var(--heat-c) var(--heat-edge), var(--border));
+}
+/* 거시 탭 '지금 상태' — 그림 없는 콤팩트 카드. 바탕·왼쪽 띠는 위치 색(--heat-*). 한 줄에 다섯
+   장쯤 들어가게 좁게 둔다 — 아홉 요인이 한눈에 들어오는 것이 이 절의 일이다. */
+.rg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 8px; margin-top: 10px; }
+.rg-tile {
+  --heat-c: var(--heat-hi); --heat-mix: 0%; --heat-edge: 0%;
+  padding: 8px 10px; font-size: var(--fs-xs);
+  background: color-mix(in srgb, var(--heat-c) var(--heat-mix), var(--surface-1));
+  border: 1px solid var(--border);
+  border-left: 4px solid color-mix(in srgb, var(--heat-c) var(--heat-edge), var(--border));
+}
+.rg-tile-head { display: flex; align-items: center; gap: 2px; }
+.rg-tile-head strong { font-size: var(--fs-sm); }
+.rg-tile-val { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 3px 0 1px; }
+.rg-tile-val b { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.tn-ctrl label { display: flex; align-items: center; gap: 8px; }
+.tn-ctrl b { min-width: 34px; font-variant-numeric: tabular-nums; }
+.tn-now b { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.tilt-now b { font-variant-numeric: tabular-nums; }
+.tilt-now .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.tn-emp label { display: flex; align-items: center; gap: 6px; }
+.tn-emp select { font: inherit; }
+.swatch.is-dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 6px); height: 3px !important; vertical-align: 3px !important; }
+.ix-dir > span:first-child { font-weight: 600; }
+.badge.is-muted { color: var(--text-muted); }
+.tq-perf td:first-child { white-space: nowrap; }
+.badge.is-close, .badge.is-index { border-color: var(--series-3); color: var(--series-3); }
+.tq-list li + li { margin-top: 2px; }
+.rf-row > b { text-align: right; font-variant-numeric: tabular-nums; }
+/* 범례 — 카드 색이 무엇을 뜻하는지 격자 바로 위에서 말한다. */
+.heat-legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--fs-xs); color: var(--text-secondary); }
+/* 양 끝 이름('역대 최저')은 쪼개지 않는다. 설명이 길면 그 설명만 줄을 바꾼다 —
+   과거 국면 표의 범례에서 '역대 최 / 저' 로 갈렸다. */
+.heat-legend > span:not(.muted) { white-space: nowrap; flex: none; }
+.heat-legend-bar {
+  width: 160px; height: 8px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--heat-lo), var(--surface-1) 50%, var(--heat-hi));
+  border: 1px solid var(--border);
+}
+.region-map svg { width: 100%; height: auto; display: block; max-width: 760px; margin: 0 auto; }
+/* 설명문 툴팁 — 차트 값과 달리 줄바꿈이 필요하다 */
+.chart-tooltip.is-wide { white-space: normal; max-width: 320px; }
+.chart-tooltip.is-wide .t-row { color: var(--text-secondary); font-variant-numeric: normal; }
+.chart-tooltip .muted { color: var(--text-muted); font-weight: 400; }
+.note-cell input {
+  width: 100%; min-width: 72px; flex: 1 1 72px; font: inherit; font-size: var(--fs-xs);
+  padding: 3px 6px; border-radius: var(--radius);
+  border: 1px solid transparent; background: transparent; color: var(--text-primary);
+}
+.is-muted td { color: var(--text-muted); }
+.uc-meta, .uc-dongs { font-size: var(--fs-2xs); color: var(--text-muted); }

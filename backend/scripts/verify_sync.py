@@ -775,7 +775,7 @@ def check_css_vars(r: Result) -> None:
     """화면이 `var(--무엇)` 을 쓰는데 그 변수가 정의되어 있나.
 
     **없는 변수를 쓰면 선이 통째로 사라진다.** 공급 파이프라인의 준공선이 그랬다 —
-    `var(--series-3)` 으로 그렸는데 styles.css 에는 `--series-1`·`--series-2` 밖에
+    `var(--series-3)` 으로 그렸는데 CSS 에는 `--series-1`·`--series-2` 밖에
     없었다. 값이 없으면 그 속성이 무효가 되고, SVG `stroke` 의 기본값은 `none` 이라
     **오류 없이 안 그려진다.** 범례 색칠도 같이 비었다.
 

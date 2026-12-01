@@ -1,0 +1,58 @@
+/* 바탕·틀 — 리셋, 페이지 폭, 머리말, GNB·LNB. 자산과 무관하다. */
+* { box-sizing: border-box; }
+a { color: inherit; text-underline-offset: 5px; }
+a:hover { color: var(--accent); }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text-primary);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+}
+/* 1240 -> 1560 -> 2200(2단) -> 다시 1760.
+   미시·거시를 한 탭에 좌우로 놓으려고 2, 200px 까지 넓혔는데, 탭을 다시 나누면서
+   한 섹션이 폭을 통째로 쓰게 됐다. 1760px 에 격자 300px 면 **다섯 칸·325px** 이고
+   (실측) 미시 카드 일곱 장이 5+2 로 떨어진다.
+   글줄은 따로 묶는다(.card 아래) — 폭을 늘린 만큼 문장이 길어지면 읽기 나빠진다. */
+.app { max-width: min(100%, 1760px); margin: 0 auto; padding: 24px 20px 64px; }
+header.top { margin-bottom: 20px; }
+header.top h1 { font-size: var(--fs-xl); margin: 0 0 4px; letter-spacing: -0.01em; }
+/* 제목 바로 옆에서 자산을 고른다 — 무엇을 보는 사이트인지가 제목과 한 줄에 있어야 한다. */
+.top-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.top-title h1 { margin: 0; }
+.asset-pick button { padding: 5px 14px; font-size: var(--fs-sm); }
+.asset-empty { margin-top: 20px; }
+header.top p { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+/* 줄바꿈을 막고 넘치면 가로로 민다 — 폭과 상관없이. 예전에는 아래 '좁은 화면'(720px 이하)에서만
+   막았는데, 탭이 열 개가 되자(매매·전세·월세, 2026-10-19) 830px 남짓에서도 '매물 분/석' 처럼 글자
+   단위로 꺾였다. 탭 수가 늘면 꺾이기 시작하는 폭도 같이 올라가므로 폭으로 막을 수 없다. */
+.tabs { display: flex; gap: 4px; margin: 20px 0 18px; border-bottom: 1px solid var(--border);
+  overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button {
+  flex: 0 0 auto; white-space: nowrap;
+  background: none; border: none; padding: 9px 14px; cursor: pointer;
+  font: inherit; font-size: var(--fs-base); color: var(--text-secondary);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tabs button:hover { color: var(--accent); }
+.tabs button[aria-selected='true'] { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--accent); }
+/* LNB — 묶음 줄(.lnb-groups) 아래 그 묶음의 탭 줄(.lnb-tabs). 둘을 한 덩어리로 위에 붙인다(App.jsx 'LNB').
+   둘째 줄은 첫 줄보다 작고 밑줄 대신 옅은 바탕으로 고른 것을 표시한다 — 밑줄이 두 줄이면 어느 줄이 위계가
+   높은지 안 보였다. 바탕을 칠해야 붙은 채로 아래 카드가 비쳐 보이지 않는다. */
+.lnb { position: sticky; top: 0; z-index: 20; background: var(--page); margin: 20px 0 18px; }
+.lnb .tabs { margin: 0; }
+.lnb-groups button { font-size: var(--fs-md); }
+.lnb-tabs { gap: 2px; padding: 6px 0; }
+.lnb-tabs button { font-size: var(--fs-sm); padding: 5px 12px; border-bottom: none; margin-bottom: 0; }
+.lnb-tabs button[aria-selected='true'] { color: var(--accent); background: var(--series-1-wash); font-weight: 600; }
+/* 내보낸 스냅샷임을 알리는 띠. 경고(노란색)가 아니라 사실 고지라서 중립 색으로
+   둔다 — 잘못된 상태가 아니고, 다만 값이 언제 것인지 알아야 하는 것이다. */
+.snapshot-note { background: var(--surface-2, var(--surface-1)); }
+@media (max-width: 720px) {
+  .tabs button { padding: 9px 11px; }
+  .lnb-tabs button { padding: 5px 10px; }
+}
+/* 머리말 한 줄 — 왼쪽 제목, 오른쪽 외부 링크(.ext-link, components.css). */
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.top-main { min-width: 0; }
