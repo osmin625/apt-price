@@ -51,6 +51,19 @@ function readHash() {
   return { asset: a.id, tab: a.tabs[0]?.id ?? null, chart: null }
 }
 
+/** 배포 시각 → `2026-12-01 13:54`. 서울 시각으로 — 보는 사람의 시간대가 달라도 같은 값을 적는다. */
+function deployText(iso) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(d).map((x) => [x.type, x.value]),
+  )
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`
+}
+
 // 단지 비교 탭을 없애면서 구·면적대·입지 같은 필터를 읽는 곳이 사라졌다.
 // 남은 화면은 전부 분석 기간만 쓴다.
 const DEFAULT_FILTERS = { months: 12 }
@@ -194,26 +207,6 @@ export default function App() {
         )}
       </header>
 
-      {/* 정적 사이트는 **보고 있는 값이 언제 것인지 알 수 없다.** 로컬은 부를 때마다
-          최신이지만 여기는 마지막 내보내기 시점에 멈춰 있다. 적지 않으면 오래된
-          값을 최신으로 읽게 된다. */}
-      {STATIC_MODE && (
-        <div className="notice snapshot-note">
-          <strong>내보낸 스냅샷입니다.</strong>{' '}
-          {snap ? (
-            <>
-              {new Date(snap.generated_at).toLocaleString('ko-KR')} 기준 ·{' '}
-              실거래 {snap.data?.trades?.toLocaleString()}건
-              {snap.data?.latest_deal_date ? ` (최신 거래 ${snap.data.latest_deal_date})` : ''}
-              {snap.includes_quotes ? ` · 매물 ${snap.data?.quotes?.toLocaleString()}건` : ''}
-            </>
-          ) : (
-            '생성 시점을 읽지 못했습니다.'
-          )}
-          <Hint notes={['매물을 새로 넣거나 모델을 다시 돌리는 것은 로컬 대시보드에서 합니다.']} />
-        </div>
-      )}
-
       {asset === 'realestate' && health && !health.molit_key_set && (
         <div className="notice">
           국토교통부 API 키가 설정되지 않아 <strong>합성 데모 데이터</strong>로 동작 중입니다.
@@ -261,6 +254,28 @@ export default function App() {
         cur.tabs.find((t) => t.id === tab)?.render({ filters, setFilters, meta, onSelect: openDetail, pasted })
       )}
       </TabContext.Provider>
+
+      {/* 정적 사이트는 **보고 있는 값이 언제 것인지 알 수 없다.** 로컬은 부를 때마다 최신이지만 여기는 마지막
+          배포 시점에 멈춰 있다. 적지 않으면 오래된 값을 최신으로 읽게 된다.
+          예전에는 머리말 바로 아래 안내창이었다. 탭마다 첫 화면을 한 줄 차지해 내용보다 먼저 보였다 — 언제
+          것인지는 알아야 하지만 볼 때마다 읽을 것은 아니라 맨 아래 footer 로 내렸다(2026-12-01 요청). 배포 시각은
+          내보내기가 meta.json 에 적은 generated_at 이다. 로컬 대시보드에는 배포가 없어 footer 도 없다. */}
+      {STATIC_MODE && (
+        <footer className="site-footer">
+          <p>
+            <strong>내보낸 스냅샷입니다.</strong> 최신 배포{' '}
+            {snap ? <time dateTime={snap.generated_at}>{deployText(snap.generated_at)}</time> : '시점을 읽지 못했습니다'}
+            <Hint notes={['매물을 새로 넣거나 모델을 다시 돌리는 것은 로컬 대시보드에서 합니다.']} />
+          </p>
+          {snap && (
+            <p className="site-footer-data">
+              실거래 {snap.data?.trades?.toLocaleString()}건
+              {snap.data?.latest_deal_date ? ` (최신 거래 ${snap.data.latest_deal_date})` : ''}
+              {snap.includes_quotes ? ` · 매물 ${snap.data?.quotes?.toLocaleString()}건` : ''}
+            </p>
+          )}
+        </footer>
+      )}
     </div>
   )
 }
