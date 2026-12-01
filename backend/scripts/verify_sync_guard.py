@@ -168,7 +168,7 @@ CASES = [
     ("CSS 이름 — 바꾼 옛 이름이 돌아옴", "frontend/src/stock/views/IndexView.jsx",
      lambda s: s.replace('"stat-tile-head"', '"rg-tile-head"', 1), "옛 클래스"),
     ("CSS 이름 — 공통 클래스는 둔다(통과해야 함)", "frontend/src/stock/views/ChartView.jsx",
-     lambda s: s.replace('className="stat-tiles tq-tiles"', 'className="stat-tiles tq-tiles muted"', 1), None),
+     lambda s: s.replace('className="stat-tiles tq-tiles"', 'className="stat-tiles tq-tiles tiles"', 1), None),
     # 화면 문구에 그때 잰 값을 얼린 모양 — 실제로 있던 것 그대로('순위상관이 0.352').
     ("문구 — 화면 문구에 얼린 상관", "frontend/src/realestate/views/MacroView.jsx",
      lambda s: s.replace("'올랐는데 거래는 평상시보다 적다.'",
