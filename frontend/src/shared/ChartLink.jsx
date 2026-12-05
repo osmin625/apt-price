@@ -19,16 +19,18 @@ export const TabContext = createContext('')
 
 export const chartDomId = (id) => `chart-${id}`
 
-export default function ChartLink({ id }) {
+/** `attach={false}` 면 카드에 id 를 붙이지 않는다 — 카드 안의 한 줄(집 구하기의 결정)처럼 id 를 그 줄이 직접 다는 경우. */
+export default function ChartLink({ id, attach = true }) {
   const tab = useContext(TabContext)
   const ref = useRef(null)
   const [copied, setCopied] = useState(false)
   const href = `#${tab}/${id}`
 
   useEffect(() => {
+    if (!attach) return
     const card = ref.current?.closest('.card, .panel-card')
     if (card) card.id = chartDomId(id)
-  }, [id])
+  }, [id, attach])
 
   const onClick = (e) => {
     e.preventDefault()
