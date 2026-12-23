@@ -3,7 +3,7 @@
 ## 왜
 
 신호의 과거 성적은 '그날까지 알던 것만으로 냈다면' 이 성립할 때만 뜻이 있다. 패턴 탐지는 특히 위험하다 — 꼭대기는
-지나고 나서야 꼭대기이고, 그걸 그날 안 것처럼 쓰면 패턴이 기막히게 들어맞는다. 그래서 다섯 가지를 본다.
+지나고 나서야 꼭대기이고, 그걸 그날 안 것처럼 쓰면 패턴이 기막히게 들어맞는다. 그래서 아래를 본다.
 
 1. **미래를 안 본다** — 합성 종가를 t 날에서 잘라 다시 돌린 신호가, 전체로 돌린 신호 중 t 날까지의 것과 같다.
    꼭짓점(지그재그)도 같은 식으로 본다. 패턴마다 신호가 한 번 이상 나는지도 본다 — 안 나면 이 검사는 빈 검사다.
@@ -14,6 +14,10 @@
 5. **지표가 정의대로다** — 손으로 쓴 정의(산술 평균·와일더 평활·어제까지의 채널)와 대조한다.
 6. **지표가 화면 쪽과 같다** — 합성 예시의 지표(`frontend/src/stock/techniques/synth.js`)와 같은 입력에서 같은 값을
    내나. node 가 없으면 이 칸만 건너뛰고 그렇다고 찍는다(CI 의 백엔드 칸). 5 는 늘 돈다.
+7. **목표에 닿은 비율** — 리틀 리지의 목표·추세선이 손으로 계산한 값이고, 방향을 알 수 없는 합성 자료(변동성만 뭉친다)에서
+   '무작위' 범위 밖으로 나가는 일이 드물며, 모양 뒤에 더 내리게 심은 자료에서는 범위 위로 나가야 한다.
+8. **목록이 짝이 맞는다** — 화면에서 '종가로 잼' 인 기법 = 백엔드가 돌리는 기법. 한쪽만 있으면 창이 통째로 깨진다.
+9. **50% 되돌림** — 오른 폭의 절반에서 나고, 자료 첫날의 저점은 쓰지 않는다.
 
 DB 없이 돈다.
 """
@@ -25,6 +29,7 @@ NEEDS_DB = False  # 합성 종가로 돈다
 import json
 import math
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -183,6 +188,82 @@ def same_as_screen() -> None:
         check(ok, f"{k}: 파이썬 = synth.js")
 
 
+def clustered(seed: int, n: int = 4000) -> list[float]:
+    """변동성이 뭉치는(GARCH) 수익률 — 방향은 알 수 없다."""
+    r = np.random.default_rng(seed)
+    v, px, out = 1e-4, 1000.0, []
+    for _ in range(n):
+        e = r.standard_t(6) * math.sqrt(4 / 6 * v)
+        px *= math.exp(e + 0.0002)
+        out.append(px)
+        v = 1.5e-6 + 0.10 * e * e + 0.885 * v
+    return out
+
+
+def planted(seed: int) -> list[float]:
+    """기법의 주장을 심는다 — 모양 둘에 하나는 확정된 뒤 15거래일 동안 날마다 1% 씩 더 내린다."""
+    c = np.array(clustered(seed))
+    k = 0
+    while k < len(rs := T.measured_drops(c.tolist())[2]):
+        if k % 2:
+            days = np.arange(len(c)) - rs[k].seen
+            c = c * np.exp(-0.01 * np.clip(days, 0, 15))
+        k += 1
+    return c.tolist()
+
+
+def reach() -> None:
+    print("7. 리틀 리지 — 목표와 '무작위' 기준선")
+    # 고점 100(10일) → 저점 80(20일) → 반등 90(30일). 추세선은 하루 −0.5 라 저점 날의 선은 95, 거리 15, 목표 65.
+    leg = lambda a, b, k: [a + (b - a) * j / k for j in range(1, k + 1)]  # noqa: E731
+    down = leg(90, 100, 10) + leg(100, 80, 10) + leg(80, 90, 10)
+    c = [90.0] + down + leg(90, 60, 15)
+    ev, pend, rs = T.measured_drops(c)
+    check(len(rs) == 1 and abs(rs[0].target - 65) < 1e-9, "목표 = 저점 − (저점 날의 추세선 − 저점)")
+    check([e["dir"] for e in ev] == [-1, 1] and c[ev[1]["i"]] <= 65 < c[ev[1]["i"] - 1] and rs[0].hit and pend is None,
+          "반등 고점이 확정된 날 ▼, 목표에 처음 닿은 날 ▲")
+    ev, pend, rs = T.measured_drops([90.0] + down + leg(90, 86, 4) + leg(86, 99, 6))
+    check([e["dir"] for e in ev] == [-1] and rs[0].hit is False, "추세선 위로 닫으면 틀린 것 — ▲ 가 나지 않는다")
+    rng = np.random.default_rng(3)
+    out = hit = 0
+    base = 0.0
+    tries = 40
+    for s in range(tries):
+        c = clustered(s)
+        x = T.reach_lens(c, T.measured_drops(c)[2], rng, 400)
+        out += x["verdict"] != "inside"
+        hit, base = hit + x["hit"], base + x["base"]
+    check(out / tries <= 0.10, f"방향을 알 수 없으면 범위 밖이 드물다({out}/{tries})")
+    check(0.85 <= base / hit <= 1.15, f"무작위 기준선이 실제로 닿은 횟수와 맞는다({base:.0f} vs {hit})")
+    seen = [T.reach_lens(c, T.measured_drops(c)[2], rng, 400)["verdict"]
+            for c in (planted(100 + s) for s in range(10))]
+    check(seen.count("above") >= 7, f"모양 뒤에 더 내리게 심은 자료는 범위 위로 나간다({seen.count('above')}/10)")
+
+
+def paired(src: str, ids: set[str]) -> set[str]:
+    """화면 목록에서 need 가 close 인 id 와 백엔드 규칙 id 가 어긋난 것."""
+    items = re.findall(r"^    id: '([a-z0-9-]+)', group: '[a-z]+'.*?^    need: '([a-z]+)'", src, re.M | re.S)
+    return {i for i, need in items if need == "close"} ^ ids
+
+
+def catalog() -> None:
+    print("8. 화면 목록과 짝")
+    src = (ROOT / "frontend" / "src" / "stock" / "techniques" / "short.js").read_text(encoding="utf-8")
+    ids = {r.id for r in T.RULES}
+    check(not paired(src, ids), f"'종가로 잼' 기법 = 백엔드 규칙 {len(ids)}개 (어긋난 것 {sorted(paired(src, ids))})")
+    check(paired(src, ids - {"rsi"}) == {"rsi"}, "규칙 하나를 빼면 걸린다")
+
+
+def half() -> None:
+    print("9. 50% 되돌림")
+    leg = lambda a, b, k: [a + (b - a) * j / k for j in range(1, k + 1)]  # noqa: E731
+    c = [100.0] + leg(100, 70, 10) + leg(70, 130, 20) + leg(130, 95, 14)
+    m = T.BY_ID["half-retrace"].run(c).marks
+    check(len(m) == 1 and c[m[0][0]] <= 100 < c[m[0][0] - 1], "저점 70·고점 130 이면 100 에 닿은 날 한 번")
+    check(not T.BY_ID["half-retrace"].run([70.0] + leg(70, 130, 20) + leg(130, 95, 14)).marks,
+          "자료 첫날이 저점이면 내지 않는다")
+
+
 def main() -> int:
     lookahead()
     guard()
@@ -190,6 +271,9 @@ def main() -> int:
     base_rate()
     hand()
     same_as_screen()
+    reach()
+    catalog()
+    half()
     print(f"\n{'FAIL ' + str(len(fails)) if fails else '모두 통과'}")
     return 1 if fails else 0
 

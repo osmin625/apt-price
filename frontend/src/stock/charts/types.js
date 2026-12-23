@@ -273,6 +273,7 @@ export const OVERLAYS = [
       const lv = [0.236, 0.382, 0.5, 0.618].map((r) => [`${(r * 100).toFixed(1)}%`, Array(c.length).fill(hi - (hi - lo) * r), true])
       return over(lv, { candle: false })
     },
+    short: 'half-retrace',
   },
   {
     id: 'trendline', group: 'overlay', name: '추세선·지지·저항', en: 'Trendline / Support & Resistance',
