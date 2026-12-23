@@ -446,7 +446,8 @@ td[data-tone='bad'] { color: var(--critical); font-weight: 600; }
 .tq-perf tr.tq-here td {
   font-weight: 600;
 }
-.tq-perf td:first-child { white-space: nowrap; }
+/* 판정 칸도 — 휴대폰에서 한 글자씩 꺾여 줄이 네 배로 높아졌다. 표는 어차피 가로로 민다. */
+.tq-perf td:first-child, .tq-perf td:last-child { white-space: nowrap; }
 .badge.is-close, .badge.is-index { border-color: var(--series-3); color: var(--series-3); }
 .tq-list li + li { margin-top: 2px; }
 .ex-legend .swatch { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; }

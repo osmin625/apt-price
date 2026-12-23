@@ -38,11 +38,11 @@ function NowLine({ rule, by, ix }) {
     if (n.last) parts.push(`마지막 신호 ${arrow(n.last.dir)} ${day(n.last.date)}`)
   } else {
     if (n.forming) {
-      const lv = [n.forming.up != null && `${fmt(n.forming.up, 0)} 위로 닫으면 ▲`,
-                  n.forming.down != null && `${fmt(n.forming.down, 0)} 아래로 닫으면 ▼`].filter(Boolean)
+      const lv = [n.forming.up != null && `${fmt(n.forming.up, 0)} 위로 닫으면 ${n.forming.means[0]}`,
+                  n.forming.down != null && `${fmt(n.forming.down, 0)} 아래로 닫으면 ${n.forming.means[1]}`].filter(Boolean)
       parts.push(`${n.forming.kind} 형성 중 — ${lv.join(' · ')}`)
     }
-    parts.push(n.last ? `마지막 신호 ${arrow(n.last.dir)} ${n.last.kind} ${day(n.last.date)}` : '신호가 난 적 없음')
+    parts.push(n.last ? `마지막 신호 ${[arrow(n.last.dir), n.last.kind, day(n.last.date)].filter(Boolean).join(' ')}` : '신호가 난 적 없음')
   }
   if (n.value) {
     const v = n.value.unit.startsWith('%') ? signed(n.value.value) : fmt(n.value.value, 1)
@@ -64,7 +64,7 @@ function SignalTable({ rule, by, meta }) {
     }
   }
   if (!rows.length) return <p className="muted small">이 지수에서는 규칙에 맞는 신호가 난 적이 없습니다.</p>
-  const name = (d) => (rule.kind === 'hold' ? (d > 0 ? '▲ 진입 뒤' : '▼ 청산 뒤') : d > 0 ? '▲ 오름 신호 뒤' : '▼ 내림 신호 뒤')
+  const name = (d) => (rule.kind === 'hold' ? (d > 0 ? '▲ 진입 뒤' : '▼ 청산 뒤') : `${arrow(d)} ${rule.names[d > 0 ? 0 : 1]} 뒤`)
   return (
     <div className="table-wrap">
       <table className="coef tq-perf">
@@ -90,6 +90,28 @@ function SignalTable({ rule, by, meta }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+const REACH = { above: '무작위보다 자주 닿음', below: '무작위보다 드물게 닿음', inside: '무작위와 구별 안 됨' }
+
+/** 목표를 재는 기법(리틀 리지) — 목표에 먼저 닿았나, 추세선이 먼저 깨졌나. */
+function ReachLine({ r, meta }) {
+  if (!r.n) return null
+  const tone = r.verdict === 'above' ? 'tone-pos' : r.verdict === 'below' ? 'tone-neg' : 'muted'
+  return (
+    <p className="tq-now">
+      목표가 정해진 {r.n}번 가운데 <b>{r.hit}번</b> 닿음 · {r.n - r.hit}번은 추세선이 먼저 깨짐 · 무작위라면 {fmt(r.base, 0)}번
+      {r.lo != null && ` (95% ${fmt(r.lo, 0)}~${fmt(r.hi, 0)}번)`} ·{' '}
+      <span className={tone}>{r.verdict ? REACH[r.verdict] : `표본 적음(${meta.min_n}번 미만)`}</span>
+      <Hint
+        notes={[
+          '목표가 가깝고 추세선이 멀면 아무렇게나 움직여도 목표에 닿습니다. 그래서 모양마다 같은 출발점·목표·추세선에서 무작위 경로를 굴려 목표에 먼저 닿는 횟수를 셌습니다.',
+          '무작위 경로는 이 지수의 하루 수익률을 그때의 변동성에 맞춰 뽑습니다. 하락 중에는 변동성이 커서, 평소 변동성으로 굴리면 무작위가 실제보다 덜 닿아 기법이 좋아 보입니다.',
+          '한 하락을 여러 번 세지 않으려고, 목표를 기다리는 동안 안쪽에 생긴 작은 모양은 세지 않습니다.',
+        ]}
+      />
+    </p>
   )
 }
 
@@ -145,7 +167,7 @@ export default function LiveSection({ rid, live, error, ix, setIx }) {
             '같은 쪽 신호가 보는 기간 안에 또 나면 하나로 셉니다 — 몰려 난 신호가 한 구간을 여러 번 세면 범위가 실제보다 좁아 보입니다.',
             rule.kind === 'pattern'
               ? `패턴은 정해 둔 규칙으로만 찾습니다. 종가가 꼭짓점에서 ${fmt(live.pivot, 0)}% 되돌아야 꼭대기·바닥으로 확정하고, 확정된 날부터만 씁니다 — 지나고 나서 고른 꼭대기를 그날 안 것처럼 쓰면 패턴이 기막히게 들어맞습니다. '비슷한 높이' 는 ${fmt(live.tol, 0)}% 안입니다.`
-              : '보유 중·쉬는 중은 규칙대로라면 지금 들고 있는 구간인지입니다. 쉬는 동안의 수익은 0 으로 셉니다(예금 이자를 넣지 않았습니다).',
+              : rule.kind === 'signal' ? null : '보유 중·쉬는 중은 규칙대로라면 지금 들고 있는 구간인지입니다. 쉬는 동안의 수익은 0 으로 셉니다(예금 이자를 넣지 않았습니다).',
             '과거 성적이 앞으로를 보장하지 않습니다. 기법 설명이지 투자 권유가 아닙니다.',
           ]}
         />
@@ -156,6 +178,7 @@ export default function LiveSection({ rid, live, error, ix, setIx }) {
         ))}
       </div>
       <NowLine rule={rule} by={by} ix={index} />
+      {by.reach && <ReachLine r={by.reach} meta={live} />}
       <SignalTable rule={rule} by={by} meta={live} />
       {by.strategy && <StrategyTable st={by.strategy} />}
     </>

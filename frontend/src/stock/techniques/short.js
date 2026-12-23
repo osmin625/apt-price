@@ -10,6 +10,7 @@ import { bars, channel, crosses, ema, macd, obv, path, rsi, sma, stdev, stochast
  *   rules    어떻게 쓰나 — 진입·청산 규칙
  *   read     예시 그림에서 볼 것
  *   works · traps   잘 통할 때 · 함정
+ *   link            원전을 볼 곳 {label, url} — 없으면 생략
  *   example()       예시 그림 스펙(components/ExampleChart.jsx). 신호는 규칙을 합성 가격에 돌려 얻는다(synth.js)
  *
  * 글은 화면에 나가므로 시간이 지나도 맞는 지식만 적는다(정의·규칙·원전·알려진 한계). 이 기법이 지금 통하는지,
@@ -23,6 +24,7 @@ export const GROUPS = [
   { id: 'trend', label: '추세·돌파' },
   { id: 'reversion', label: '역추세·과열' },
   { id: 'pattern', label: '차트 패턴' },
+  { id: 'crash', label: '폭락장 바닥' },
   { id: 'candle', label: '캔들·거래량·장중' },
 ]
 
@@ -31,6 +33,7 @@ export const NEED = {
   ohlc: '고가·저가 필요',
   volume: '거래량 필요',
   intraday: '분봉 필요',
+  news: '뉴스를 보고 판단',
 }
 
 // 긴 이동평균은 앞부분이 비므로 길게 만들어 뒤만 보여 준다.
@@ -72,6 +75,9 @@ const firstAfter = (from, n, ok) => {
   for (let i = from; i < n; i++) if (ok(i)) return i
   return n - 1
 }
+
+// 폭락장 바닥 묶음의 출처 — 원본 인터뷰(Chart Fanatics)를 한국어로 옮기고 해설을 더한 영상.
+const VIDEO = { label: '설명 영상(리온인베스트먼트)', url: 'https://www.youtube.com/watch?v=ZHiS3n7OtBM' }
 
 export const TECHNIQUES = [
   /* ── 추세·돌파 ── */
@@ -478,6 +484,150 @@ export const TECHNIQUES = [
           { i0: 0, v0: 112.5, i1: close.length - 1, v1: 112.5, label: '저항→지지' },
         ],
         marks: [{ i: brk, dir: 1, label: '돌파' }],
+      }
+    },
+  },
+
+  /* ── 폭락장 바닥 — Marci Silfrain 의 방법(docs/stock/trading.md '폭락장 바닥') ── */
+  {
+    id: 'little-rzy', group: 'crash', name: '리틀 리지 (추세선 거리 목표)', en: 'Little RZY',
+    by: 'Marci Silfrain 이 Chart Fanatics 인터뷰에서 설명한 방법. 잰 거리만큼 더 간다는 생각은 고전 차트 분석의 측정 목표(measured move)와 같다.',
+    link: VIDEO,
+    need: 'close',
+    summary: '고점과 더 낮은 반등 고점을 이은 추세선에서 저점까지의 거리를 재고, 저점에서 그만큼 더 내려간 자리를 바닥 후보로 본다.',
+    idea: '하락은 한 번에 끝나지 않고 반등을 끼고 이어진다. 반등이 앞 고점에 못 미치고 다시 밀리면 파는 쪽이 아직 세다는 뜻이고, 다음 하락의 폭은 앞 하락의 폭과 비슷하다고 본다. 이 모양이 거듭 나와 목표를 채우는 동안은 하락 추세가 살아 있는 것으로 읽는다.',
+    rules: [
+      '고점과 그보다 낮은 반등 고점을 이어 내림 추세선을 긋는다.',
+      '그 사이 가장 낮은 날에서 바로 위 추세선까지의 거리를 잰다.',
+      '저점에서 그 거리를 뺀 값이 목표다. 하락에 거는 쪽은 여기서 나오고, 바닥을 찾는 쪽은 여기서부터 본다.',
+      '종가가 추세선 위로 올라서면 틀린 것이다 — 목표를 버린다(하락에 건 쪽의 손절).',
+      '사는 자리는 둘이다. 목표에 닿을 때 사거나(대개 이르다), 볼린저 중심선 위로 닫는 날까지 기다린다.',
+    ],
+    read: '▼ 는 반등 고점이 확정돼 목표가 정해진 날, ▲ 는 목표에 닿은 날이다. 점선이 20일 평균(볼린저 중심선)이고, 그 위로 처음 닫은 날이 기다렸다 사는 쪽의 자리다.',
+    works: ['긴 상승 뒤 처음 나온 한두 번 — 네다섯 번째부터는 하락이 지쳐 목표를 못 채우기 쉽다고 본다', '일봉뿐 아니라 큰 폭락에서는 월봉에도 긋는다'],
+    traps: [
+      '목표에 닿았다고 하락이 끝난 것은 아니다 — 큰 폭락은 목표를 지나 한참 더 내려가기도 한다',
+      '목표에 닿기 전에 추세선이 먼저 깨지는 경우도 센다. 닿은 사례만 모아 보면 늘 맞는 것처럼 보인다',
+      '어느 고점끼리 잇느냐, 일봉이냐 월봉이냐에 따라 목표가 달라진다 — 지나고 나서 고르면 바닥에 맞는 선이 하나쯤 있다',
+      '고가·저가로 긋느냐 종가로 긋느냐에 따라서도 목표가 달라진다. 여기서는 종가로 잰다',
+    ],
+    example() {
+      const close = path([[0, 104], [25, 118], [45, 100], [60, 110], [90, 85], [100, 89], [108, 86], [149, 106]], { seed: 221, noise: 0.004 })
+      const e1 = peak(close, 25)
+      const e2 = peak(close, 45, 6, true)
+      const e3 = peak(close, 60)
+      const line = (i) => close[e1] + ((close[e3] - close[e1]) / (e3 - e1)) * (i - e1)
+      const target = close[e2] - (line(e2) - close[e2])
+      const seen = firstAfter(e3 + 1, close.length, (i) => close[i] <= close[e3] * 0.97)
+      const hit = firstAfter(seen, close.length, (i) => close[i] <= target)
+      const m = sma(close, 20)
+      const back = firstAfter(hit, close.length, (i) => close[i] > m[i])
+      return {
+        close,
+        overlays: [{ label: '20일 평균', values: m, color: 'var(--series-1)', dash: true }],
+        points: [{ i: e1, label: '고점' }, { i: e2, label: '저점', below: true }, { i: e3, label: '반등 고점' }, { i: back, label: '중심선 회복' }],
+        lines: [
+          { i0: e1, v0: line(e1), i1: hit, v1: line(hit), label: '추세선' },
+          { i0: e2, v0: line(e2), i1: e2, v1: close[e2], label: '' },
+          { i0: e2, v0: close[e2], i1: e2, v1: target, label: '' },
+          { i0: e2, v0: target, i1: close.length - 12, v1: target, label: '목표' },
+        ],
+        marks: [{ i: seen, dir: -1 }, { i: hit, dir: 1 }],
+        markNames: ['목표 도달', '목표 설정'],
+      }
+    },
+  },
+  {
+    id: 'band-reclaim', group: 'crash', name: '볼린저 중심선 회복', en: 'Middle Band Reclaim',
+    by: 'Marci Silfrain 은 볼린저 중심선을 \'현실\'이라 부른다. 띠 자체는 존 볼린저, 1980년대.',
+    link: VIDEO,
+    need: 'close',
+    summary: '아래 띠 밖까지 밀린 뒤, 종가가 20일 평균(중심선)을 처음 되찾는 날을 바닥 확인으로 본다.',
+    idea: '중심선 근처의 가격은 현실에 있고, 띠 밖의 가격은 현실에서 벗어났다고 본다 — 언젠가 돌아온다. 다만 언제 돌아올지는 모르므로, 띠 밖에서 미리 사지 않고 돌아온 것을 보고 산다. 싸게 사는 것을 포기하고 더 떨어질 위험을 줄이는 쪽이다.',
+    rules: [
+      '20일 평균과 위·아래 2 표준편차 띠를 그린다.',
+      '종가가 아래 띠 밑으로 내려가면 기다리기 시작한다.',
+      '그 뒤 종가가 처음 중심선 위로 올라서는 날 산다.',
+      '리틀 리지의 목표에 닿은 뒤 이 신호를 기다리면 두 방법을 함께 쓰는 것이다.',
+    ],
+    read: '볼린저 밴드 카드의 되돌림 판은 띠 밑에서 사서 중심선에서 판다. 이 기법은 거꾸로 중심선에서 산다 — 같은 띠를 반대로 쓴다.',
+    works: ['급락이 한 번에 끝나고 추세가 돌아설 때'],
+    traps: ['긴 하락장에서는 중심선을 잠깐 되찾았다 다시 무너지는 일이 되풀이된다', '바닥에서 이미 꽤 오른 뒤에 산다', '중심선은 빠르게 내려오므로 가격이 거의 오르지 않아도 되찾은 것이 될 수 있다'],
+    example() {
+      const close = path([[0, 112], [30, 116], [50, 98], [60, 102], [72, 88], [82, 91], [90, 88], [129, 110]], { seed: 231, noise: 0.005 })
+      const m = sma(close, 20)
+      const s = stdev(close, 20)
+      const hi = m.map((v, i) => (v == null ? null : v + 2 * s[i]))
+      const lo = m.map((v, i) => (v == null ? null : v - 2 * s[i]))
+      const marks = []
+      let out = false
+      close.forEach((c, i) => {
+        if (m[i] == null) return
+        if (c < lo[i]) out = true
+        else if (out && c > m[i]) {
+          marks.push({ i, dir: 1 })
+          out = false
+        }
+      })
+      return {
+        close,
+        band: { hi, lo, label: '20일 ± 2σ' },
+        overlays: [{ label: '20일 평균', values: m, color: 'var(--series-1)', dash: true }],
+        marks,
+        markNames: ['중심선 회복', ''],
+      }
+    },
+  },
+  {
+    id: 'half-retrace', group: 'crash', name: '상승장의 50% 되돌림', en: '50% Retracement',
+    by: '오른 폭의 절반을 되돌린다는 관찰은 다우 이론 때부터 있었다. 50% 는 피보나치 비율이 아니지만 피보나치 되돌림 도구가 38.2%·61.8% 와 함께 그린다.',
+    link: VIDEO,
+    need: 'close',
+    summary: '한 상승장이 오른 폭의 절반을 되돌린 자리. 다른 방법이 가리키는 바닥과 겹치면 더 믿는다.',
+    idea: '절반을 되돌리면 상승장 내내 산 사람들의 평균 단가 근처라 받치는 힘이 생긴다고 본다. 혼자 쓰기보다 겹침을 보는 도구다 — 서로 다른 방법으로 잰 자리가 한곳에 모이면 거기서 멈출 까닭이 여럿이라는 생각이다.',
+    rules: [
+      '상승장이 시작된 저점과 그 뒤 최고점을 잡는다.',
+      '선 = 고점 − (고점 − 저점) × 50%. 38.2%·61.8% 선도 같은 식이다.',
+      '리틀 리지의 목표가 이 선 근처에 오는지 본다. 겹치면 바닥 후보로 더 무겁게 본다.',
+    ],
+    read: '선은 고점이 정해진 뒤에야 그을 수 있다. ▲ 는 종가가 50% 선에 처음 닿은 날이다.',
+    works: ['긴 상승장 뒤의 큰 조정에서 다른 신호와 겹칠 때'],
+    traps: ['어디를 상승장의 시작으로 보느냐에 따라 선이 달라진다', '선이 셋 넷이라 어디서 멈춰도 가까운 선이 하나쯤 있다', '장중 저가로는 닿았는데 종가로는 안 닿는 일이 있다'],
+    example() {
+      const close = path([[0, 82], [12, 76], [60, 104], [75, 99], [118, 128], [140, 112], [150, 117], [168, 100.5], [199, 116]], { seed: 241, noise: 0.004 })
+      const lo = peak(close, 12, 8, true)
+      const hi = peak(close, 118)
+      const at = (r) => close[hi] - (close[hi] - close[lo]) * r
+      const hit = firstAfter(hi, close.length, (i) => close[i] <= at(0.5))
+      return {
+        close,
+        points: [{ i: lo, label: '상승장의 저점', below: true }, { i: hi, label: '고점' }],
+        lines: [0.382, 0.5, 0.618].map((r) => ({ i0: hi, v0: at(r), i1: close.length - 6, v1: at(r), label: `${+(r * 100).toFixed(1)}%` })),
+        marks: [{ i: hit, dir: 1 }],
+        markNames: ['50% 도달', ''],
+      }
+    },
+  },
+  {
+    id: 'front-page', group: 'crash', name: '일반 뉴스 머리기사', en: 'Front-Page Indicator',
+    by: 'Marci Silfrain 의 기준. 비슷한 생각이 잡지 표지 지표다 — Arnold·Earl·North(2007, Financial Analysts Journal)는 경제지 표지에 오른 회사의 유난한 성과가 그 무렵 끝나는 경향을 봤지만, 부정적인 표지가 거꾸로 살 신호로 쓸 만하지는 않다고 했다.',
+    link: VIDEO,
+    need: 'news',
+    summary: '경제 매체가 아니라 일반 뉴스가 폭락을 머리기사로 다루면, 그 소식은 이미 가격에 들어 있다고 본다.',
+    idea: '시장은 소식을 앞서 반영한다. 경제 매체만 다룰 때는 아직 모르는 사람이 남아 있지만, 투자하지 않는 사람까지 알게 됐다면 그 소식에 팔 사람은 거의 다 팔았다는 생각이다.',
+    rules: [
+      '경제 전문 매체의 보도는 신호로 치지 않는다 — 아직 덜 반영됐을 수 있다.',
+      '일반 뉴스의 머리기사로 오르거나, 평소 투자하지 않던 주변 사람이 먼저 이야기를 꺼내는지 본다.',
+      '혼자 쓰지 않는다. 리틀 리지의 목표나 50% 되돌림에 와 있을 때 겹쳐 본다.',
+    ],
+    read: '뉴스가 나온 날도 모양을 보여 주려고 지어낸 것이다. 전문 매체가 먼저 다루고, 일반 뉴스에 오를 때는 하락의 대부분이 지나 있다는 생각을 그렸다.',
+    works: ['소식 하나로 시장 전체가 급하게 떨어질 때'],
+    traps: ['무엇이 \'머리기사\'인지 정해진 기준이 없어 과거 성적을 잴 수 없다', '긴 하락장에서는 머리기사가 여러 번 나온다 — 첫 번째가 바닥이라는 보장이 없다', '맞은 기억만 남기 쉽다'],
+    example() {
+      const close = path([[0, 116], [25, 120], [45, 110], [55, 113], [78, 90], [90, 93], [129, 109]], { seed: 251, noise: 0.005 })
+      return {
+        close,
+        points: [{ i: 42, label: '경제 매체가 다룸', below: true }, { i: 76, label: '일반 뉴스 머리기사', below: true }],
       }
     },
   },

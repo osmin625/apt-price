@@ -35,7 +35,7 @@ backend/
     stock/service.py        지수 분석 응답 — 지표 영향 + 겹친 그림 · 단기 매매·장기 투자·종목 비교 응답
     stock/overlay.py        지수 분석 '한 그림에' — 지표 아홉·S&P 500 1년 변화(실러 월평균 → FRED)를 1953년부터의 z 로
     stock/politics.py       미국 대통령·하원·상원 다수당(1953~) — 겹친 그림의 정권 띠
-    stock/trading.py        단기 매매 — 종가로 재는 기법 12개를 지수에 돌린 지금 상태·기저율 대비 성적·실제 사례(지그재그 패턴 탐지)
+    stock/trading.py        단기 매매 — 종가로 재는 기법을 지수에 돌린 지금 상태·기저율 대비 성적·실제 사례(지그재그 패턴 탐지)
     stock/companies.py      고를 수 있는 종목(티커·CIK) — 알파벳·테슬라·IBM·디웨이브
     stock/clients/alphavantage.py   종목 주가 — 최근 100일 일봉·상장 때부터 월봉 수정 종가(무료 키)
     stock/clients/edgar.py  SEC EDGAR companyfacts — 손익·현금흐름·대차대조표·주식 수, 실적 발표 8-K(키 없음)

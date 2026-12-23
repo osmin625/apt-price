@@ -1,4 +1,4 @@
-"""단기 매매 탭의 실제 지수 계산 — 종가로 잴 수 있는 기법 12개를 S&P 500·KOSPI 에 그대로 돌린다.
+"""단기 매매 탭의 실제 지수 계산 — 종가로 재는 기법(`RULES`)을 S&P 500·KOSPI 에 그대로 돌린다.
 
 기법의 글·합성 예시는 `frontend/src/stock/techniques/short.js` 에 있다. 여기는 같은 규칙을 실제 종가에
 적용해 (1) 지금 상태, (2) 과거 성적, (3) 실제 사례를 만든다(docs/stock/trading.md '실제 지수에 돌리는 법').
@@ -43,6 +43,10 @@ TOL = 0.03          # 'X 와 Y 가 비슷한 높이' 의 허용
 # 둘은 패턴이 몇 번 잡히나만 보고 골랐다(성적은 보지 않았다 — 성적으로 고르면 과거에 맞춘 규칙이 된다).
 # 2026-11-12 잰 값: 5%·1.5%(LMW 2000 의 허용)면 S&P 500 10년에 박스 0·컵 0·깃발 0, 3%·3% 면 박스 2·깃발 1 · KOSPI 박스 39.
 # 그래도 S&P 500 의 컵앤핸들은 0 이다 — 그럴 때는 합성 예시가 남는다(docs/stock/trading.md '예시와 실제').
+BULL = 0.20         # 한 상승장 — 저점에서 20% 넘게 올라야 '상승장' 이라 부르는 관례. 50% 되돌림의 자를 여기에 댄다
+LAMBDA = 0.94       # 변동성의 지수 가중 — 리스크메트릭스(1996)가 일별 자료에 쓴 값
+WARM = 60           # 변동성이 자리 잡을 때까지의 앞부분은 뽑지 않는다
+REACH_DAYS = 2500   # 무작위 경로를 이만큼까지만 굴린다(10년) — 추세선이 거의 평평하면 끝없이 간다
 POLE = 2 * PIVOT    # 깃대 — 30거래일 안에 이만큼 넘게 오른다
 SEED = 20261112
 
@@ -216,6 +220,8 @@ class Shape:
     names: tuple[str, ...] = ()
     lines: list[tuple[int, int]] = field(default_factory=list)   # 꼭짓점 번호 쌍 — 그림의 선
     until: int | None = None                       # 이 날까지만 기다린다(깃발·손잡이의 길이 제한)
+    means: tuple[str, str] = ("▲", "▼")            # 위 선 위로·아래 선 밑으로 닫으면 무엇인가(화면의 '형성 중' 줄)
+    guides: list[tuple] = field(default_factory=list)  # 그림에만 쓰는 선 (i0, v0, i1 | None=그림 끝, v1, 이름)
 
 
 def _hs(p: list[Pivot]) -> Shape | None:
@@ -334,6 +340,108 @@ def scan(close: list[float], finder) -> tuple[list[dict], dict | None]:
     return events, pending
 
 
+# ── 폭락장 바닥 — Marci Silfrain 의 방법(docs/stock/trading.md '폭락장 바닥') ──────────
+
+@dataclass
+class Reach:
+    """목표를 잰 하락 하나 — `seen` 날에 목표가 정해졌고 `end` 날에 끝났다."""
+    seen: int
+    target: float
+    line: object                # t → 추세선 값
+    end: int | None = None      # 목표에 닿거나 추세선 위로 닫은 날. None 이면 아직
+    hit: bool | None = None
+
+
+def measured_drops(close: list[float]) -> tuple[list[dict], Shape | None, list[Reach]]:
+    """리틀 리지 — 고점과 더 낮은 반등 고점을 이은 추세선에서, 그 사이 저점까지의 거리만큼 저점 아래가 목표다.
+
+    반등 고점이 확정된 날(그 고점에서 PIVOT 만큼 밀린 날) ▼, 종가가 목표에 닿은 날 ▲. 그 전에 종가가 추세선 위로
+    닫으면 틀린 것이라 버린다. **한 번에 하나만** 본다 — 목표를 기다리는 동안 안쪽에 생긴 작은 모양까지 세면 같은
+    하락을 여러 번 센다. 확정된 날 이미 목표 밑이면 ▲ 만 내고 `Reach` 에는 넣지 않는다 — 미리 말한 것이 없다.
+    """
+    piv = zigzag(close)
+    events: list[dict] = []
+    reaches: list[Reach] = []
+    shape: Shape | None = None
+    now: Reach | None = None
+    k = 0
+    for t in range(len(close)):
+        while k < len(piv) and piv[k].seen <= t:
+            k += 1
+            if now is not None or k < 3:
+                continue
+            e1, e2, e3 = piv[k - 3:k]
+            if not e3.top or e3.v >= e1.v:
+                continue
+            line = lambda x, a=e1, b=e3: _at(a, b, x)  # noqa: E731
+            top = line(e2.i)
+            target = e2.v - (top - e2.v)
+            if target <= 0:
+                continue
+            shape = Shape("리틀 리지", [e1, e2, e3], 0, up=line, down=lambda x, v=target: v,
+                          names=("고점", "저점", "반등 고점"), lines=[(0, 2)], means=("틀린 것(추세선 이탈)", "목표에 닿음 ▲"),
+                          guides=[(e2.i, e2.v, e2.i, top, "거리"), (e2.i, e2.v, e2.i, target, ""),
+                                  (e2.i, target, None, target, "목표")])
+            now = Reach(t, target, line)
+            if close[t] > target:
+                events.append({"i": t, "dir": -1, "shape": shape})
+                reaches.append(now)
+        if now is None:
+            continue
+        if close[t] <= now.target:
+            now.end, now.hit = t, True
+            events.append({"i": t, "dir": 1, "shape": shape})
+            now = None
+        elif close[t] > now.line(t):
+            now.end, now.hit = t, False
+            now = None
+    return events, (shape if now is not None else None), reaches
+
+
+def reach_lens(close: list[float], reaches: list[Reach], rng: np.random.Generator, draws: int = DRAWS) -> dict:
+    """목표에 먼저 닿은 횟수를 **무작위로 움직였을 때** 와 견준다.
+
+    목표가 가깝고 추세선이 멀면 아무렇게나 움직여도 닿는다. 그래서 모양마다 같은 출발점·목표·추세선에서 경로 `draws` 개를
+    굴려 어느 쪽에 먼저 닿는지 센다.
+
+    경로는 **변동성을 따라간다** — 수익률을 그때의 변동성(지수 가중, `LAMBDA`)으로 나눈 것을 뽑아 경로의 변동성을 곱하고,
+    뽑은 값으로 변동성을 다시 고친다. 하루 수익률을 그냥 섞었을 때는 기준선이 낮게 나왔다: 이 모양은 하락 중에, 곧
+    변동성이 클 때 생기는데 추세선은 날마다 내려와서, 평소 변동성으로는 목표에 가기 전에 선에 걸린다. 방향을 알 수 없는
+    합성 자료 60계열에서 실제 384번 · 섞기 369번 · 이 방법 389번이었고, S&P 500 의 판정이 섞기에서만 '무작위보다 높음'
+    이었다(2026-12-24, docs/stock/trading.md '목표에 닿은 비율의 기준선').
+    """
+    done = [r for r in reaches if r.end is not None]
+    out: dict = {"n": len(done), "hit": sum(bool(r.hit) for r in done), "open": len(reaches) - len(done)}
+    if not done:
+        return out
+    ret = np.diff(np.log(np.asarray(close)))
+    var = np.empty(len(ret) + 1)   # var[t] 는 t 날 종가까지로 안 다음 날의 분산
+    var[0] = ret[:WARM].var()
+    for i, x in enumerate(ret):
+        var[i + 1] = LAMBDA * var[i] + (1 - LAMBDA) * x * x
+    z = (ret / np.sqrt(np.maximum(var[:-1], 1e-12)))[WARM:]
+    p = []
+    for r in done:
+        px, v, got = np.full(draws, close[r.seen]), np.full(draws, var[r.seen]), 0
+        for t in range(r.seen + 1, r.seen + REACH_DAYS):
+            x = np.sqrt(v) * z[rng.integers(0, len(z), size=len(px))]
+            px, v = px * np.exp(x), LAMBDA * v + (1 - LAMBDA) * x * x
+            down = px <= r.target
+            got += int(down.sum())
+            keep = ~down & (px <= r.line(t))   # 어느 쪽이든 닿은 경로는 끝났다
+            px, v = px[keep], v[keep]
+            if not len(px):
+                break
+        p.append(got / draws)
+    out["base"] = float(sum(p))
+    if len(done) >= MIN_N:
+        sums = (rng.random((draws, len(done))) < np.array(p)).sum(axis=1)
+        lo, hi = np.percentile(sums, [2.5, 97.5])
+        out |= {"lo": float(lo), "hi": float(hi),
+                "verdict": "above" if out["hit"] > hi else "below" if out["hit"] < lo else "inside"}
+    return out
+
+
 # ── 기법 ────────────────────────────────────────────────────
 
 @dataclass(frozen=True)
@@ -341,7 +449,8 @@ class Rule:
     id: str          # short.js 의 id 와 같다
     label: str       # 화면에 '무엇을 돌렸나' 로 나가는 한 줄
     run: object      # close → Result
-    kind: str        # 'hold'(진입·청산이 있는 규칙) · 'pattern'(일회성 신호)
+    kind: str        # 'hold'(진입·청산이 있는 규칙) · 'pattern'(꼭짓점으로 찾는 일회성 신호) · 'signal'(그 밖의 일회성 신호)
+    names: tuple[str, str] = ("오름 신호", "내림 신호")  # 화면에서 ▲·▼ 를 부르는 이름(hold 는 진입·청산)
 
 
 @dataclass
@@ -354,6 +463,7 @@ class Result:
     now: dict | None = None                          # 지금 지표 값 {label, value, unit}
     shapes: list[dict] = field(default_factory=list) # 패턴 신호(marks 와 같은 순서)
     pending: Shape | None = None
+    reaches: list[Reach] | None = None               # 목표를 잰 하락들(리틀 리지만)
 
 
 def _ma_cross(c):
@@ -391,15 +501,69 @@ def _rsi(c):
                   now={"label": "RSI(14)", "value": r[-1], "unit": ""})
 
 
-def _bollinger(c):
+def _bands(c):
+    """20일 ±2 표준편차 띠 — (평균, 위, 아래, 지금 띠 안의 위치)."""
     m, s = sma(c, 20), stdev(c, 20)
     up = [None if a is None else a + 2 * b for a, b in zip(m, s)]
     lo = [None if a is None else a - 2 * b for a, b in zip(m, s)]
+    pb = None if m[-1] is None else (c[-1] - lo[-1]) / (up[-1] - lo[-1]) * 100 if up[-1] != lo[-1] else 50.0
+    return m, up, lo, {"label": "띠 안의 위치(아래 0 · 위 100)", "value": pb, "unit": ""}
+
+
+def _bollinger(c):
+    m, up, lo, now = _bands(c)
     marks = trade(len(c), lambda i: lo[i] is not None and c[i] < lo[i], lambda i: m[i] is not None and c[i] > m[i])
-    pb = (c[-1] - lo[-1]) / (up[-1] - lo[-1]) * 100 if up[-1] != lo[-1] else 50.0
     return Result(marks, 20, overlays=[{"label": "20일 평균", "values": m, "color": "var(--series-1)"}],
-                  band={"hi": up, "lo": lo, "label": "±2 표준편차"},
-                  now={"label": "띠 안의 위치(아래 0 · 위 100)", "value": pb, "unit": ""})
+                  band={"hi": up, "lo": lo, "label": "±2 표준편차"}, now=now)
+
+
+def _band_reclaim(c):
+    """아래 띠 밑에서 닫은 적이 있은 뒤, 종가가 20일 평균 위로 처음 닫은 날 ▲. 한 번 나면 다시 띠 밖으로 나가야 또 난다."""
+    m, up, lo, now = _bands(c)
+    marks = []
+    out = False
+    for i, x in enumerate(c):
+        if m[i] is None:
+            continue
+        if x < lo[i]:
+            out = True
+        elif out and x > m[i]:
+            marks.append((i, 1))
+            out = False
+    return Result(marks, 20, overlays=[{"label": "20일 평균", "values": m, "color": "var(--series-1)"}],
+                  band={"hi": up, "lo": lo, "label": "±2 표준편차"}, now=now)
+
+
+def _half_back(c):
+    """한 상승장(저점에서 BULL 넘게 오름)의 오른 폭 절반을 되돌린 날 ▲ — 상승장마다 한 번.
+
+    저점은 지그재그(BULL)로 확정된 날부터 안다. 자료의 첫날이 저점이면 쓰지 않는다 — 그 앞이 더 낮았을 수 있어
+    오른 폭을 모른다(S&P 500 은 2016-11 에 시작해 진짜 저점 2016-02 가 없다). 고점은 그날까지의 최고라, 되돌림의 자는 새 고점마다 다시 놓인다.
+    """
+    piv = [p for p in zigzag(c, BULL) if not p.top and p.i > 0]
+    marks = []
+    half: list[float | None] = [None] * len(c)
+    k = 0
+    base = hi = None
+    for t, x in enumerate(c):
+        while k < len(piv) and piv[k].seen <= t:
+            base, hi = piv[k].v, max(c[piv[k].i:t + 1])
+            k += 1
+        if base is None:
+            continue
+        hi = max(hi, x)
+        half[t] = (base + hi) / 2
+        if x <= half[t]:
+            marks.append((t, 1))
+            base = None
+    left = None if half[-1] is None else (half[-1] / c[-1] - 1) * 100
+    return Result(marks, 0, overlays=[{"label": "오른 폭의 50% 되돌림", "values": half, "color": "var(--series-2)", "dash": True}],
+                  now=None if left is None or base is None else {"label": "50% 되돌림 선까지", "value": left, "unit": "%"})
+
+
+def _little_rzy(c):
+    ev, pend, reaches = measured_drops(c)
+    return Result([(e["i"], e["dir"]) for e in ev], 0, shapes=ev, pending=pend, reaches=reaches)
 
 
 def _ma_gap(c):
@@ -436,6 +600,10 @@ RULES: tuple[Rule, ...] = (
     Rule("flag", f"30거래일 안 {POLE:.0%} 넘는 깃대 · 절반 안쪽 되돌림 · 깃대 끝 돌파(깃대 길이 안)", _pattern(_flag), "pattern"),
     Rule("cup-handle", "12~33% 깊이·35거래일 넘는 컵 · 위쪽 절반의 손잡이 · 가장자리 돌파", _pattern(_cup), "pattern"),
     Rule("support-resistance", f"꼭대기끼리·바닥끼리 {TOL:.0%} 안인 꼭짓점 다섯(박스) · 박스를 벗어나는 쪽", _sr, "pattern"),
+    Rule("little-rzy", "고점과 더 낮은 반등 고점을 이은 추세선 · 저점까지의 거리만큼 저점 아래가 목표 · 반등 고점이 확정된 날 ▼, 목표에 닿은 날 ▲, 추세선 위로 닫으면 버림",
+         _little_rzy, "pattern", ("목표 도달", "목표 설정")),
+    Rule("band-reclaim", "20일 ±2 표준편차 — 아래 띠 밑에서 닫은 뒤 20일 평균 위로 처음 닫은 날", _band_reclaim, "signal", ("중심선 회복", "")),
+    Rule("half-retrace", f"저점에서 {BULL:.0%} 넘게 오른 상승장의 오른 폭 절반을 종가로 되돌린 날 · 상승장마다 한 번", _half_back, "signal", ("50% 도달", "")),
 )
 BY_ID = {r.id: r for r in RULES}
 
@@ -575,6 +743,8 @@ def example(rule: Rule, res: Result, close: list[float], dates: list[str]) -> di
         for x, y in sh.lines:
             p, q = sh.pivots[x], sh.pivots[y]
             lines.append({"i0": p.i - a, "v0": _r(p.v), "i1": i - a, "v1": _r(_at(p, q, i))})
+        for i0, v0, i1, v1, lab in sh.guides:
+            lines.append({"i0": i0 - a, "v0": _r(v0), "i1": (b - 1 if i1 is None else i1) - a, "v1": _r(v1), "label": lab})
         for f, lab in ((sh.up, "돌파선"), (sh.down, "이탈선")):
             if f is not None and not sh.lines:
                 lines.append({"i0": sh.pivots[0].i - a, "v0": _r(f(sh.pivots[0].i)), "i1": i - a, "v1": _r(f(i)), "label": lab})
@@ -601,7 +771,8 @@ def now_of(rule: Rule, res: Result, close: list[float], dates: list[str]) -> dic
         p = res.pending
         t = n - 1
         out["forming"] = {"kind": p.kind, "since": dates[p.pivots[-1].seen],
-                          "up": _r(p.up(t)) if p.up else None, "down": _r(p.down(t)) if p.down else None}
+                          "up": _r(p.up(t)) if p.up else None, "down": _r(p.down(t)) if p.down else None,
+                          "means": list(p.means)}
     return out
 
 
@@ -616,6 +787,7 @@ def evaluate(rule: Rule, close: list[float], dates: list[str], seed: int = SEED)
         "count": {"up": sum(d > 0 for _, d in res.marks), "down": sum(d < 0 for _, d in res.marks)},
         "strategy": strategy(close, dates, res.marks, res.start) if rule.kind == "hold" else None,
         "example": example(rule, res, close, dates),
+        **({"reach": reach_lens(close, res.reaches, rng)} if res.reaches is not None else {}),
     }
 
 
@@ -634,7 +806,7 @@ def overview(series: list[tuple[object, list[tuple[str, float]]]]) -> dict:
     """series: [(Index, 일봉)] — 미국이 먼저(indices.INDICES 순서)."""
     out = {"cost": COST * 100, "fill": FILL, "horizons": list(HORIZONS), "draws": DRAWS, "min_n": MIN_N,
            "pivot": PIVOT * 100, "tol": TOL * 100, "after": AFTER,
-           "indices": [], "rules": {r.id: {"label": r.label, "kind": r.kind, "by": {}} for r in RULES}}
+           "indices": [], "rules": {r.id: {"label": r.label, "kind": r.kind, "names": list(r.names), "by": {}} for r in RULES}}
     for ix, daily in series:
         if len(daily) < 300:
             continue

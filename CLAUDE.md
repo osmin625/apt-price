@@ -106,7 +106,7 @@
 - `scripts/verify_apt_db.py` — apt.db 도 같은지(없으면 `AptDbMissing`, 만드는 것은 `allow_create()` 를 부른 적재 스크립트만)
 - `scripts/verify_lookahead.py` — 지수 예측이 기점 뒤 값(종가·금리)을 바꿔도 그대로인지, 기점 달 안을 바꾸면 달라지는지
 - `scripts/verify_index_effects.py` — 지표 영향의 95% 범위가 합성 참값을 덮는지(300·120개월), 관계가 없을 때 '뚜렷함' 이 드문지, 발표 시차
-- `scripts/verify_short_rules.py` — 단기 기법·패턴 신호가 잘라 낸 계열에서도 같은지(미래를 안 보나), 엿보는 규칙이 걸리는지, 비용·체결, 기저율 범위, 지표가 화면 쪽 `synth.js` 와 같은지
+- `scripts/verify_short_rules.py` — 단기 기법·패턴 신호가 잘라 낸 계열에서도 같은지(미래를 안 보나), 엿보는 규칙이 걸리는지, 비용·체결, 기저율 범위, 목표에 닿은 비율의 무작위 기준선, 지표·목록이 화면 쪽과 같은지
 - `scripts/verify_stock_facts.py` — 종목 12개월 합이 4분기 차·고쳐진 값·빠진 분기를 제대로 다루는지(실제 순이익·매출·영업현금흐름을
   10-K 연간 값과 전수 대조), 베타
 - `scripts/verify_earnings.py` — 종목 재무의 실적 발표일 짝짓기(분기 끝 뒤·제출 전의 마지막 2.02 — 인도 대수 8-K 를 안 고르나), 발표 뒤

@@ -93,7 +93,7 @@ export default function TechniqueModal({ t, needLabel, onClose, live, liveError,
   const chart = !showReal
     ? synthChart
     : vReal || { ...real, priceLabel: `${index.label} 종가`, axis: true, dates: [day(real.first), day(real.last)],
-                 markNames: rule.kind === 'hold' ? null : ['오름 신호', '내림 신호'] }
+                 markNames: rule.kind === 'hold' ? null : rule.names }
   const virtual = t.need === 'company'
   return (
     <Modal title={`${t.name} · ${t.en}`} onClose={onClose} wide>
@@ -179,7 +179,10 @@ export default function TechniqueModal({ t, needLabel, onClose, live, liveError,
       </div>
 
       <h3>원전</h3>
-      <p>{t.by}</p>
+      <p>
+        {t.by}
+        {t.link && <> <a href={t.link.url} target="_blank" rel="noopener noreferrer">{t.link.label}</a></>}
+      </p>
       <p className="muted small">필요한 데이터: {needLabel}</p>
     </Modal>
   )
