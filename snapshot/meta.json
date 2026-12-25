@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-12-26T06:33:37+09:00",
+  "git_head": "c0910f7",
+  "months": [
+    12,
+    24,
+    36
+  ],
+  "includes_quotes": true,
+  "data": {
+    "trades": 131291,
+    "complexes": 2497,
+    "quotes": 1157,
+    "latest_deal_date": "2026-12-22"
+  },
+  "files": 2220,
+  "walk_paths_absent": 0,
+  "bytes": 18003822,
+  "export_seconds": 141.0,
+  "failures": []
+}
