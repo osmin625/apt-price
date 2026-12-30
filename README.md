@@ -21,6 +21,7 @@
 | [docs/screens/ui-log.md](docs/screens/ui-log.md) | 화면을 바꾸며 무엇을 시도하고 버렸나 | 같은 자리를 또 건드리기 전에 |
 | [docs/model/method.md](docs/model/method.md) | 2단계 헤도닉 회귀와 비교표본 방식의 수식 | 숫자가 어떻게 나오는지 알아야 할 때 |
 | [docs/model/factors.md](docs/model/factors.md) | 모델에 어떤 요인이 왜 들어 있나 | 요인을 더하거나 뺄 때 |
+| [docs/model/neighbors.md](docs/model/neighbors.md) | 이웃 단지의 잔차가 표본 밖에서 얼마나 듣나(실험 기록) | 동네 몫을 예측에 더할지 정할 때 |
 | [docs/data/pipeline.md](docs/data/pipeline.md) | 공공 API 적재와 그 함정, 대상 지역 넓히기 | 데이터를 채우거나 지역을 늘릴 때 |
 | [docs/data/listings.md](docs/data/listings.md) | 붙여넣은 매물을 단지·평형에 맞추기, 중개사 메모 | 매물이 엉뚱한 단지에 붙거나 안 붙을 때 |
 | [docs/data/reb.md](docs/data/reb.md) | 한국부동산원·한국은행 공표 통계 (시군구 가격 탭, 거시 요인) | 공표 통계를 건드릴 때 |
