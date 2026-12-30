@@ -35,6 +35,12 @@
 (위약) 지정 때문인지 원래 그랬는지가 갈린다. `--control-level` 은 앞 기간 α 를 통제한다
 — 비싼 단지가 더 오른 기간에는 비싼 동네에 놓인 호재가 전부 '올랐다' 로 보이기 때문이다.
 
+## 연식 곡선의 모양 탓인가 — `--base`
+
+오래된 단지에 걸리는 후보(재건축 기대)는 연식 스플라인이 못 따라간 굴곡을 대신 먹을 수 있다.
+`--base 열1,열2` 는 그 열을 **기준과 후보 양쪽에** 넣는다. 준공 구간 더미를 넣고도 후보가
+남으면 모양 탓이 아니다.
+
 ## 읽는 법
 
 변화율이 음수면 후보를 넣은 쪽이 낫다. 해당 단지가 수십 곳뿐인 후보(선도지구)는 교차검증이
@@ -109,7 +115,16 @@ def _cv(np, sm, X, F, y, w, folds: int, reps: int):
     return base, plus
 
 
-def _report(np, sm, label: str, X, y, w, factors, table, ids, folds: int, reps: int) -> None:
+def _report(np, sm, label: str, X, y, w, factors, table, ids, folds: int, reps: int, base=()) -> None:
+    if base:
+        # 기준에 먼저 넣을 열. 후보가 '연식 곡선이 못 따라간 모양' 일 뿐인지 보려면 연식 구간
+        # 더미를 기준에 넣고도 남는지를 봐야 한다 — 후보끼리 나란히 재서는 알 수 없다.
+        B, _ = _columns(np, table, ids, list(base))
+        keep = [j for j in range(B.shape[1]) if B[:, j].std() > 0]
+        X = np.hstack([X, B[:, keep]])
+        dead = [base[j] for j in range(len(base)) if j not in keep]
+        print(f"   기준에 더한 열 {len(keep)}개(합쳐 {X.shape[1]}열): {','.join(base[j] for j in keep)}"
+              + (f" · 전부 같은 값이라 뺀 열: {','.join(dead)}" if dead else ""))
     base_printed = False
     for name, cols in factors:
         F, missing = _columns(np, table, ids, cols)
@@ -145,7 +160,7 @@ def _report(np, sm, label: str, X, y, w, factors, table, ids, folds: int, reps: 
         print(f"   {label}: 잴 후보가 없다")
 
 
-def run_level(rows, months_label: str, key: str, factors, table, folds: int, reps: int) -> None:
+def run_level(rows, months_label: str, key: str, factors, table, folds: int, reps: int, base=()) -> None:
     import numpy as np
     import statsmodels.api as sm
 
@@ -155,12 +170,12 @@ def run_level(rows, months_label: str, key: str, factors, table, folds: int, rep
     y = alpha["alpha"].astype(float).to_numpy()
     w = 1.0 / (alpha["se_alpha"].astype(float).to_numpy() ** 2 + float(fit["tau"]) ** 2)
     print(f"== 수준 · {months_label} · {key} · 단지 {len(alpha):,}곳 · 열 {X.shape[1]}")
-    _report(np, sm, "수준", X, y, w, factors, table, alpha["complex_id"].tolist(), folds, reps)
+    _report(np, sm, "수준", X, y, w, factors, table, alpha["complex_id"].tolist(), folds, reps, base)
     print()
 
 
 def run_change(rows, start: str, cut: str, end: str, factors, table, folds: int, reps: int,
-               subset: str | None, fe: str | None, control_level: bool = False) -> None:
+               subset: str | None, fe: str | None, control_level: bool = False, base=()) -> None:
     import numpy as np
     import pandas as pd
     import statsmodels.api as sm
@@ -220,7 +235,7 @@ def run_change(rows, start: str, cut: str, end: str, factors, table, folds: int,
     print(f"== 변화 · {start} ~ {cut} 대 {cut} ~ {end} (끝 달 제외) · {note}")
     print(f"   Δα 표준편차 {y.std():.4f} · 열 {X.shape[1]} · τ {math.sqrt(tau2):.5f}"
           + (f" · 고정효과 '{fe}'" if fe else " · 구 고정효과") + (" · 앞 기간 α 통제" if control_level else ""))
-    _report(np, sm, "변화", X, y, w, factors, table, m["complex_id"].tolist(), folds, reps)
+    _report(np, sm, "변화", X, y, w, factors, table, m["complex_id"].tolist(), folds, reps, base)
     print()
 
 
@@ -239,6 +254,7 @@ def main() -> int:
     ap.add_argument("--fe", help="변화: 구 고정효과 대신 쓸 묶음 열")
     ap.add_argument("--control-level", action="store_true",
                     help="변화: 앞 기간 α 를 통제한다(비싼 곳이 더 오른 몫을 뺀 대조)")
+    ap.add_argument("--base", default="", help="기준에도 넣을 열(쉼표) — 이것을 통제하고도 후보가 남는지")
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--reps", type=int, default=5)
     args = ap.parse_args()
@@ -259,6 +275,7 @@ def main() -> int:
             raise SystemExit(f"--factor 는 이름=열1,열2 꼴이다: {f}")
         factors.append((name, cols.split(",")))
     table = _load_table(args.table)
+    base = tuple(c for c in args.base.split(",") if c)
     print(f"{args.folds}겹 x {args.reps}회 · 시드 {cv_model.SEED} · 후보 표 {len(table):,}곳\n")
 
     if args.only != "change" and (args.subset or args.fe):
@@ -268,12 +285,12 @@ def main() -> int:
         with SessionLocal() as db:
             rows = hedonic.load_rows(db, months=args.months)
         for key in args.spec:
-            run_level(rows, f"최근 {args.months}개월", key, factors, table, args.folds, args.reps)
+            run_level(rows, f"최근 {args.months}개월", key, factors, table, args.folds, args.reps, base)
     if args.only != "level":
         with SessionLocal() as db:
             rows = hedonic.load_rows(db, months=600)  # 있는 것 전부. 기간은 --start·--end 로 자른다
         run_change(rows, args.start, args.cut, args.end, factors, table,
-                   args.folds, args.reps, args.subset, args.fe, args.control_level)
+                   args.folds, args.reps, args.subset, args.fe, args.control_level, base)
     return 0
 
 
