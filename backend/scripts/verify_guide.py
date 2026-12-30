@@ -61,7 +61,7 @@ NUMBER = re.compile(r"\d[\d,.]*\s*(%|퍼센트|억|만\s*원|천만|원|배|㎡|
 NODE_KEYS = {"id", "stage", "who", "by", "label", "one", "doc", "when", "tag", "ask", "guide", "checks", "docs", "links", "see", "post"}
 LABEL_MAX, ONE_MAX, BY_MAX, TAG_MAX = 16, 110, 12, 14
 OPT_LABEL_MAX, OPT_HINT_MAX, GUIDE_MAX = 10, 18, 40
-LANE_MAX = 6  # 한 단계·한 갈래의 칸 수. 넘으면 읽지 않고 넘긴다. 물음 안의 물음에 매인 칸은 안 센다 — 고르기 전에는 접혀 있다.
+LANE_MAX = 6  # 한 단계·한 갈래의 칸 수. 넘으면 읽지 않고 넘긴다. 물음 안의 물음에 매인 칸은 안 센다 — 고르기 전에는 안 보인다.
 # 매매의 옛 결정 id — PR #112~#116 에서 나간 링크(`#buy-guide/<id>`)와 저장된 체크가 이 이름이다.
 BUY_KEPT = ("afford", "loan", "cost", "new-old", "rebuild", "redevelop", "remodel", "location", "unit", "when", "price",
             "precheck", "tenant", "closing", "move")

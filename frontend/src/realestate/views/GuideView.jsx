@@ -185,9 +185,9 @@ const whoLabel = (tree, w) => (w.id === 'me' ? tree.me : w.label)
  * 누르면 고른다. 선택지 표를 따로 두지 않는다: 같은 것을 표와 그림으로 두 번 보이면 그림이 장식이 된다. 그 선택지에만
  * 매인 칸(`branches`)은 그 가지에 매달린다. 고르면 고른 가지가 실선이 되고 나머지는 흐려진다 — 남겨 둬야 답을 바꿀 수 있다.
  * 고르면 무엇이 달라지는지(hint)는 가지 머리의 title 과 참고 패널에 있다.
- * 물음 안의 물음은 **앞 물음을 고르기 전에는 접어 둔다**(`folded`) — 첫 갈림에서 보이는 가지 수를 적게 지킨다.
+ * 물음 안의 물음은 **앞 물음을 고른 뒤에야 나온다**(Lane 의 draw). 접어서 제목만 보여 줬더니 신축·구축을 고르려다 그 제목을 눌렀다.
  */
-function Ask({ n, value, sel, folded, branches, draw, onAnswer, onOpen }) {
+function Ask({ n, value, sel, branches, draw, onAnswer, onOpen }) {
   const on = (v) => (n.ask.multi ? (value || []).includes(v) : value === v)
   const any = n.ask.multi ? (value || []).length > 0 : value != null
   return (
@@ -197,7 +197,7 @@ function Ask({ n, value, sel, folded, branches, draw, onAnswer, onOpen }) {
         <span className="gd-ask-label">{n.label}</span>
         <span className="gd-go" aria-hidden="true">›</span>
       </button>
-      {!folded && <div className="gd-fork is-few" role="group" aria-label={n.label}>
+      <div className="gd-fork is-few" role="group" aria-label={n.label}>
         {n.ask.options.map((o) => (
           <div key={o.v} className={`gd-br${on(o.v) ? ' on' : any ? ' off' : ''}`}>
             <button type="button" className="gd-opt" aria-pressed={on(o.v)} title={o.hint} onClick={() => onAnswer(n.ask, o.v)}>
@@ -206,7 +206,7 @@ function Ask({ n, value, sel, folded, branches, draw, onAnswer, onOpen }) {
             {(branches[o.v] || []).map(draw)}
           </div>
         ))}
-      </div>}
+      </div>
       {n.ask.multi && <div className="gd-ask-multi">여럿 고를 수 있어요</div>}
     </div>
   )
@@ -268,7 +268,7 @@ function Lane({ who, nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone,
     else rows.push(g.tag ? { ask: g.ask, branches: [g] } : g)
   }
   const draw = (n) => (n.ask
-    ? <Ask key={n.id} n={n} value={ans[n.ask.key]} sel={sel === n.id} folded={!answered(n.when, ans)}
+    ? answered(n.when, ans) && <Ask key={n.id} n={n} value={ans[n.ask.key]} sel={sel === n.id}
            branches={hung.get(n.id)} draw={(m) => draw(m)}
            onAnswer={onAnswer} onOpen={() => onOpen(n.id)} />
     : <Node key={n.id} n={n} done={doneSet.has(n.id)} sel={sel === n.id} dim={docOnly && !n.doc} doneWord={doneWord}
