@@ -121,7 +121,7 @@
 - `scripts/verify_valuation.py` — 장기 지수 평가가 뒤 달·발표 시차 안의 값을 흔들어도 그대로인지, 관계가 없을 때 범위 밖이 5% 안팎인지(옛 범위 둘은 너무 자주 걸린다), CAPE 가 실러 열과 같은지
 - `scripts/verify_docs.py` — 문서 링크·앵커, 라우팅 표가 문서를 다 덮는지, docs 가 묶음 한 단계인지,
   코드 주석이 가리키는 `docs/…` 경로와 `'절 제목'` 이 아직 있는지
-- `scripts/cv_model.py` — 요인을 넣을지 말지를 표본 밖 오차로 정한다. `scripts/cv_spatial.py` 는 같은 겹·가중으로 이웃 단지의 잔차를 잰다(좌표를 섞는 위약까지)
+- `scripts/cv_model.py` — 요인을 넣을지 말지를 표본 밖 오차로 정한다. `scripts/cv_spatial.py` 는 같은 겹·가중으로 이웃 단지의 잔차를(좌표를 섞는 위약까지), `scripts/cv_catalyst.py` 는 호재·악재 후보를 수준·변화로 잰다
 - `scripts/cv_macro.py` — 거시 합산 모델(화면에서 걷음)의 합치는 법을 같은 백테스트 + DM 검정으로 견준다
 - `scripts/cv_reflect.py` — 반영 분해의 이론 시차 판과 같은 달 판을 나란히 견준다
 
