@@ -560,8 +560,8 @@ p.cx-rental { margin-top: 10px; }
 /* 집 구하기 — 거래 유형을 고르면 세 갈래의 결정 트리, 칸을 누르면 참고 패널(realestate/views/GuideView.jsx).
    이름은 `gd-` 로 시작한다 — `guide-*` 는 시군구 가격의 '읽는 법' 이 먼저 쓰고 있다(옛 체크리스트가 같은 이름을 썼다가
    그쪽 상자 테두리가 씌워진 적이 있다). `--pos`·`--neg` 를 쓰지 않는다 — 오름·내림의 색이다(강조색은 다크에서 빨강이다).
-   모양은 다른 탭과 같다 — 모서리 없이 1px 선, 카드 바탕, 강조색은 고른 것·갈림·만나는 날에만. 처음에는 이 탭만 둥근
-   모서리에 회색 판(토스 느낌)이었는데 다른 탭과 따로 놀아 걷었다(docs/screens/ui-log.md). 칸은 상자가 아니라 줄이다. */
+   모양은 다른 탭과 같다 — 모서리 없이 선, 카드 바탕, 강조색 하나. 처음에는 이 탭만 둥근 모서리에 회색 판(토스 느낌)
+   이었는데 다른 탭과 따로 놀아 걷었고, 글 목록 대신 노선도로 그린다(docs/screens/ui-log.md). */
 .gd-wrap {
   /* 사이트 탭 줄(.lnb)이 위에 붙어 있다 — 그 아래에 붙여야 갈래 머리·패널 머리가 가려지지 않는다. */
   --gd-top: 52px;
@@ -581,7 +581,7 @@ p.cx-rental { margin-top: 10px; }
 /* 판 — 트리와(넓은 화면에서) 오른쪽 참고 패널. 둘 다 카드와 같은 상자다. 패널은 스크롤해도 따라온다. */
 .gd-wrap { display: flex; align-items: flex-start; gap: 16px; }
 .gd-board { flex: 1; min-width: 0; padding: 0 18px 18px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
-.gd-grid { display: grid; grid-template-columns: repeat(var(--gd-lanes, 3), minmax(0, 1fr)); gap: 0 20px; }
+.gd-grid { display: grid; grid-template-columns: repeat(var(--gd-lanes, 3), minmax(0, 1fr)); gap: 0 20px; padding-left: 8px; }
 .gd-heads { position: sticky; top: var(--gd-top); z-index: 2; padding: 12px 0 8px; background: var(--surface-1); border-bottom: 1px solid var(--border); }
 .gd-hd { font-size: var(--fs-sm); font-weight: 600; }
 .gd-hd small, .gd-lanetabs small { margin-left: 4px; font-size: var(--fs-2xs); font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -590,50 +590,65 @@ p.cx-rental { margin-top: 10px; }
 .gd-lanetabs button { flex: 1; padding: 10px 4px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--text-secondary);
   font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .gd-lanetabs button.on { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--accent); }
-.gd-stage { margin-top: 18px; }
-.gd-band, .gd-meet { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 6px; padding: 6px 0; font-size: var(--fs-xs); color: var(--text-muted); border-bottom: 1px solid var(--border); }
-.gd-band b, .gd-meet b { font-size: var(--fs-sm); font-weight: 600; color: var(--text-primary); }
-/* 갈래가 만나는 날 — 세 갈래를 가로지르는 띠. 강조색 선과 옅은 바탕. */
-.gd-meet { padding: 6px 10px; background: var(--gd-tint); border-bottom-color: var(--accent); color: var(--accent); }
-.gd-meet b { color: var(--accent); }
-/* 한 갈래 — 칸은 상자가 아니라 줄이다. 가지는 강조색 왼쪽 선으로 한 번 들인다. */
-.gd-col { display: flex; flex-direction: column; min-height: 28px; }
-.gd-none { padding: 8px 0; font-size: var(--fs-xs); color: var(--text-muted); }
-.gd-br { display: flex; flex-direction: column; margin: 4px 0; padding-left: 10px; border-left: 1px solid var(--accent); }
-.gd-tag { padding-top: 4px; font-size: var(--fs-2xs); color: var(--accent); }
-.gd-n { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); scroll-margin-top: 96px; }
-.gd-n.is-sel { background: var(--gd-tint); box-shadow: inset 2px 0 0 var(--accent); }
-.gd-n.is-sel .gd-ck { margin-left: 8px; }
+/* 노선도 — 갈래가 노선(왼쪽 세로선), 칸이 역(선 위의 동그라미), 갈림 질문이 마름모, 답하지 않은 가지가 점선 지선,
+   갈래가 만나는 날이 가로로 이은 환승역이다. 내 노선만 강조색이고 나머지는 회색 — 강조색이 '내가 가는 길' 을 뜻하게.
+   선은 칸마다 그리지 않고 열(.gd-col)과 단계 머리 칸(.gd-rail)의 왼쪽 테두리로 그린다 — 단계가 바뀌어도 이어진다. */
+.gd-col, .gd-rail { --gd-rail: var(--text-muted); --gd-in: 22px; position: relative; padding-left: var(--gd-in); border-left: 2px solid transparent; }
+.gd-col.is-me, .gd-rail.is-me { --gd-rail: var(--accent); }
+.gd-col.is-rail, .gd-rail.is-run { border-left-color: var(--gd-rail); }
+.gd-col { display: flex; flex-direction: column; min-height: 12px; padding-bottom: 6px; }
+/* 단계 머리 — 이름은 첫 갈래 칸에. */
+.gd-band { min-height: 44px; }
+.gd-rail { display: flex; align-items: center; padding-top: 14px; padding-bottom: 6px; }
+.gd-band-text { position: relative; z-index: 1; padding-right: 8px; background: var(--surface-1); font-size: var(--fs-xs); color: var(--text-muted); }
+.gd-band-text b { margin-right: 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-primary); }
+.gd-band.is-meet .gd-band-text, .gd-band.is-meet .gd-band-text b { color: var(--accent); }
+/* 환승역 — 달리는 노선마다 고리, 고리 사이를 강조색 가로선으로. 선은 다음 열의 노선까지(격자 틈 20px + 테두리 2px). */
+.gd-rail.is-stop::before { content: ''; position: absolute; left: -8px; top: calc(50% + 4px); width: 14px; height: 14px; margin-top: -7px; box-sizing: border-box;
+  border: 2px solid var(--accent); border-radius: 50%; background: var(--surface-1); z-index: 1; }
+.gd-rail.is-link::after { content: ''; position: absolute; left: 0; right: -22px; top: calc(50% + 4px); border-top: 2px solid var(--accent); }
+.gd-col.is-start { margin-top: 6px; }
+.gd-tag { padding: 2px 0; font-size: var(--fs-2xs); color: var(--accent); }
+/* 지선 — 본선에서 가로로 나와 점선으로 내려간다. */
+.gd-br { position: relative; display: flex; flex-direction: column; margin: 4px 0 6px 10px; padding-left: var(--gd-in); border-left: 2px dashed var(--accent); }
+.gd-br::before { content: ''; position: absolute; left: -34px; top: 9px; width: 32px; border-top: 2px dashed var(--accent); }
+.gd-n { display: flex; align-items: center; scroll-margin-top: 96px; }
+.gd-n.is-sel .gd-n-label, .gd-ask.is-sel .gd-ask-label { color: var(--accent); font-weight: 600; }
 .gd-n.is-dim { opacity: 0.35; }
-/* 체크 — 기본 체크박스를 지우고 1px 네모로 그린다. 눌린 것은 강조색으로 채운다. */
-.gd-ck { flex: none; appearance: none; -webkit-appearance: none; width: 14px; height: 14px; margin: 0; border: 1px solid var(--text-muted);
-  border-radius: var(--radius); background: none; cursor: pointer; }
+/* 역 — 체크박스를 지우고 선 한가운데에 동그라미로 그린다(선 2px 의 가운데가 내용 시작에서 왼쪽 23px). 한 것은 채운다. */
+.gd-ck { flex: none; appearance: none; -webkit-appearance: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0 17px 0 calc(-1 * var(--gd-in) - 7px);
+  border: 2px solid var(--gd-rail); border-radius: 50%; background: var(--surface-1); cursor: pointer; }
 .gd-ck:hover { border-color: var(--accent); }
-.gd-ck:checked { border-color: var(--accent); background: var(--accent) linear-gradient(var(--on-accent), var(--on-accent)) center / 6px 6px no-repeat; }
+.gd-ck:checked { background: var(--gd-rail); }
+.gd-br .gd-ck { border-color: var(--accent); }
+.gd-br .gd-ck:checked { background: var(--accent); }
 .gd-ck:focus-visible, .gd-n-open:focus-visible, .gd-opt:focus-visible, .gd-ask-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.gd-n-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 0; border: 0; background: none;
+.gd-n-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 0; border: 0; background: none;
   color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .gd-n-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gd-n-label { font-size: var(--fs-sm); line-height: 1.35; }
 .gd-n.is-done .gd-n-label { color: var(--text-muted); }
 .gd-n-by { font-size: var(--fs-2xs); color: var(--text-muted); }
-.gd-pill { flex: none; padding: 1px 6px; border: 1px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); }
-.gd-go { flex: none; color: var(--text-muted); font-size: var(--fs-sm); }
+.gd-pill { flex: none; padding: 0 5px; border: 1px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); }
+.gd-go { flex: none; color: var(--text-muted); font-size: var(--fs-sm); opacity: 0; }
+.gd-n-open:hover .gd-go, .gd-ask-q:hover .gd-go, .gd-n.is-sel .gd-go, .gd-ask.is-sel .gd-go { opacity: 1; }
 .gd-n-open:hover .gd-n-label, .gd-ask-q:hover { color: var(--accent); }
-/* 갈림 질문 — 1px 강조색 상자. 선택지는 이름과, 고르면 무엇이 달라지는지 한 마디. */
-.gd-ask { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--radius); scroll-margin-top: 96px; }
-.gd-ask.is-sel { background: var(--gd-tint); }
-.gd-ask-q { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 0; border: 0; background: none;
+/* 갈림 질문 — 선 위의 마름모. 선택지는 이름과, 고르면 무엇이 달라지는지 한 마디. */
+.gd-ask { margin: 4px 0 8px; scroll-margin-top: 96px; }
+.gd-ask-q { display: flex; align-items: center; width: 100%; min-height: 30px; padding: 0; border: 0; background: none;
   color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
-.gd-opts { display: flex; flex-direction: column; margin-top: 6px; border: 1px solid var(--border); }
-.gd-opt { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 6px 9px; border: 0;
+.gd-ask-label { flex: 1; }
+.gd-dia { flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0 17px 0 calc(-1 * var(--gd-in) - 7px); border: 2px solid var(--accent);
+  background: var(--surface-1); transform: rotate(45deg); }
+.gd-opts { display: flex; flex-direction: column; border: 1px solid var(--border); }
+.gd-opt { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 5px 9px; border: 0;
   background: none; color: inherit; font: inherit; font-size: var(--fs-xs); text-align: left; cursor: pointer; }
 .gd-opt + .gd-opt { border-top: 1px solid var(--border); }
 .gd-opt:hover { color: var(--accent); }
 .gd-opt small { font-size: var(--fs-2xs); color: var(--text-muted); }
 .gd-opt.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .gd-opt.on small { color: inherit; font-weight: 400; }
-.gd-ask-multi { margin-top: 6px; font-size: var(--fs-2xs); color: var(--text-muted); }
+.gd-ask-multi { margin-top: 4px; font-size: var(--fs-2xs); color: var(--text-muted); }
 /* 참고 패널 — 넓은 화면에서는 오른쪽에 붙고, 좁으면 같은 내용이 창(shared/Modal)에 들어간다. */
 .gd-panel { flex: 0 0 360px; position: sticky; top: calc(var(--gd-top) + 12px); max-height: calc(100vh - var(--gd-top) - 24px); outline: none; overflow: auto; padding: 18px;
   background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }

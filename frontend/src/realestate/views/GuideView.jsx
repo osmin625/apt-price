@@ -18,7 +18,7 @@ import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, first
  * - **갈림 질문이 가지를 가른다.** 답하기 전에는 가지가 꼬리표('대출을 쓰면')와 함께 다 보이고, 답하면 맞지 않는 가지가
  *   사라지고 맞는 가지는 줄기에 붙는다. 모르는 사람에게 감추지 않는다(`catalog.applies`).
  * - **갈래는 시작점이 다르다.** 중개사는 집을 보러 다닐 때부터, 은행은 대출 상담부터다. 그 전 단계는 '아직 시작 전' 이다.
- * - **만나는 날은 띠로.** 단계에 `meet` 가 있으면 세 갈래를 가로지르는 강조 띠다 — 계약일, 잔금·입주일.
+ * - **만나는 날은 환승역으로.** 단계에 `meet` 가 있으면 그 단계에 칸이 있는 노선끼리 가로로 잇는다 — 계약일, 잔금·입주일.
  * - **참고 패널의 순서는 어느 칸이든 같다** — 한 줄 요약 → 이럴 땐 이렇게 → 따져 볼 것 → 서류 → 더 읽기. 넓은 화면에서는
  *   오른쪽에 붙어 트리가 계속 보이고, 좁으면 창(`shared/Modal`)으로 뜬다. 칸 안에서 펼치지 않는다 — 세 갈래가 나란히라
  *   한 칸이 길어지면 옆 갈래와 높이가 어긋난다.
@@ -26,7 +26,8 @@ import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, first
  * - 체크·답·고른 거래 유형은 이 브라우저에만 둔다(localStorage). 체크 열쇠는 옛 것(`-v2`)을 그대로 쓴다 — 매매의 결정 칸 id 가
  *   옛 결정 id 그대로다(챙길 것은 일부를 합치거나 뺐다 — 없는 id 는 읽을 때 버린다).
  *
- * CSS 는 `gd-*` 다. 서버를 부르지 않는다. 모양은 다른 탭과 같다(모서리 없이 1px 선) — 칸은 상자가 아니라 줄이다.
+ * CSS 는 `gd-*` 다. 서버를 부르지 않는다. 노선도로 그린다 — 갈래가 노선, 칸이 역, 갈림 질문이 마름모,
+ * 답하지 않은 가지가 점선 지선, 만나는 날이 환승역. 모양은 다른 탭과 같다(모서리 없이 선, 강조색 하나).
  */
 const NOTES = [
   '월세·전세·매매 가운데 하나를 고르면, 집을 구하는 동안 나·중개사·은행·기관이 각각 무엇을 하는지가 위에서 아래로 나옵니다.',
@@ -185,7 +186,8 @@ function Ask({ n, value, sel, onAnswer, onOpen }) {
   return (
     <div className={`gd-ask${sel ? ' is-sel' : ''}`} id={chartDomId(n.id)}>
       <button type="button" className="gd-ask-q" onClick={onOpen} aria-expanded={sel}>
-        <span>{n.label}</span>
+        <span className="gd-dia" aria-hidden="true" />
+        <span className="gd-ask-label">{n.label}</span>
         <span className="gd-go" aria-hidden="true">›</span>
       </button>
       <div className="gd-opts" role="group" aria-label={n.label}>
@@ -202,7 +204,7 @@ function Ask({ n, value, sel, onAnswer, onOpen }) {
   )
 }
 
-/** 칸 — 동그라미(체크)와 이름. 이름을 누르면 참고 패널이 열린다. */
+/** 칸 — 노선 위의 역. 역(동그라미)을 누르면 체크되고, 이름을 누르면 참고 패널이 열린다. */
 function Node({ n, done, sel, dim, doneWord, onDone, onOpen }) {
   return (
     <div className={`gd-n${done ? ' is-done' : ''}${sel ? ' is-sel' : ''}${dim ? ' is-dim' : ''}`} id={chartDomId(n.id)}>
@@ -220,13 +222,12 @@ function Node({ n, done, sel, dim, doneWord, onDone, onOpen }) {
 }
 
 /**
- * 한 단계의 한 갈래. 답하지 않은 물음에 매인 칸은 가지(점선)로 묶고 꼬리표를 붙인다 — 같은 꼬리표가 이어지면 한 가지다.
- * 답하고 나면 가지가 아니라 줄기다.
+ * 한 단계의 한 갈래 — 노선 한 토막. 시작 전(`before`)에는 선이 없고, 시작한 뒤에는 칸이 없는 단계에도 선이 지나간다.
+ * 답하지 않은 물음에 매인 칸은 지선(점선)으로 빼고 꼬리표를 붙인다 — 같은 꼬리표가 이어지면 한 지선이다.
+ * 답하고 나면 지선이 아니라 본선이다.
  */
-function Lane({ nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone, onOpen, onAnswer }) {
-  if (!nodes.length) {
-    return <div className="gd-col is-empty"><span className="gd-none">{state === 'before' ? '아직 시작 전' : '—'}</span></div>
-  }
+function Lane({ who, nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone, onOpen, onAnswer }) {
+  if (!nodes.length) return <div className={`gd-col is-${who}${state === 'before' ? '' : ' is-rail'}`} />
   const groups = []
   for (const n of nodes) {
     const tag = n.when && !answered(n.when, ans) ? n.tag : null
@@ -239,7 +240,7 @@ function Lane({ nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone, onOp
     : <Node key={n.id} n={n} done={doneSet.has(n.id)} sel={sel === n.id} dim={docOnly && !n.doc} doneWord={doneWord}
             onDone={() => onDone(n.id)} onOpen={() => onOpen(n.id)} />)
   return (
-    <div className="gd-col">
+    <div className={`gd-col is-rail is-${who}${state === 'start' ? ' is-start' : ''}`}>
       {state === 'start' && <span className="gd-tag">여기서 시작</span>}
       {groups.map((g) => (g.tag
         ? <div key={g.nodes[0].id} className="gd-br"><span className="gd-tag">{g.tag}</span>{g.nodes.map(draw)}</div>
@@ -444,13 +445,24 @@ export default function GuideView() {
           )}
           {tree.stages.map((s, i) => (
             <section key={s.id} className="gd-stage" aria-label={s.label}>
-              <div className={s.meet ? 'gd-meet' : 'gd-band'}>
-                <b>{i + 1} · {s.label}</b>
-                <span>{s.meet || s.when}</span>
+              {/* 단계 이름은 첫 갈래 칸에 둔다 — 노선이 단계 사이에서 끊기지 않게. 만나는 날에는 달리는 노선끼리 가로로 잇는다(환승역). */}
+              <div className={`gd-grid gd-band${s.meet ? ' is-meet' : ''}`}>
+                {lanes.map((w, k) => {
+                  const run = first[w.id] >= 0 && i > first[w.id]
+                  // 환승역은 그 단계에 칸이 있는 노선만 — '나와 중개사가 만나요' 인 날에 은행 노선까지 잇지 않는다.
+                  const has = (x) => nodes.some((n) => n.stage === s.id && n.who === x.id)
+                  const stop = s.meet && has(w)
+                  const link = s.meet && lanes.slice(k + 1).some(has)
+                  return (
+                    <div key={w.id} className={`gd-rail is-${w.id}${run ? ' is-run' : ''}${stop ? ' is-stop' : ''}${link ? ' is-link' : ''}`}>
+                      {k === 0 && <span className="gd-band-text"><b>{i + 1} · {s.label}</b> <span>{s.meet || s.when}</span></span>}
+                    </div>
+                  )
+                })}
               </div>
               <div className="gd-grid">
                 {lanes.map((w) => (
-                  <Lane key={w.id} nodes={nodes.filter((n) => n.stage === s.id && n.who === w.id)}
+                  <Lane key={w.id} who={w.id} nodes={nodes.filter((n) => n.stage === s.id && n.who === w.id)}
                         state={first[w.id] < 0 || i < first[w.id] ? 'before' : i === first[w.id] ? 'start' : 'on'}
                         ans={ans} sel={sel} doneSet={doneSet} docOnly={docOnly} doneWord={w.done}
                         onDone={toggleDone} onOpen={(id) => setSel(sel === id ? null : id)} onAnswer={answer} />
