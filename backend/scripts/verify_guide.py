@@ -78,6 +78,13 @@ def load() -> dict[str, dict]:
     return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(TREES_DIR.glob("*.json"))}
 
 
+def stay_bounds() -> dict[str, tuple[int, int]]:
+    """GuideView 의 `STAY = { short: [1, 2], … }` — 살 기간 선택지를 해 수 범위로 옮기는 표."""
+    src = (GUIDE.parent / "views" / "GuideView.jsx").read_text(encoding="utf-8")
+    m = re.search(r"const STAY = \{([^}]*)\}", src)
+    return {k: (int(a), int(b)) for k, a, b in re.findall(r"(\w+):\s*\[(\d+),\s*(\d+)\]", m.group(1))} if m else {}
+
+
 def static_tabs(src: str) -> set[str]:
     """부동산 탭 가운데 `static: true` 인 것. 조건부(`static: STATIC_MAP`)는 정적 사이트에 없을 수 있어 넣지 않는다."""
     tab_src = src.split("export const TABS", 1)[1]
@@ -283,6 +290,16 @@ def problems(trees: dict[str, dict], tabs: set[str]) -> list[str]:
     stay = next((n["ask"] for n in buy.values() if isinstance(n.get("ask"), dict) and n["ask"].get("key") == "stay"), None)
     if "buy" in trees and (not stay or {o.get("v") for o in stay.get("options", [])} != {"short", "mid", "long"}):
         out.append("buy: 살 기간 물음(stay)의 선택지가 short·mid·long 이 아니다(생애최초 판정이 읽는다)")
+    # 선택지 이름이 해 수다('1~2년'). 화면의 STAY 가 같은 경계를 따로 들고 있어서, 한쪽만 고치면 '3~9년' 을 고른 사람에게
+    # 추징 경고가 뜨거나 안 뜬다. 이름을 STAY 에서 다시 만들어 견준다 — 맨 위 범위만 위를 연다('10년 이상').
+    if stay and (bounds := stay_bounds()):
+        top = max(bounds, key=lambda k: bounds[k][0])
+        for o in stay.get("options", []):
+            if o.get("v") in bounds:
+                a, b = bounds[o["v"]]
+                want = f"{a}년 이상" if o["v"] == top else f"{a}~{b}년"
+                if o.get("label") != want:
+                    out.append(f"buy: 살 기간 선택지 {o['v']} 의 이름 '{o.get('label')}' 이 화면의 STAY({want})와 다르다")
     if "when" in buy.get("cost", {}):
         out.append("buy.cost: 생애최초 판정이 매달린 칸에 when 이 있다")
     for i in WAITING:
@@ -367,6 +384,8 @@ def main() -> int:
     broken("만나는 날(meet)이 글자가 아니다", lambda b: b[j]["stages"][0].update(meet=True))
     broken("거래 유형 이름과 겹친다", lambda b: node(b[j]).update(id="rent"))
     broken("서류 목록(docs)이 비었다", lambda b: (lambda n: (n.update(doc=True), n.pop("docs", None)))(node(b[j])))
+    broken("화면의 STAY(3~9년)와 다르다", lambda b: next(o for n in b["buy"]["nodes"] if n.get("ask", {}).get("key") == "stay"
+                                                  for o in n["ask"]["options"] if o["v"] == "mid").update(label="3~5년"))
     broken("선택지가 short·mid·long 이 아니다", lambda b: next(n for n in b["buy"]["nodes"] if n.get("ask", {}).get("key") == "stay")["ask"]["options"][0].update(v="soon"))
     broken("정책 숫자 '2년 안'", lambda b: node(b[j]).update(one="2년 안에 팔면 다시 내요"))
     broken("정책 숫자 '14일까지'", lambda b: node(b[j]).update(one="이사한 날부터 14일까지 신고해요"))

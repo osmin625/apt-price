@@ -65,7 +65,7 @@ export const FH_SMALL = [
 /**
  * 판정 — `{ state: 'yes'|'no'|'unknown', reasons, warns }`.
  * `fh` 는 답(`{ live, first, price }`, 빠지면 기본값), `horizon` 은 살 기간 `[짧은, 긴]` 해나 없음 — 매매 트리의
- * 갈림 질문 `stay` 의 답을 GuideView 의 `STAY` 가 옮긴 범위다. 사용자가 해 수를 고른 것이 아니라 문구에 해 수를 찍지 않는다.
+ * 갈림 질문 `stay` 의 답을 GuideView 의 `STAY` 가 옮긴 범위다. 사용자는 범위를 골랐으니 문구에는 고른 해 수가 아니라 추징 기간만 찍는다.
  */
 export function firstHomeVerdict(fh, horizon, today = new Date()) {
   const a = { ...FH_DEFAULT, ...fh }
@@ -80,7 +80,7 @@ export function firstHomeVerdict(fh, horizon, today = new Date()) {
   if (!a.price) return { state: 'unknown', reasons: [`집값이 ${FH.priceCap}억 원 이하면 대상이다 — 집값을 고르면 판정한다.`], warns: [] }
   const warns = []
   if (horizon?.length === 2 && horizon[0] < FH.keepYears) {
-    warns.push(`오래 살지 않을 수도 있다고 골랐다 — ${FH.keepYears}년 안에 팔거나 세를 놓으면 감면받은 취득세를 다시 낸다.`)
+    warns.push(`살 기간을 ${FH.keepYears}년보다 짧게 골랐다 — ${FH.keepYears}년 안에 팔거나 세를 놓으면 감면받은 취득세를 다시 낸다.`)
   }
   return { state: 'yes', reasons: [], warns }
 }
