@@ -4,6 +4,7 @@
     python -m scripts.cv_spatial                          # 12·24·36개월 x M2·M3
     python -m scripts.cv_spatial --months 12 --spec M2 --folds 10
     python -m scripts.cv_spatial --placebo                # 좌표를 섞으면 효과가 사라지는지
+    python -m scripts.cv_spatial --groups zones.csv       # 단지를 묶는 표(통학구역 등)를 더해 잰다
 
 ## 왜 필요한가
 
@@ -44,6 +45,14 @@ Stage 2 의 잔차를 썼고(시험 단지가 β̂ 을 이미 봤다) 가중도 
 docs/data/listings.md)에서 오고 얼마가 동네에서 오는지 가르려면 같은 개발을 빼 봐야 한다.
 그런데 DB 에 사업 단위가 없다. 거리·연식으로 어림한 것 셋과 이름으로 어림한 것을 나란히
 재서 **정의에 따라 답이 얼마나 움직이는지**를 같이 찍는다.
+
+## 묶음 표(`--groups`) — 왜 닮는지를 가르려고
+
+이웃 잔차는 '닮는다' 만 말하고 '왜' 는 말하지 않는다. 같은 학교에 배정돼서인지, 그냥
+가까워서인지를 가르려면 **거리는 같은데 묶음만 다른 이웃**을 견줘야 한다. 그래서 묶음 표를
+받으면 같은 거리대의 이웃을 '같은 묶음' 과 '다른 묶음' 으로 갈라 나란히 잰다. 표는
+`complex_id` 와 묶음 열(기본 `zone`)이 있는 CSV 다. 묶음이 빈 단지는 어느 쪽에도 들지 않는다.
+`--edge-min` 을 주면 `edge_m`(경계까지 거리)가 그보다 작은 단지를 묶음 없는 것으로 본다.
 
 ## 읽는 법
 
@@ -275,7 +284,27 @@ def _pct(a: float, b: float) -> str:
     return f"{(a / b - 1) * 100:+.1f}%" if b and not math.isnan(a) else "   —"
 
 
-def run_one(rows, months: int, key: str, folds: int, reps: int, inner: int, placebo: bool) -> None:
+def _load_groups(path: str, col: str, edge_min: float) -> dict[int, str]:
+    import csv
+
+    out: dict[int, str] = {}
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            g = (r.get(col) or "").strip()
+            if not g:
+                continue
+            if edge_min > 0:
+                e = (r.get("edge_m") or "").strip()
+                if not e or float(e) < edge_min:
+                    continue
+            out[int(r["complex_id"])] = g
+    if not out:  # 빈 표는 조용히 '효과 없음' 으로 읽힌다
+        raise SystemExit(f"묶음 표에서 읽은 단지가 없습니다: {path} (열 {col})")
+    return out
+
+
+def run_one(rows, months: int, key: str, folds: int, reps: int, inner: int, placebo: bool,
+            groups: dict[int, str] | None = None) -> None:
     import numpy as np
     import statsmodels.api as sm
 
@@ -314,6 +343,37 @@ def run_one(rows, months: int, key: str, folds: int, reps: int, inner: int, plac
     variants += [(f"1.0km, 같은 개발 제외 ({name})", _Radius(np, D, 0, 1.0, drop=mask))
                  for name, mask in defs.items()]
     variants.append((f"0.5km, 같은 개발 제외 ({first})", _Radius(np, D, 0, 0.5, drop=defs[first])))
+
+    if groups is not None:
+        g = [groups.get(int(c)) for c in alpha["complex_id"]]
+        has_g = np.array([v is not None for v in g])
+        codes = {v: i for i, v in enumerate(dict.fromkeys(v for v in g if v is not None))}
+        gi = np.array([codes[v] if v is not None else -1 for v in g])
+        same = (gi[:, None] == gi[None, :]) & has_g[:, None] & has_g[None, :]
+        np.fill_diagonal(same, False)
+        # '다른 묶음' 은 둘 다 묶음이 **있는데** 다른 것이다. 묶음 없는 단지를 여기에 넣으면
+        # 경계 근처 단지(실제로는 같은 학교일 수 있다)가 다른 묶음 쪽에 섞인다.
+        diff = ~same & has_g[:, None] & has_g[None, :]
+        dev = defs[first]
+        sizes = np.bincount(gi[gi >= 0])
+        print(f"   묶음 표: 묶음 있는 단지 {int(has_g.sum()):,}곳 · 묶음 {len(codes):,}개"
+              f" · 묶음당 단지 중앙값 {int(np.median(sizes))}곳 · 혼자인 묶음 {int((sizes == 1).sum())}개")
+        variants += [
+            ("같은 묶음 전부", _Radius(np, D, 0, np.inf, keep=same)),
+            ("같은 묶음, 같은 개발 제외", _Radius(np, D, 0, np.inf, keep=same, drop=dev)),
+            ("1.0km·같은 개발 제외 — 같은 묶음만", _Radius(np, D, 0, 1.0, keep=same, drop=dev)),
+            ("1.0km·같은 개발 제외 — 다른 묶음만", _Radius(np, D, 0, 1.0, keep=diff, drop=dev)),
+            ("도넛 0.3~1.0km — 같은 묶음만", _Radius(np, D, 0.3, 1.0, keep=same)),
+            ("도넛 0.3~1.0km — 다른 묶음만", _Radius(np, D, 0.3, 1.0, keep=diff)),
+            ("도넛 0.3~0.6km — 같은 묶음만", _Radius(np, D, 0.3, 0.6, keep=same)),
+            ("도넛 0.3~0.6km — 다른 묶음만", _Radius(np, D, 0.3, 0.6, keep=diff)),
+            # 같은 개발을 넓게(0.6km·연식 3년) 빼고도 갈리는지. 택지지구처럼 400m 를 넘는
+            # 한 사업은 좁은 정의로는 안 빠지고, 통학구역은 그런 사업을 따라 그어진다.
+            ("도넛 0.3~1.0km·넓게 제외 — 같은 묶음만",
+             _Radius(np, D, 0.3, 1.0, keep=same, drop=defs["0.6km·연식 3년"])),
+            ("도넛 0.3~1.0km·넓게 제외 — 다른 묶음만",
+             _Radius(np, D, 0.3, 1.0, keep=diff, drop=defs["0.6km·연식 3년"])),
+        ]
 
     plans = _prepare(np, sm, X, y, w, folds, reps, inner)
     base = [_wrmse(np, p["e_te"], w[p["te"]]) for p in plans]
@@ -363,6 +423,10 @@ def main() -> int:
     ap.add_argument("--inner", type=int, default=5, help="중첩 b 를 맞출 때 훈련 겹을 나누는 수")
     ap.add_argument("--placebo", action="store_true",
                     help="좌표를 단지끼리 섞는다 — 효과가 사라져야 한다")
+    ap.add_argument("--groups", help="단지를 묶는 CSV(complex_id, 묶음 열). 같은 묶음·다른 묶음 이웃을 가른다")
+    ap.add_argument("--group-col", default="zone")
+    ap.add_argument("--edge-min", type=float, default=0.0,
+                    help="edge_m 이 이보다 작은 단지는 묶음 없는 것으로 본다(경계 근처 미확정)")
     args = ap.parse_args()
 
     if not hedonic.available():
@@ -375,12 +439,13 @@ def main() -> int:
 
     warnings.filterwarnings("ignore")
     print(f"{args.folds}겹 x {args.reps}회 · 안쪽 {args.inner}겹 · 시드 {cv_model.SEED}\n")
+    groups = _load_groups(args.groups, args.group_col, args.edge_min) if args.groups else None
     for months in args.months:
         with SessionLocal() as db:
             rows = hedonic.load_rows(db, months=months)
         print(f"-- 최근 {months}개월: 거래 {len(rows):,}건")
         for key in args.spec:
-            run_one(rows, months, key, args.folds, args.reps, args.inner, args.placebo)
+            run_one(rows, months, key, args.folds, args.reps, args.inner, args.placebo, groups)
     return 0
 
 
