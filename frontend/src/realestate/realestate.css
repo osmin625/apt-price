@@ -621,7 +621,7 @@ p.cx-rental { margin-top: 10px; }
 .gd-link .small { line-height: 1.45; margin-top: 1px; }
 .gd-post { font-size: var(--fs-sm); padding: 5px 12px; text-decoration: none; }
 .gd-see { margin-top: 10px; color: var(--text-secondary); }
-/* 생애최초 판정 — '사고팔 때 드는 돈' 안에 접어 둔 상자. 대상은 강조색, 아님·판정 전은 흐리게. */
+/* 생애최초 판정 — '사는 데 드는 돈' 안에 접어 둔 상자. 대상은 강조색, 아님·판정 전은 흐리게. */
 .gd-fh { margin-top: 12px; padding: 8px 12px; border-left: 3px solid var(--accent); }
 .gd-fh-head { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 600; }
 .gd-verdict.is-yes { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
