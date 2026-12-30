@@ -1,4 +1,4 @@
-"""집 구하기 탭의 링크가 아직 살아 있는지 — 손으로 돌린다(docs/screens/design.md '집 구하기는 타임라인이다').
+"""집 구하기 탭의 링크가 아직 살아 있는지 — 손으로 돌린다(docs/screens/design.md '집 구하기는 결정 트리다').
 
 검진(`checkup`)에 넣지 않은 것은 바깥 사이트에 기대서다 — 남의 서버가 잠깐 느리면 검진이 깨진다. 몇 달에 한 번, 목록을
 고친 뒤, 블로그 글 주소를 채운 뒤에 돌린다.
@@ -25,7 +25,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from scripts.verify_guide import CATALOG, parse
+from scripts.verify_guide import load
 
 # 브라우저인 척하지 않는다 — 막는 곳은 막힌 채로 찍는다.
 UA = "apt-price-linkcheck/1.0"
@@ -52,9 +52,9 @@ def probe(url: str) -> tuple[str, str, str]:
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
-    _, _, decisions = parse(CATALOG.read_text(encoding="utf-8"))
-    rows = [(d["id"], d["post"]) for d in decisions if d["post"]]
-    rows += [(d["id"], l["url"]) for d in decisions for l in d["links"]]
+    nodes = [n for t in load().values() for n in t["nodes"]]
+    rows = [(n["id"], n["post"]) for n in nodes if n.get("post")]
+    rows += [(n["id"], l["url"]) for n in nodes for l in n.get("links", [])]
     urls = sorted({u for _, u in rows})
     with ThreadPoolExecutor(12) as ex:
         got = dict(zip(urls, ex.map(probe, urls)))
@@ -64,7 +64,7 @@ def main() -> int:
         moved = f"  → {final}" if final and final.rstrip("/") != u.rstrip("/") else ""
         print(f"{st:>4}  {i:10s} {u[:60]:60s} {title}{moved}")
         bad += st not in ("200", "SSL", "307", "308")
-    print(f"\n블로그 글 {sum(1 for d in decisions if d['post'])}/{len(decisions)} · 열림·SSL·넘김 밖 {bad}건")
+    print(f"\n블로그 글 {sum(1 for n in nodes if n.get('post'))}편 · 자료 {sum(len(n.get('links', [])) for n in nodes)}개 · 열림·SSL·넘김 밖 {bad}건")
     return 1 if bad else 0
 
 

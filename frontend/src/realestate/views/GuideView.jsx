@@ -1,44 +1,45 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import Card from '../../shared/Card'
 import ChartLink, { chartDomId } from '../../shared/ChartLink'
 import Hint from '../../shared/Hint'
-import { BLOG, DECISIONS, HORIZON, KINDS, STAGES, TASKS, TYPES, WHO, search, searchTasks, visible, visibleTasks } from '../guide/catalog'
+import Modal from '../../shared/Modal'
+import { BLOG, KINDS, TREES, WHO, answered, treeOf, visible, withShown } from '../guide/catalog'
 import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, firstHomeVerdict } from '../guide/firstHome'
 
 /**
- * 집 구하기 — 집을 사는 과정을 단계(타임라인)로 두고, 단계마다 '배우고 정할 것'(결정 — 펼치면 확인 질문과 참조 링크)과
- * '챙길 것'(내가·중개사가·기관·은행이, 서류 표시)을 보인다(docs/screens/design.md '집 구하기는 타임라인이다').
+ * 집 구하기 — 거래 유형(월세·전세·매매)을 고르면 세 갈래(나 · 중개사 · 은행·기관)의 결정 트리가 나온다. 칸에는 짧은 이름만
+ * 있고, 칸을 누르면 참고 패널이 열린다(docs/screens/design.md '집 구하기는 결정 트리다').
  *
  * 경위: 할 일 체크리스트 + 갈림길 설문(2026-11-14~12-01) → 결정별 링크 목록(12-02, PR #112) → 결정 체크리스트(12-05) →
- * 지금(12-30). 결정 체크리스트는 '무엇을 정하나' 는 남겼지만 **언제 누가 무엇을 해야 하나**가 없었다 — 중개사·은행·법무사가
- * 해 줘야 하는 일과 그때 필요한 서류가 결정 안의 질문에 흩어져 있었다. 그래서 묶음 넷을 단계 여덟으로 바꾸고 챙길 것을
- * 주체별로 더했다. 옛 120줄로 돌아가지 않게 챙길 것은 행동·서류 한 줄씩만 두고 따져 볼 것은 결정 안에 남긴다.
+ * 단계 타임라인 + 주체별 챙길 것(12-30 오전) → 지금(12-30). 타임라인은 내용은 맞았지만 **한눈에 들어오지 않았다** — 카드
+ * 여덟 장에 문장 일흔 줄이 펼쳐져 있었다. 그래서 문장을 패널로 내리고 칸에는 이름만 남겼다.
  *
- * - **주체로 거른다.** '내가'·'중개사가'·'기관·은행이'·'서류만' — 거르면 결정은 감추고 그 갈래만 보인다. 중개사무소에
- *   앉아서는 '중개사가', 서류를 떼러 갈 때는 '서류만' 을 본다.
- * - **펼치기는 그 자리에서.** 팝업은 한 번에 하나만 보이고 휴대폰에서 스크롤이 끊긴다. 여럿 펼쳐 둘 수 있다.
- * - **'내 상황' 은 거르기만 한다.** 답하지 않으면 전부 보이고, 감춘 결정은 진척 수에서 빠진다(`catalog.applies`).
- * - **생애최초 판정은 '사는 데 드는 돈' 안에 접어 둔다.** 기본값이 실거주·첫 집이라 집값 하나만 고르면 된다.
- * - 체크·'내 상황'·판정 답은 이 브라우저에만 둔다(localStorage). 한 사람이 자기 진척을 보는 용도라 서버로 보낼 까닭이
- *   없고, 정적 사이트에는 쓸 서버도 없다. 키에 `-v2` 를 붙였다 — 옛 체크리스트의 `-v1` 은 항목 id 가 달라 읽지 않는다.
- * - 결정마다 `#buy-guide/<결정 id>` 링크가 있다. 그 주소로 들어오면 그 결정을 펼쳐 둔다.
+ * - **갈림 질문이 가지를 가른다.** 답하기 전에는 가지가 꼬리표('대출을 쓰면')와 함께 다 보이고, 답하면 맞지 않는 가지가
+ *   사라지고 맞는 가지는 줄기에 붙는다. 모르는 사람에게 감추지 않는다(`catalog.applies`).
+ * - **갈래는 시작점이 다르다.** 중개사는 집을 보러 다닐 때부터, 은행은 대출 상담부터다. 그 전 단계는 '아직 시작 전' 이다.
+ * - **만나는 날은 띠로.** 단계에 `meet` 가 있으면 세 갈래를 가로지르는 강조 띠다 — 계약일, 잔금·입주일.
+ * - **참고 패널의 순서는 어느 칸이든 같다** — 한 줄 요약 → 이럴 땐 이렇게 → 따져 볼 것 → 서류 → 더 읽기. 넓은 화면에서는
+ *   오른쪽에 붙어 트리가 계속 보이고, 좁으면 창(`shared/Modal`)으로 뜬다. 칸 안에서 펼치지 않는다 — 세 갈래가 나란히라
+ *   한 칸이 길어지면 옆 갈래와 높이가 어긋난다.
+ * - **좁은 화면에서는 갈래를 하나씩.** 375px 에 세 칸을 나란히 두면 한 칸이 110px 라 이름이 두 줄로 꺾인다.
+ * - 체크·답·고른 거래 유형은 이 브라우저에만 둔다(localStorage). 체크 열쇠는 옛 것(`-v2`)을 그대로 쓴다 — 매매의 결정 칸 id 가
+ *   옛 결정 id 그대로다(챙길 것은 일부를 합치거나 뺐다 — 없는 id 는 읽을 때 버린다).
  *
- * CSS 는 `gd-*` 다. 서버를 부르지 않는다.
+ * CSS 는 `gd-*` 다. 서버를 부르지 않는다. **이 탭만 모서리가 둥글다** — 사용자가 토스 느낌을 요청했다
+ * (docs/screens/conventions.md '테마').
  */
 const NOTES = [
-  '집을 사는 과정을 겪는 순서대로 나눴습니다. 단계마다 배우고 정할 것과 챙길 것이 있습니다. 체크는 이 브라우저에만 저장됩니다.',
-  "챙길 것은 누가 하는지로 나눴습니다. '내가' 는 내가 하면 체크하고, '중개사가'·'기관·은행이' 는 그쪽에서 해 주거나 서류를 받으면 체크합니다 — 안 해 주면 요구하세요.",
-  "'서류' 배지는 떼거나 받아 둘 서류입니다. 위의 '서류만' 으로 모아 볼 수 있습니다.",
-  '결정을 누르면 따져 볼 질문과 참고할 글이 펼쳐집니다. 블로그 글이 아직 없는 결정은 바깥 자료를 붙였습니다 — 공공기관의 제도 설명·조회 서비스를 먼저, 그다음 매체·금융사·전문가의 글과 영상입니다.',
-  '거래마다 순서와 서류가 조금씩 다릅니다. 은행·법무사·중개사가 알려 주는 목록이 먼저입니다.',
-  "'내 상황' 에 답하면 맞지 않는 결정과 질문이 사라집니다. 답하지 않으면 전부 보입니다.",
-  '대출 한도·세율·중개보수 요율은 정책으로 바뀌어 적지 않습니다. 원문에서 보세요. 생애최초 감면 판정만 예외로 법 조문의 선을 씁니다.',
+  '월세·전세·매매 가운데 하나를 고르면, 집을 구하는 동안 나·중개사·은행·기관이 각각 무엇을 하는지가 위에서 아래로 나옵니다.',
+  '선택지가 달린 칸은 갈림 질문입니다. 답하면 내 경우에 맞지 않는 칸이 사라집니다. 답하지 않으면 전부 보입니다.',
+  "칸을 누르면 참고할 내용이 열립니다. 동그라미를 누르면 체크됩니다 — 중개사·은행 칸은 그쪽에서 해 주거나 서류를 받았을 때 체크하세요. 안 해 주면 요구하세요.",
+  '체크와 답은 이 브라우저에만 저장됩니다.',
+  '대출 한도·세율·신고 기한 같은 숫자는 정책으로 바뀌어 적지 않았습니다. 원문에서 보세요. 거래마다 순서와 서류가 조금씩 다르니 은행·법무사·중개사가 알려 주는 목록이 먼저입니다.',
 ]
 
 const DONE_KEY = 'buy-guide-done-v2'
-// 챙길 것의 체크는 결정과 같은 열쇠에 둔다 — id 가 서로 겹치지 않고(`verify_guide`), '체크 모두 지우기' 가 하나면 된다.
-const MY_KEY = 'buy-guide-my-v2'
+const DEAL_KEY = 'buy-guide-deal-v1'
+const ANS_KEY = 'buy-guide-ans-v1'
 const FH_KEY = 'buy-guide-first-v2'
 
 function load(key, clean) {
@@ -57,18 +58,26 @@ function save(key, value) {
   }
 }
 
-// 목록에서 빠진 결정·답은 버린다 — 남겨 두면 진척 수가 결정 수를 넘는다.
-const IDS = new Set(DECISIONS.map((d) => d.id))
-const CHECK_IDS = new Set([...IDS, ...TASKS.map((t) => t.id)])
-const cleanDone = (v) => (Array.isArray(v) ? v.filter((id) => CHECK_IDS.has(id)) : [])
-const TYPE_VS = new Set(TYPES.map((t) => t.v))
-function cleanMy(v) {
+// 목록에서 빠진 칸·답은 버린다 — 남겨 두면 진척 수가 칸 수를 넘고, 사라진 선택지가 가지를 감춘다.
+const NODE = Object.fromEntries(TREES.flatMap((t) => t.nodes.map((n) => [n.id, n])))
+const IDS = new Set(Object.keys(NODE))
+const cleanDone = (v) => (Array.isArray(v) ? v.filter((id) => IDS.has(id)) : [])
+const cleanDeal = (v) => (TREES.some((t) => t.id === v) ? v : null)
+function cleanAns(v) {
   const out = {}
-  const type = Array.isArray(v?.type) ? v.type.filter((t) => TYPE_VS.has(t)) : []
-  if (type.length) out.type = type
-  const h = v?.horizon
-  if (Array.isArray(h) && h.length === 2 && h.every((x) => Number.isInteger(x) && x >= HORIZON.min && x <= HORIZON.max) && h[0] <= h[1]) {
-    out.horizon = h
+  for (const t of TREES) {
+    const got = v?.[t.id]
+    const mine = {}
+    for (const n of t.nodes) {
+      if (!n.ask) continue
+      const vs = new Set(n.ask.options.map((o) => o.v))
+      const a = got?.[n.ask.key]
+      if (n.ask.multi) {
+        const kept = Array.isArray(a) ? a.filter((x) => vs.has(x)) : []
+        if (kept.length) mine[n.ask.key] = kept
+      } else if (vs.has(a)) mine[n.ask.key] = a
+    }
+    out[t.id] = mine
   }
   return out
 }
@@ -86,91 +95,20 @@ function useStored(key, clean) {
   return [v, setV]
 }
 
-const yearText = (x) => (x >= HORIZON.max ? `${HORIZON.max}년 넘게` : `${x}년`)
-const rangeText = ([lo, hi]) => (lo === hi ? yearText(lo) : `${lo}~${yearText(hi)}`)
-
-/**
- * 살 기간 — 손잡이 둘의 범위(옛 체크리스트의 것을 옮겼다). 브라우저에는 손잡이 둘짜리 range 입력이 없어, range 둘을
- * 겹치고 손잡이만 누를 수 있게 한다(`pointer-events`). 정하기 전에는 기본 위치를 흐리게 보이고 고른 것으로 치지 않는다 —
- * 안 정한 값이 질문을 감추지 않게.
- */
-function Range({ value, onSet }) {
-  const set = value?.length === 2
-  const [lo, hi] = set ? value : HORIZON.start
-  const { min, max } = HORIZON
-  const pct = (x) => ((x - min) / (max - min)) * 100
-  const move = (which, v) => {
-    const x = Number(v)
-    onSet(which === 'lo' ? [Math.min(x, hi), hi] : [lo, Math.max(x, lo)])
-  }
-  return (
-    <div className="gd-my-row">
-      <span className="gd-my-q">살 기간</span>
-      <div className="gd-range-wrap">
-        <div className={`gd-range${set ? '' : ' is-unset'}`}>
-          <div className="gd-range-track">
-            <i style={{ left: `${pct(lo)}%`, width: `${pct(hi) - pct(lo)}%` }} />
-          </div>
-          {/* 두 손잡이가 오른쪽 끝에서 겹치면 위에 놓인 긴 쪽만 잡혀 짧은 쪽을 못 움직인다 — 그때는 짧은 쪽을 위로. */}
-          <input type="range" min={min} max={max} step={1} value={lo} aria-label="짧으면"
-                 style={{ zIndex: lo === max ? 2 : 1 }} onChange={(e) => move('lo', e.target.value)} />
-          <input type="range" min={min} max={max} step={1} value={hi} aria-label="길면"
-                 onChange={(e) => move('hi', e.target.value)} />
-          <div className="gd-range-ticks" aria-hidden="true">
-            {[1, 3, 5, 10, 15].map((t) => (
-              <span key={t} style={{ left: `${pct(t)}%` }}>{t === max ? `${t}+` : t}</span>
-            ))}
-          </div>
-        </div>
-        <div className="gd-range-read">
-          {set ? (
-            <>
-              <b>{rangeText(value)}</b>
-              <button type="button" className="linklike" onClick={() => onSet([])}>지우기</button>
-            </>
-          ) : (
-            <>
-              아직 안 정했습니다
-              <button type="button" className="linklike" onClick={() => onSet([lo, hi])}>이 범위({rangeText([lo, hi])})로 정하기</button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  )
+function useMedia(query) {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const f = () => setOn(mq.matches)
+    mq.addEventListener('change', f)
+    return () => mq.removeEventListener('change', f)
+  }, [query])
+  return on
 }
 
-function MySituation({ my, setMy }) {
-  const types = my.type || []
-  const toggle = (v) => {
-    const next = types.includes(v) ? types.filter((t) => t !== v) : [...types, v]
-    setMy({ ...my, type: next })
-  }
-  return (
-    <div className="gd-my">
-      <div className="gd-my-head">
-        내 상황
-        <Hint notes={[
-          '답하면 맞지 않는 결정·질문이 사라집니다. 답하지 않으면 전부 보입니다.',
-          '매물 유형은 여럿 고를 수 있습니다 — 고르지 않은 재건축·재개발·리모델링 결정은 사라집니다.',
-          "살 기간의 짧은 쪽은 '일찍 팔게 될 때 무엇이 걸리나'(양도세·중도상환수수료·감면 추징), 긴 쪽은 '그때까지 무엇을 기다릴 수 있나'(재건축·장기보유공제)를 가릅니다. 15년은 15년 넘게로 봅니다.",
-        ]} />
-      </div>
-      <div className="gd-my-row">
-        <span className="gd-my-q">매물 유형</span>
-        <div className="gd-chips">
-          {TYPES.map((t) => (
-            <button key={t.v} type="button" className={`chip${types.includes(t.v) ? ' on' : ''}`}
-                    aria-pressed={types.includes(t.v)} onClick={() => toggle(t.v)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <Range value={my.horizon} onSet={(h) => setMy({ ...my, horizon: h })} />
-    </div>
-  )
-}
+// 생애최초 판정은 살 기간을 [짧은, 긴] 해로 받는다. 매매 트리의 '얼마나 살 건가요' 답을 그 범위로 옮긴다 —
+// 짧게(short)만 추징 기간에 걸린다.
+const STAY = { short: [1, 2], mid: [3, 9], long: [10, 15] }
 
 const VERDICT = { yes: ['대상', 'is-yes'], no: ['대상 아님', 'is-no'], unknown: ['판정 전', 'is-unknown'] }
 
@@ -189,7 +127,7 @@ function FirstHome({ fh, setFh, horizon }) {
         <span className={`badge gd-verdict ${VERDICT[v.state][1]}`}>{VERDICT[v.state][0]}</span>
         <Hint notes={[
           `${FIRST_HOME.law}. ${FIRST_HOME.until} 취득분까지이고, ${FIRST_HOME.checked} 에 법제처 원문으로 확인했습니다. 한도·집값 상한은 법이 바뀌면 달라지니 위택스에서 다시 보세요.`,
-          '실거주·첫 집을 기본으로 두었습니다. 아니면 펼쳐서 바꾸세요.',
+          '실거주·첫 집을 기본으로 두었어요. 아니면 펼쳐서 바꾸세요.',
         ]} />
       </div>
       <div className="gd-fh-said small">
@@ -240,208 +178,300 @@ function LinkRow({ l }) {
   )
 }
 
-function Decision({ d, done, onDone, open, onOpen, fh, setFh, horizon }) {
+const whoLabel = (tree, w) => (w.id === 'me' ? tree.me : w.label)
+
+/** 갈림 질문 칸 — 질문, 선택지(이름 + 고르면 무엇이 달라지나). 질문을 누르면 참고 패널이 열린다. */
+function Ask({ n, value, sel, onAnswer, onOpen }) {
+  const on = (v) => (n.ask.multi ? (value || []).includes(v) : value === v)
   return (
-    <div className={`gd-row${done ? ' is-done' : ''}${open ? ' is-open' : ''}`} id={chartDomId(d.id)}>
-      <div className="gd-row-head">
-        <input type="checkbox" checked={done} onChange={onDone} aria-label={`${d.title} — 정했다`} />
-        <button type="button" className="gd-toggle" onClick={onOpen} aria-expanded={open}>
-          <span className="gd-title">{d.title}</span>
-          <span className="gd-meta">질문 {d.shown.length} · {d.post ? '블로그 글' : `자료 ${d.links.length}`}</span>
-          <span className="gd-caret" aria-hidden="true">{open ? '▾' : '▸'}</span>
-        </button>
-        <ChartLink id={d.id} attach={false} />
+    <div className={`gd-ask${sel ? ' is-sel' : ''}`} id={chartDomId(n.id)}>
+      <button type="button" className="gd-ask-q" onClick={onOpen} aria-expanded={sel}>
+        <span>{n.label}</span>
+        <span className="gd-go" aria-hidden="true">›</span>
+      </button>
+      <div className="gd-opts" role="group" aria-label={n.label}>
+        {n.ask.options.map((o) => (
+          <button key={o.v} type="button" className={`gd-opt${on(o.v) ? ' on' : ''}`} aria-pressed={on(o.v)}
+                  onClick={() => onAnswer(n.ask, o.v)}>
+            <span>{o.label}</span>
+            {o.hint && <small>{o.hint}</small>}
+          </button>
+        ))}
       </div>
-      {open && (
-        <div className="gd-body">
-          <p className="gd-one">{d.one}</p>
-          {d.shown.length > 0 && (
-            <>
-              <div className="gd-sub">따져 볼 것</div>
-              <ul className="gd-checks">{d.shown.map((c) => <li key={c.t}>{c.t}</li>)}</ul>
-            </>
-          )}
-          {d.id === 'cost' && <FirstHome fh={fh} setFh={setFh} horizon={horizon} />}
-          <div className="gd-sub">참고할 글</div>
-          {d.post ? (
-            <a className="badge rp-out gd-post" href={d.post} target="_blank" rel="noopener noreferrer">블로그 글 읽기 ↗</a>
-          ) : (
-            <>
-              <div className="gd-pending">블로그 글 준비 중 · 그동안 볼 자료</div>
-              <ul className="gd-links">{d.links.map((l) => <LinkRow key={l.url + l.title} l={l} />)}</ul>
-            </>
-          )}
-          {d.see.length > 0 && (
-            <div className="gd-see small">
-              이 앱에서 —{' '}
-              {d.see.map((s, i) => (
-                <span key={s.href}>
-                  {i > 0 && ' · '}
-                  <a href={s.href}>{s.label}</a>
-                </span>
-              ))}
-            </div>
-          )}
+      {n.ask.multi && <div className="gd-ask-multi">여럿 고를 수 있어요</div>}
+    </div>
+  )
+}
+
+/** 칸 — 동그라미(체크)와 이름. 이름을 누르면 참고 패널이 열린다. */
+function Node({ n, done, sel, dim, doneWord, onDone, onOpen }) {
+  return (
+    <div className={`gd-n${done ? ' is-done' : ''}${sel ? ' is-sel' : ''}${dim ? ' is-dim' : ''}`} id={chartDomId(n.id)}>
+      <input type="checkbox" className="gd-ck" checked={done} onChange={onDone} aria-label={`${n.label} — ${doneWord}`} />
+      <button type="button" className="gd-n-open" onClick={onOpen} aria-expanded={sel}>
+        <span className="gd-n-text">
+          <span className="gd-n-label">{n.label}</span>
+          {n.by && <span className="gd-n-by">{n.by}</span>}
+        </span>
+        {n.doc && <span className="gd-pill">서류</span>}
+        <span className="gd-go" aria-hidden="true">›</span>
+      </button>
+    </div>
+  )
+}
+
+/**
+ * 한 단계의 한 갈래. 답하지 않은 물음에 매인 칸은 가지(점선)로 묶고 꼬리표를 붙인다 — 같은 꼬리표가 이어지면 한 가지다.
+ * 답하고 나면 가지가 아니라 줄기다.
+ */
+function Lane({ nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone, onOpen, onAnswer }) {
+  if (!nodes.length) {
+    return <div className="gd-col is-empty"><span className="gd-none">{state === 'before' ? '아직 시작 전' : '—'}</span></div>
+  }
+  const groups = []
+  for (const n of nodes) {
+    const tag = n.when && !answered(n.when, ans) ? n.tag : null
+    const last = groups[groups.length - 1]
+    if (tag && last && last.tag === tag) last.nodes.push(n)
+    else groups.push({ tag, nodes: [n] })
+  }
+  const draw = (n) => (n.ask
+    ? <Ask key={n.id} n={n} value={ans[n.ask.key]} sel={sel === n.id} onAnswer={onAnswer} onOpen={() => onOpen(n.id)} />
+    : <Node key={n.id} n={n} done={doneSet.has(n.id)} sel={sel === n.id} dim={docOnly && !n.doc} doneWord={doneWord}
+            onDone={() => onDone(n.id)} onOpen={() => onOpen(n.id)} />)
+  return (
+    <div className="gd-col">
+      {state === 'start' && <span className="gd-tag">여기서 시작</span>}
+      {groups.map((g) => (g.tag
+        ? <div key={g.nodes[0].id} className="gd-br"><span className="gd-tag">{g.tag}</span>{g.nodes.map(draw)}</div>
+        : g.nodes.map(draw)))}
+    </div>
+  )
+}
+
+/** 참고 패널 — 어느 칸이든 같은 순서: 한 줄 요약 → 이럴 땐 이렇게 → 따져 볼 것 → 서류 → 더 읽기. */
+function Panel({ n, tree, done, onDone, fh, setFh, horizon }) {
+  const w = WHO.find((x) => x.id === n.who)
+  return (
+    <div className="gd-panel-body">
+      <div className="gd-p-who">
+        {whoLabel(tree, w)}{n.by ? ` · ${n.by}` : ''}
+        {n.doc && <span className="gd-pill">서류</span>}
+        <ChartLink id={n.id} attach={false} />
+      </div>
+      <p className="gd-p-one">{n.one}</p>
+      {n.guide?.length > 0 && (
+        <>
+          <div className="gd-sec">이럴 땐 이렇게</div>
+          <dl className="gd-guide">
+            {n.guide.map(([when, then]) => (
+              <div key={when}><dt>{when}</dt><dd>{then}</dd></div>
+            ))}
+          </dl>
+        </>
+      )}
+      {n.shown.length > 0 && (
+        <>
+          <div className="gd-sec">따져 볼 것</div>
+          <ul className="gd-checks">{n.shown.map((c) => <li key={c.t}>{c.t}</li>)}</ul>
+        </>
+      )}
+      {n.id === 'cost' && <FirstHome fh={fh} setFh={setFh} horizon={horizon} />}
+      {n.docs?.length > 0 && (
+        <>
+          <div className="gd-sec">서류</div>
+          <ul className="gd-docs">
+            {n.docs.map((d) => <li key={d.name}><b>{d.name}</b><span>{d.where}</span></li>)}
+          </ul>
+        </>
+      )}
+      {(n.post || n.links?.length > 0 || n.see?.length > 0) && <div className="gd-sec">더 읽기</div>}
+      {n.post && <a className="badge rp-out gd-post" href={n.post} target="_blank" rel="noopener noreferrer">블로그 글 읽기 ↗</a>}
+      {n.links?.length > 0 && <ul className="gd-links">{n.links.map((l) => <LinkRow key={l.url + l.title} l={l} />)}</ul>}
+      {n.see?.length > 0 && (
+        <div className="gd-see small">
+          이 앱에서 —{' '}
+          {n.see.map((s, i) => (
+            <span key={s.href}>
+              {i > 0 && ' · '}
+              <a href={s.href}>{s.label}</a>
+            </span>
+          ))}
         </div>
+      )}
+      {!n.ask && (
+        <button type="button" className={`gd-cta${done ? ' is-done' : ''}`} onClick={onDone} aria-pressed={done}>
+          {done ? `${w.done} ✓` : w.done}
+        </button>
       )}
     </div>
   )
 }
 
-/** 한 단계의 '챙길 것' — 주체마다 한 갈래. 넓은 화면에서는 나란히, 좁으면 아래로 쌓인다. 빈 갈래는 그리지 않는다. */
-function Lanes({ tasks, doneSet, onDone }) {
-  const lanes = WHO.map((w) => ({ ...w, rows: tasks.filter((t) => t.who === w.id) })).filter((w) => w.rows.length)
-  if (!lanes.length) return null
-  return (
-    <div className="gd-lanes">
-      {lanes.map((w) => (
-        <div key={w.id} className={`gd-lane is-${w.id}`}>
-          <div className="gd-lane-head">
-            {w.label} <span className="gd-lane-n">{w.rows.filter((t) => doneSet.has(t.id)).length}/{w.rows.length}</span>
-          </div>
-          <ul>
-            {w.rows.map((t) => (
-              <li key={t.id} className={doneSet.has(t.id) ? 'is-done' : undefined}>
-                <label>
-                  <input type="checkbox" checked={doneSet.has(t.id)} onChange={() => onDone(t.id)} />
-                  <span>
-                    {t.by && <b className="gd-by">{t.by}</b>}
-                    {t.doc && <span className="badge is-muted gd-doc">서류</span>}
-                    {t.t}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-const VIEWS = [{ id: 'all', label: '전체' }, ...WHO.map((w) => ({ id: w.id, label: w.label })), { id: 'doc', label: '서류만' }]
-
-/** 주소가 `#buy-guide/<결정 id>` 면 그 결정을 펼쳐 둔다 — 링크로 나눈 사람이 그 내용을 바로 보게. */
-function openFromHash() {
+/** 주소가 `#buy-guide/<칸 id>` 면 그 칸의 거래 유형을 열고 패널을 띄운다. `#buy-guide/<거래 유형>` 이면 그 트리만 연다. */
+function fromHash() {
   const id = window.location.hash.split('/')[1]
-  return IDS.has(id) ? [id] : []
+  const tree = id ? treeOf(id) : null
+  return tree ? { deal: tree.id, sel: IDS.has(id) ? id : null } : null
 }
 
 export default function GuideView() {
-  const [q, setQ] = useState('')
-  const [view, setView] = useState('all')
+  const [storedDeal, setDeal] = useStored(DEAL_KEY, cleanDeal)
+  const [allAns, setAllAns] = useStored(ANS_KEY, cleanAns)
   const [done, setDone] = useStored(DONE_KEY, cleanDone)
-  const [my, setMy] = useStored(MY_KEY, cleanMy)
   const [fh, setFh] = useStored(FH_KEY, cleanFh)
-  const [open, setOpen] = useState(openFromHash)
+  const [linked] = useState(fromHash)
+  const [sel, setSel] = useState(linked?.sel || null)
+  // 좁은 화면은 갈래를 하나만 그린다 — 링크의 칸이 중개사·은행 갈래면 그 갈래로 연다. 아니면 창을 닫은 뒤 그 칸이 판에 없다.
+  const [lane, setLane] = useState(() => NODE[linked?.sel]?.who || 'me')
+  const asideRef = useRef(null)
+  const [docOnly, setDocOnly] = useState(false)
+  const wide = useMedia('(min-width: 1180px)')
+  const narrow = useMedia('(max-width: 720px)')
 
-  const shown = useMemo(() => visible(my), [my])
-  const shownTasks = useMemo(() => visibleTasks(my), [my])
-  // 주체·서류로 거르면 결정은 감춘다 — 거른 사람은 그 갈래의 할 일만 보려는 것이다.
-  const found = useMemo(() => (view === 'all' ? search(shown, q) : []), [shown, q, view])
-  const foundTasks = useMemo(
-    () => searchTasks(shownTasks, q).filter((t) => view === 'all' || (view === 'doc' ? t.doc : t.who === view)),
-    [shownTasks, q, view],
-  )
+  // 링크로 들어왔으면 그 거래 유형이 먼저다 — 저장해 둔 것과 달라도.
+  useEffect(() => { if (linked) setDeal(linked.deal) }, [linked, setDeal])
+  // 이 탭을 보는 동안 주소가 다른 칸으로 바뀌면(붙여넣기·뒤로 가기) 따라간다 — App 은 같은 탭이면 다시 마운트하지 않는다.
+  useEffect(() => {
+    const f = () => {
+      const h = fromHash()
+      if (!h) return
+      setDeal(h.deal)
+      setSel(h.sel)
+      if (h.sel) setLane(NODE[h.sel].who)
+    }
+    window.addEventListener('hashchange', f)
+    return () => window.removeEventListener('hashchange', f)
+  }, [setDeal])
+  const deal = storedDeal
+  const tree = TREES.find((t) => t.id === deal)
+  const ans = (tree && allAns[tree.id]) || {}
+  const nodes = useMemo(() => (tree ? visible(tree, ans) : []), [tree, ans])
   const doneSet = new Set(done)
-  const total = shown.length + shownTasks.length
-  const nDone = shown.filter((d) => doneSet.has(d.id)).length + shownTasks.filter((t) => doneSet.has(t.id)).length
-  const posted = DECISIONS.filter((d) => d.post).length
-  const hidden = DECISIONS.length - shown.length
+  const tasks = nodes.filter((n) => !n.ask)
+  const nDone = tasks.filter((n) => doneSet.has(n.id)).length
+  // 패널의 칸은 걸러지기 전 목록에서 찾는다 — 저장된 답이 감춘 칸의 링크로 들어와도 내용은 열린다.
+  const raw = tree?.nodes.find((n) => n.id === sel)
+  const picked = raw && withShown(raw, ans)
 
+  // 주소에 칸 id 를 남기지 않는다 — 남으면 새로고침할 때 방금 고른 거래 유형이 링크의 것으로 되돌아가고 닫은 패널이 다시 뜬다.
+  const dropHash = () => {
+    if (window.location.hash.includes('/')) window.history.replaceState(null, '', '#buy-guide')
+  }
+  // 고정한 함수여야 한다 — Modal 의 효과가 onClose 에 묶여 있어, 그릴 때마다 새 함수면 패널 안 단추를 누를 때마다 포커스가 튄다.
+  const close = useCallback(() => {
+    setSel((cur) => {
+      if (cur) window.requestAnimationFrame(() => document.getElementById(`chart-${cur}`)?.querySelector('button')?.focus())
+      return null
+    })
+    if (window.location.hash.includes('/')) window.history.replaceState(null, '', '#buy-guide')
+  }, [])
+  // 넓은 화면의 패널은 DOM 에서 판 뒤에 온다 — 열리면 포커스를 옮겨야 키보드로 남은 칸을 다 지나지 않는다.
+  useEffect(() => { if (sel && wide) asideRef.current?.focus() }, [sel, wide])
+
+  const pick = (id) => { setDeal(id); setSel(null); dropHash() }
   const toggleDone = (id) => setDone(doneSet.has(id) ? done.filter((x) => x !== id) : [...done, id])
-  const toggleOpen = (id) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id])
-  const allOpen = found.length > 0 && found.every((d) => open.includes(d.id))
+  const answer = (ask, v) => {
+    const cur = ans[ask.key]
+    const next = ask.multi
+      ? ((cur || []).includes(v) ? cur.filter((x) => x !== v) : [...(cur || []), v])
+      : (cur === v ? null : v)
+    setAllAns({ ...allAns, [tree.id]: { ...ans, [ask.key]: next } })
+  }
+  const reset = () => {
+    const mine = new Set(tree.nodes.map((n) => n.id))
+    setDone(done.filter((id) => !mine.has(id)))
+    setAllAns({ ...allAns, [tree.id]: {} })
+  }
 
-  // 단계마다 — 번호는 걸러도 바뀌지 않게 전체 순서에서 매긴다.
-  const stages = STAGES.map((s, i) => {
-    const rows = found.filter((d) => d.stage === s.id)
-    const tasks = foundTasks.filter((t) => t.stage === s.id)
-    const every = [...shown.filter((d) => d.stage === s.id), ...shownTasks.filter((t) => t.stage === s.id)]
-    return { ...s, no: i + 1, rows, tasks, n: every.filter((x) => doneSet.has(x.id)).length, of: every.length }
-  }).filter((s) => s.rows.length || s.tasks.length)
+  const head = (
+    <Card title="집 구하기" hint={NOTES} hintWide>
+      <div className="gd-ask-deal">어떤 집을 구하나요?</div>
+      <div className={`gd-seg${tree ? '' : ' is-big'}`} role="group" aria-label="거래 유형">
+        {TREES.map((t) => (
+          <button key={t.id} type="button" className={deal === t.id ? 'on' : undefined} aria-pressed={deal === t.id}
+                  onClick={() => pick(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tree && (
+        <div className="gd-progress">
+          <div className="gd-bar" aria-hidden="true"><i style={{ width: `${tasks.length ? (nDone / tasks.length) * 100 : 0}%` }} /></div>
+          <span><b>{nDone}</b> / {tasks.length}</span>
+          <button type="button" className={`chip${docOnly ? ' on' : ''}`} aria-pressed={docOnly} onClick={() => setDocOnly(!docOnly)}>
+            서류만
+          </button>
+          {(nDone > 0 || Object.values(ans).some((a) => (Array.isArray(a) ? a.length : a))) && (
+            <button type="button" className="linklike" onClick={reset}>처음부터</button>
+          )}
+          <a className="linklike" href={BLOG} target="_blank" rel="noopener noreferrer">블로그 ↗</a>
+        </div>
+      )}
+    </Card>
+  )
+  if (!tree) return head
+
+  // 갈래마다 처음 칸이 나오는 단계 — 그 앞은 '아직 시작 전', 그 단계에는 '여기서 시작'.
+  const first = Object.fromEntries(WHO.map((w) => [w.id, tree.stages.findIndex((s) => nodes.some((n) => n.stage === s.id && n.who === w.id))]))
+  const lanes = narrow ? WHO.filter((w) => w.id === lane) : WHO
+  const count = (w) => {
+    const mine = tasks.filter((n) => n.who === w.id)
+    return `${mine.filter((n) => doneSet.has(n.id)).length}/${mine.length}`
+  }
+  const panel = picked && (
+    <Panel n={picked} tree={tree} done={doneSet.has(picked.id)} onDone={() => toggleDone(picked.id)}
+           fh={fh} setFh={setFh} horizon={STAY[ans.stay]} />
+  )
 
   return (
     <>
-      <Card title="집 구하기 — 단계별 체크리스트" hint={NOTES} hintWide>
-        <div className="gd-progress">
-          <div className="gd-bar" aria-hidden="true"><i style={{ width: `${total ? (nDone / total) * 100 : 0}%` }} /></div>
-          <span>
-            챙긴 것 <b>{nDone}</b> / {total}
-            {hidden > 0 && <span className="muted"> · 내 상황에 맞지 않아 결정 {hidden}개 감춤</span>}
-          </span>
-          {done.length > 0 && (
-            <button type="button" className="linklike" onClick={() => setDone([])}>체크 모두 지우기</button>
-          )}
-        </div>
-        <MySituation my={my} setMy={setMy} />
-        <div className="gd-tools">
-          <div className="gd-chips" role="group" aria-label="누가 챙기는 것을 볼지">
-            {VIEWS.map((v) => (
-              <button key={v.id} type="button" className={`chip${view === v.id ? ' on' : ''}`}
-                      aria-pressed={view === v.id} onClick={() => setView(v.id)}>
-                {v.label}
-              </button>
-            ))}
-          </div>
-          <input
-            className="gd-search"
-            type="search"
-            placeholder="찾기 — 대출, 등기부, 법무사, 세입자 …"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            aria-label="결정·질문·챙길 것·자료 이름으로 찾기"
-          />
-          {view === 'all' && (
-            <button type="button" className="linklike" onClick={() => setOpen(allOpen ? [] : found.map((d) => d.id))}>
-              {allOpen ? '결정 모두 접기' : '결정 모두 펼치기'}
-            </button>
-          )}
-        </div>
-        <ol className="gd-steps">
-          {stages.map((s) => (
-            <li key={s.id} className={s.of > 0 && s.n === s.of ? 'is-done' : undefined}>
-              <a href={`#buy-guide/${s.id}`}
-                 onClick={(e) => {
-                   e.preventDefault()
-                   document.getElementById(chartDomId(s.id))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                 }}>
-                <span className="gd-step-no">{s.no}</span>
-                <span className="gd-step-label">{s.label}</span>
-                <span className="gd-step-n">{s.n}/{s.of}</span>
-              </a>
-            </li>
-          ))}
-        </ol>
-        <p className="muted small">
-          블로그 글 {posted}편 · <a href={BLOG} target="_blank" rel="noopener noreferrer">블로그</a>
-          {q && ` · 찾은 결정 ${found.length}개 · 챙길 것 ${foundTasks.length}개`}
-        </p>
-      </Card>
-      {stages.map((s) => (
-        <Card key={s.id} linkId={s.id} className="gd-group"
-              title={<>{s.no}. {s.label} <span className="gd-when">{s.when} · {s.n}/{s.of}</span></>}>
-          {s.rows.length > 0 && (
-            <>
-              <div className="gd-sec">배우고 정할 것</div>
-              {s.rows.map((d) => (
-                <Decision key={d.id} d={d} done={doneSet.has(d.id)} onDone={() => toggleDone(d.id)}
-                          open={open.includes(d.id)} onOpen={() => toggleOpen(d.id)}
-                          fh={fh} setFh={setFh} horizon={my.horizon} />
+      {head}
+      <div className={`gd-wrap${wide && picked ? ' has-panel' : ''}`}>
+        <div className="gd-board" style={{ '--gd-lanes': lanes.length }}>
+          {narrow ? (
+            <div className="gd-lanetabs" role="group" aria-label="갈래">
+              {WHO.map((w) => (
+                <button key={w.id} type="button" className={lane === w.id ? 'on' : undefined} aria-pressed={lane === w.id}
+                        onClick={() => setLane(w.id)}>
+                  {whoLabel(tree, w)} <small>{count(w)}</small>
+                </button>
               ))}
-            </>
+            </div>
+          ) : (
+            <div className="gd-grid gd-heads">
+              {WHO.map((w) => <div key={w.id} className="gd-hd">{whoLabel(tree, w)} <small>{count(w)}</small></div>)}
+            </div>
           )}
-          {s.tasks.length > 0 && (
-            <>
-              <div className="gd-sec">챙길 것</div>
-              <Lanes tasks={s.tasks} doneSet={doneSet} onDone={toggleDone} />
-            </>
-          )}
-        </Card>
-      ))}
-      {!stages.length && (
-        <Card title="찾기"><p className="empty">{q ? `'${q}' 에 맞는 것이 없습니다` : '이 갈래에는 챙길 것이 없습니다'}</p></Card>
-      )}
+          {tree.stages.map((s, i) => (
+            <section key={s.id} className="gd-stage" aria-label={s.label}>
+              <div className={s.meet ? 'gd-meet' : 'gd-band'}>
+                <b>{i + 1} · {s.label}</b>
+                <span>{s.meet || s.when}</span>
+              </div>
+              <div className="gd-grid">
+                {lanes.map((w) => (
+                  <Lane key={w.id} nodes={nodes.filter((n) => n.stage === s.id && n.who === w.id)}
+                        state={first[w.id] < 0 || i < first[w.id] ? 'before' : i === first[w.id] ? 'start' : 'on'}
+                        ans={ans} sel={sel} doneSet={doneSet} docOnly={docOnly} doneWord={w.done}
+                        onDone={toggleDone} onOpen={(id) => setSel(sel === id ? null : id)} onAnswer={answer} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+        {wide && picked && (
+          <aside className="gd-panel" aria-label={picked.label} ref={asideRef} tabIndex={-1}
+                 onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
+            <div className="gd-panel-head">
+              <strong>{picked.label}</strong>
+              <button type="button" className="ghost" onClick={close} aria-label="닫기">닫기</button>
+            </div>
+            {panel}
+          </aside>
+        )}
+      </div>
+      {!wide && picked && <Modal title={picked.label} onClose={close}>{panel}</Modal>}
     </>
   )
 }
