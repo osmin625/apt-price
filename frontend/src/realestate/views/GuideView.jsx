@@ -183,8 +183,9 @@ const whoLabel = (tree, w) => (w.id === 'me' ? tree.me : w.label)
 /**
  * 갈림 질문 — 선 위의 마름모와, 선택지마다 하나씩 한 지점에서 나란히 갈라지는 가지. **가지가 선택지다** — 가지 머리(이름)를
  * 누르면 고른다. 선택지 표를 따로 두지 않는다: 같은 것을 표와 그림으로 두 번 보이면 그림이 장식이 된다. 그 선택지에만
- * 매인 칸(`branches`)은 그 가지에 매달린다. 고르면 고른 가지가 실선이 되고 나머지는 흐려진다 — 남겨 둬야 답을 바꿀 수 있다.
+ * 매인 칸(`branches`)은 그 가지에 매달린다. 고르면 고른 가지 하나가 실선 줄기로 남고, 선택지 이름은 그 머리에 한 줄로 남는다 — 답을 바꿀 수 있게.
  * 고르면 무엇이 달라지는지(hint)는 가지 머리의 title 과 참고 패널에 있다.
+ * 고르기 전의 가지에는 이름만 둔다 — 가지에 매인 칸까지 나란히 달면 좁은 화면에서 칸 이름이 글자마다 꺾인다.
  * 물음 안의 물음은 **앞 물음을 고른 뒤에야 나온다**(Lane 의 draw). 접어서 제목만 보여 줬더니 신축·구축을 고르려다 그 제목을 눌렀다.
  */
 function Ask({ n, value, sel, branches, draw, onAnswer, onOpen }) {
@@ -197,16 +198,31 @@ function Ask({ n, value, sel, branches, draw, onAnswer, onOpen }) {
         <span className="gd-ask-label">{n.label}</span>
         <span className="gd-go" aria-hidden="true">›</span>
       </button>
-      <div className="gd-fork is-few" role="group" aria-label={n.label}>
-        {n.ask.options.map((o) => (
-          <div key={o.v} className={`gd-br${on(o.v) ? ' on' : any ? ' off' : ''}`}>
-            <button type="button" className="gd-opt" aria-pressed={on(o.v)} title={o.hint} onClick={() => onAnswer(n.ask, o.v)}>
-              {o.label}
-            </button>
-            {(branches[o.v] || []).map(draw)}
+      {any ? (
+        // 고른 뒤 — 선택지는 한 줄로 남기고(답을 바꿀 수 있게) 고른 가지의 내용은 그 아래 한 줄기로 잇는다. 가지를 나란히 둔 채
+        // 안으로 들어가면 갈림마다 옆 가지 폭만큼 밀려 오른쪽이 좁아진다 — 깊이마다 같은 폭만 들여 쓴다.
+        <div className="gd-fork is-picked" role="group" aria-label={n.label}>
+          <div className="gd-br on">
+            <div className="gd-picks">
+              {n.ask.options.map((o) => (
+                <button key={o.v} type="button" className={`gd-opt${on(o.v) ? ' on' : ' off'}`} aria-pressed={on(o.v)} title={o.hint}
+                        onClick={() => onAnswer(n.ask, o.v)}>{o.label}</button>
+              ))}
+            </div>
+            {n.ask.options.filter((o) => on(o.v)).flatMap((o) => branches[o.v] || []).map(draw)}
           </div>
-        ))}
-      </div>
+        </div>
+      ) : (
+        <div className="gd-fork is-few" role="group" aria-label={n.label}>
+          {n.ask.options.map((o) => (
+            <div key={o.v} className="gd-br">
+              <button type="button" className="gd-opt" aria-pressed={false} title={o.hint} onClick={() => onAnswer(n.ask, o.v)}>
+                {o.label}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {n.ask.multi && <div className="gd-ask-multi">여럿 고를 수 있어요</div>}
     </div>
   )

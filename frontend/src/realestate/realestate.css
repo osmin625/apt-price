@@ -618,27 +618,28 @@ p.cx-rental { margin-top: 10px; }
   border-left: 2px dashed var(--accent); border-top: 2px dashed var(--accent); }
 .gd-br:last-child, .gd-br:nth-child(3n) { border-top-color: transparent; }
 /* 갈림 질문의 가지 — 머리가 선택지다. 고른 가지는 실선, 고르지 않은 가지는 흐리게(지우지 않는다 — 답을 바꿀 수 있게). */
-/* 갈림 질문의 가지는 늘 한 줄이다 — 줄을 바꾸면 둘째 줄이 다른 지점에서 나온 것으로 읽힌다(선택지는 넷까지, verify_guide).
-   가지 안에 물음이 또 있으면(신축 → 다 지어진 집인가) 고르지 않은 가지는 제 이름만큼만 차지해 고른 가지에 자리를 내준다. */
+/* 갈림 질문의 가지는 늘 한 줄이다 — 줄을 바꾸면 둘째 줄이 다른 지점에서 나온 것으로 읽힌다(선택지는 넷까지, verify_guide). */
 .gd-fork.is-few { display: flex; }
 .gd-fork.is-few > .gd-br { flex: 1 1 0; border-top-color: var(--accent); }
 .gd-fork.is-few > .gd-br:last-child { border-top-color: transparent; }
-.gd-fork.is-few > .gd-br.off { flex: 0 1 auto; min-width: 2.4em; }
-.gd-br.off > .gd-opt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-/* 이름이 글자마다 꺾이지 않게 — 좁은 화면에서 고른 가지가 남은 폭을 못 얻으면 '재/건/축' 으로 선다. */
-.gd-opt { white-space: nowrap; }
-.gd-fork.is-few > .gd-br.on { flex: 1 0 6.5em; }
-.gd-br .gd-fork { margin-left: 4px; }
-.gd-br .gd-fork::before { left: calc(-1 * var(--gd-in) - 6px); width: calc(var(--gd-in) + 6px); }
-.gd-br .gd-br { --gd-in: 8px; padding-right: 2px; }
-.gd-fork.is-few > .gd-br.on { padding-right: 0; }
-.gd-br.on { border-left-style: solid; }
-.gd-br.off { border-left-color: var(--border); }
-.gd-br.off > * { opacity: 0.45; }
+.gd-br .gd-fork { margin-left: 0; }
+.gd-br .gd-fork::before { left: calc(-1 * var(--gd-in) - 2px); width: calc(var(--gd-in) + 2px); }
+.gd-br .gd-br { --gd-in: 10px; padding-right: 2px; }
+/* 고른 뒤 — 가지 하나가 실선 줄기로 남는다. 선택지 이름은 줄기 머리에 한 줄로, 내용은 그 아래로. 갈림을 거듭해도 깊이마다
+   16px 만 들여 쓴다: 가지를 나란히 둔 채 들어가면 옆 가지 폭만큼 밀려 휴대폰에서 이름이 '그…' 로 잘렸다. */
+.gd-fork.is-picked { display: block; margin-left: -8px; }
+.gd-fork.is-picked::before { left: -16px; width: 16px; border-top-style: solid; }
+.gd-br .gd-fork.is-picked { margin-left: 0; }
+.gd-fork.is-picked > .gd-br { --gd-in: 14px; padding-right: 0; border-left-style: solid; border-top-color: transparent; }
+.gd-picks { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.gd-opt.on { color: var(--accent); font-weight: 600; }
+.gd-opt.off { color: var(--text-muted); }
+/* 고른 뒤의 한 줄에서는 이름을 꺾지 않고(줄을 넘긴다), 나란한 가지에서는 낱말에서 꺾는다 — 안 꺾으면 옆 가지를 덮는다. */
+.gd-picks .gd-opt { white-space: nowrap; }
+.gd-br > .gd-opt { word-break: keep-all; }
 .gd-opt { align-self: flex-start; padding: 5px 0 3px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: var(--fs-sm);
   text-align: left; cursor: pointer; }
 .gd-opt:hover { color: var(--accent); }
-.gd-br.on > .gd-opt { color: var(--accent); font-weight: 600; }
 .gd-n { display: flex; align-items: center; scroll-margin-top: 96px; }
 .gd-n.is-sel .gd-n-label, .gd-ask.is-sel .gd-ask-label { color: var(--accent); font-weight: 600; }
 .gd-n.is-dim { opacity: 0.35; }
