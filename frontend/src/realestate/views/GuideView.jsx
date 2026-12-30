@@ -26,8 +26,7 @@ import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, first
  * - 체크·답·고른 거래 유형은 이 브라우저에만 둔다(localStorage). 체크 열쇠는 옛 것(`-v2`)을 그대로 쓴다 — 매매의 결정 칸 id 가
  *   옛 결정 id 그대로다(챙길 것은 일부를 합치거나 뺐다 — 없는 id 는 읽을 때 버린다).
  *
- * CSS 는 `gd-*` 다. 서버를 부르지 않는다. **이 탭만 모서리가 둥글다** — 사용자가 토스 느낌을 요청했다
- * (docs/screens/conventions.md '테마').
+ * CSS 는 `gd-*` 다. 서버를 부르지 않는다. 모양은 다른 탭과 같다(모서리 없이 1px 선) — 칸은 상자가 아니라 줄이다.
  */
 const NOTES = [
   '월세·전세·매매 가운데 하나를 고르면, 집을 구하는 동안 나·중개사·은행·기관이 각각 무엇을 하는지가 위에서 아래로 나옵니다.',
@@ -387,7 +386,7 @@ export default function GuideView() {
   const head = (
     <Card title="집 구하기" hint={NOTES} hintWide>
       <div className="gd-ask-deal">어떤 집을 구하나요?</div>
-      <div className={`gd-seg${tree ? '' : ' is-big'}`} role="group" aria-label="거래 유형">
+      <div className="gd-seg" role="group" aria-label="거래 유형">
         {TREES.map((t) => (
           <button key={t.id} type="button" className={deal === t.id ? 'on' : undefined} aria-pressed={deal === t.id}
                   onClick={() => pick(t.id)}>
