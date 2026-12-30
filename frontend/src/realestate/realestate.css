@@ -611,11 +611,34 @@ p.cx-rental { margin-top: 10px; }
 .gd-tag { padding: 4px 0 2px; font-size: var(--fs-2xs); color: var(--accent); }
 /* 지선 — 본선의 한 지점에서 가로로 나와, 같은 물음의 가지 수만큼 나란히 점선으로 내려간다. 가로선은 마지막 가지의
    머리에서 끝난다(마지막 가지는 위 테두리를 그리지 않는다). */
-.gd-fork { position: relative; display: flex; margin: 8px 0 8px 12px; }
+.gd-fork { position: relative; display: grid; grid-template-columns: repeat(var(--gd-n, 3), minmax(0, 1fr)); margin: 8px 0 8px 12px; }
 .gd-fork::before { content: ''; position: absolute; left: -36px; top: 0; width: 36px; border-top: 2px dashed var(--accent); }
-.gd-br { --gd-in: 16px; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 0 8px 0 var(--gd-in);
+/* 가지가 셋을 넘으면 다음 줄로 — 첫 열의 세로선이 이어져 둘째 줄도 같은 지점에서 나온 것으로 보인다. */
+.gd-br { --gd-in: 16px; min-width: 0; display: flex; flex-direction: column; padding: 0 8px 8px var(--gd-in);
   border-left: 2px dashed var(--accent); border-top: 2px dashed var(--accent); }
-.gd-br:last-child { border-top-color: transparent; }
+.gd-br:last-child, .gd-br:nth-child(3n) { border-top-color: transparent; }
+/* 갈림 질문의 가지 — 머리가 선택지다. 고른 가지는 실선, 고르지 않은 가지는 흐리게(지우지 않는다 — 답을 바꿀 수 있게). */
+/* 갈림 질문의 가지는 늘 한 줄이다 — 줄을 바꾸면 둘째 줄이 다른 지점에서 나온 것으로 읽힌다(선택지는 넷까지, verify_guide).
+   가지 안에 물음이 또 있으면(신축 → 다 지어진 집인가) 고르지 않은 가지는 제 이름만큼만 차지해 고른 가지에 자리를 내준다. */
+.gd-fork.is-few { display: flex; }
+.gd-fork.is-few > .gd-br { flex: 1 1 0; border-top-color: var(--accent); }
+.gd-fork.is-few > .gd-br:last-child { border-top-color: transparent; }
+.gd-fork.is-few > .gd-br.off { flex: 0 1 auto; min-width: 2.4em; }
+.gd-br.off > .gd-opt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* 이름이 글자마다 꺾이지 않게 — 좁은 화면에서 고른 가지가 남은 폭을 못 얻으면 '재/건/축' 으로 선다. */
+.gd-opt { white-space: nowrap; }
+.gd-fork.is-few > .gd-br.on { flex: 1 0 6.5em; }
+.gd-br .gd-fork { margin-left: 4px; }
+.gd-br .gd-fork::before { left: calc(-1 * var(--gd-in) - 6px); width: calc(var(--gd-in) + 6px); }
+.gd-br .gd-br { --gd-in: 8px; padding-right: 2px; }
+.gd-fork.is-few > .gd-br.on { padding-right: 0; }
+.gd-br.on { border-left-style: solid; }
+.gd-br.off { border-left-color: var(--border); }
+.gd-br.off > * { opacity: 0.45; }
+.gd-opt { align-self: flex-start; padding: 5px 0 3px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: var(--fs-sm);
+  text-align: left; cursor: pointer; }
+.gd-opt:hover { color: var(--accent); }
+.gd-br.on > .gd-opt { color: var(--accent); font-weight: 600; }
 .gd-n { display: flex; align-items: center; scroll-margin-top: 96px; }
 .gd-n.is-sel .gd-n-label, .gd-ask.is-sel .gd-ask-label { color: var(--accent); font-weight: 600; }
 .gd-n.is-dim { opacity: 0.35; }
@@ -630,28 +653,20 @@ p.cx-rental { margin-top: 10px; }
 .gd-n-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 0; border: 0; background: none;
   color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .gd-n-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.gd-n-label { font-size: var(--fs-sm); line-height: 1.35; }
+.gd-n-label { font-size: var(--fs-sm); line-height: 1.35; word-break: keep-all; }
 .gd-n.is-done .gd-n-label { color: var(--text-muted); }
 .gd-n-by { font-size: var(--fs-2xs); color: var(--text-muted); }
 .gd-pill { flex: none; padding: 0 5px; border: 1px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); }
 .gd-go { flex: none; color: var(--text-muted); font-size: var(--fs-sm); opacity: 0; }
 .gd-n-open:hover .gd-go, .gd-ask-q:hover .gd-go, .gd-n.is-sel .gd-go, .gd-ask.is-sel .gd-go { opacity: 1; }
 .gd-n-open:hover .gd-n-label, .gd-ask-q:hover { color: var(--accent); }
-/* 갈림 질문 — 선 위의 마름모. 선택지는 이름과, 고르면 무엇이 달라지는지 한 마디. */
+/* 갈림 질문 — 선 위의 마름모. 선택지는 아래로 갈라지는 가지다(위 .gd-br). */
 .gd-ask { margin: 4px 0 8px; scroll-margin-top: 96px; }
 .gd-ask-q { display: flex; align-items: center; width: 100%; min-height: 30px; padding: 0; border: 0; background: none;
   color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
 .gd-ask-label { flex: 1; }
 .gd-dia { flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0 17px 0 calc(-1 * var(--gd-in) - 7px); border: 2px solid var(--accent);
   background: var(--surface-1); transform: rotate(45deg); }
-.gd-opts { display: flex; flex-direction: column; border: 1px solid var(--border); }
-.gd-opt { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 5px 9px; border: 0;
-  background: none; color: inherit; font: inherit; font-size: var(--fs-xs); text-align: left; cursor: pointer; }
-.gd-opt + .gd-opt { border-top: 1px solid var(--border); }
-.gd-opt:hover { color: var(--accent); }
-.gd-opt small { font-size: var(--fs-2xs); color: var(--text-muted); }
-.gd-opt.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.gd-opt.on small { color: inherit; font-weight: 400; }
 .gd-ask-multi { margin-top: 4px; font-size: var(--fs-2xs); color: var(--text-muted); }
 /* 참고 패널 — 넓은 화면에서는 오른쪽에 붙고, 좁으면 같은 내용이 창(shared/Modal)에 들어간다. */
 .gd-panel { flex: 0 0 360px; position: sticky; top: calc(var(--gd-top) + 12px); max-height: calc(100vh - var(--gd-top) - 24px); outline: none; overflow: auto; padding: 18px;

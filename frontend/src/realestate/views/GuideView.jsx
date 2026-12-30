@@ -4,7 +4,7 @@ import Card from '../../shared/Card'
 import ChartLink, { chartDomId } from '../../shared/ChartLink'
 import Hint from '../../shared/Hint'
 import Modal from '../../shared/Modal'
-import { BLOG, KINDS, TREES, WHO, answered, treeOf, visible, withShown } from '../guide/catalog'
+import { BLOG, KINDS, TREES, WHO, answered, effective, treeOf, visible, withShown } from '../guide/catalog'
 import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, firstHomeVerdict } from '../guide/firstHome'
 
 /**
@@ -31,7 +31,7 @@ import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, first
  */
 const NOTES = [
   '월세·전세·매매 가운데 하나를 고르면, 집을 구하는 동안 나·중개사·은행·기관이 각각 무엇을 하는지가 위에서 아래로 나옵니다.',
-  '선택지가 달린 칸은 갈림 질문입니다. 답하면 내 경우에 맞지 않는 칸이 사라집니다. 답하지 않으면 전부 보입니다.',
+  '마름모는 갈림 질문입니다. 아래로 갈라진 가지 가운데 내 경우를 누르면 맞지 않는 칸이 사라집니다. 고르지 않으면 전부 보입니다.',
   "칸을 누르면 참고할 내용이 열립니다. 동그라미를 누르면 체크됩니다 — 중개사·은행 칸은 그쪽에서 해 주거나 서류를 받았을 때 체크하세요. 안 해 주면 요구하세요.",
   '체크와 답은 이 브라우저에만 저장됩니다.',
   '대출 한도·세율·신고 기한 같은 숫자는 정책으로 바뀌어 적지 않았습니다. 원문에서 보세요. 거래마다 순서와 서류가 조금씩 다르니 은행·법무사·중개사가 알려 주는 목록이 먼저입니다.',
@@ -180,9 +180,16 @@ function LinkRow({ l }) {
 
 const whoLabel = (tree, w) => (w.id === 'me' ? tree.me : w.label)
 
-/** 갈림 질문 칸 — 질문, 선택지(이름 + 고르면 무엇이 달라지나). 질문을 누르면 참고 패널이 열린다. */
-function Ask({ n, value, sel, onAnswer, onOpen }) {
+/**
+ * 갈림 질문 — 선 위의 마름모와, 선택지마다 하나씩 한 지점에서 나란히 갈라지는 가지. **가지가 선택지다** — 가지 머리(이름)를
+ * 누르면 고른다. 선택지 표를 따로 두지 않는다: 같은 것을 표와 그림으로 두 번 보이면 그림이 장식이 된다. 그 선택지에만
+ * 매인 칸(`branches`)은 그 가지에 매달린다. 고르면 고른 가지가 실선이 되고 나머지는 흐려진다 — 남겨 둬야 답을 바꿀 수 있다.
+ * 고르면 무엇이 달라지는지(hint)는 가지 머리의 title 과 참고 패널에 있다.
+ * 물음 안의 물음은 **앞 물음을 고르기 전에는 접어 둔다**(`folded`) — 첫 갈림에서 보이는 가지 수를 적게 지킨다.
+ */
+function Ask({ n, value, sel, folded, branches, draw, onAnswer, onOpen }) {
   const on = (v) => (n.ask.multi ? (value || []).includes(v) : value === v)
+  const any = n.ask.multi ? (value || []).length > 0 : value != null
   return (
     <div className={`gd-ask${sel ? ' is-sel' : ''}`} id={chartDomId(n.id)}>
       <button type="button" className="gd-ask-q" onClick={onOpen} aria-expanded={sel}>
@@ -190,15 +197,16 @@ function Ask({ n, value, sel, onAnswer, onOpen }) {
         <span className="gd-ask-label">{n.label}</span>
         <span className="gd-go" aria-hidden="true">›</span>
       </button>
-      <div className="gd-opts" role="group" aria-label={n.label}>
+      {!folded && <div className="gd-fork is-few" role="group" aria-label={n.label}>
         {n.ask.options.map((o) => (
-          <button key={o.v} type="button" className={`gd-opt${on(o.v) ? ' on' : ''}`} aria-pressed={on(o.v)}
-                  onClick={() => onAnswer(n.ask, o.v)}>
-            <span>{o.label}</span>
-            {o.hint && <small>{o.hint}</small>}
-          </button>
+          <div key={o.v} className={`gd-br${on(o.v) ? ' on' : any ? ' off' : ''}`}>
+            <button type="button" className="gd-opt" aria-pressed={on(o.v)} title={o.hint} onClick={() => onAnswer(n.ask, o.v)}>
+              {o.label}
+            </button>
+            {(branches[o.v] || []).map(draw)}
+          </div>
         ))}
-      </div>
+      </div>}
       {n.ask.multi && <div className="gd-ask-multi">여럿 고를 수 있어요</div>}
     </div>
   )
@@ -228,8 +236,24 @@ function Node({ n, done, sel, dim, doneWord, onDone, onOpen }) {
  */
 function Lane({ who, nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone, onOpen, onAnswer }) {
   if (!nodes.length) return <div className={`gd-col is-${who}${state === 'before' ? '' : ' is-rail'}`} />
+  // 갈림 질문 바로 뒤에 오는, 그 물음의 선택지 하나에만 매인 칸은 그 선택지의 가지에 매단다.
+  const hung = new Map()
+  const taken = new Set()
+  nodes.forEach((n, i) => {
+    if (!n.ask) return
+    const by = {}
+    for (let j = i + 1; j < nodes.length; j += 1) {
+      const m = nodes[j]
+      const ks = m.when ? Object.keys(m.when) : []
+      if (ks.length !== 1 || ks[0] !== n.ask.key || m.when[ks[0]].length !== 1) break
+      ;(by[m.when[ks[0]][0]] ||= []).push(m)
+      taken.add(m.id)
+    }
+    hung.set(n.id, by)
+  })
   const groups = []
   for (const n of nodes) {
+    if (taken.has(n.id)) continue
     const tag = n.when && !answered(n.when, ans) ? n.tag : null
     const last = groups[groups.length - 1]
     if (tag && last && last.tag === tag) last.nodes.push(n)
@@ -244,14 +268,16 @@ function Lane({ who, nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone,
     else rows.push(g.tag ? { ask: g.ask, branches: [g] } : g)
   }
   const draw = (n) => (n.ask
-    ? <Ask key={n.id} n={n} value={ans[n.ask.key]} sel={sel === n.id} onAnswer={onAnswer} onOpen={() => onOpen(n.id)} />
+    ? <Ask key={n.id} n={n} value={ans[n.ask.key]} sel={sel === n.id} folded={!answered(n.when, ans)}
+           branches={hung.get(n.id)} draw={(m) => draw(m)}
+           onAnswer={onAnswer} onOpen={() => onOpen(n.id)} />
     : <Node key={n.id} n={n} done={doneSet.has(n.id)} sel={sel === n.id} dim={docOnly && !n.doc} doneWord={doneWord}
             onDone={() => onDone(n.id)} onOpen={() => onOpen(n.id)} />)
   return (
     <div className={`gd-col is-rail is-${who}${state === 'start' ? ' is-start' : ''}`}>
       {rows.map((r) => (r.branches
         ? (
-          <div key={r.branches[0].nodes[0].id} className="gd-fork">
+          <div key={r.branches[0].nodes[0].id} className="gd-fork" style={{ '--gd-n': Math.min(r.branches.length, 3) }}>
             {r.branches.map((g) => (
               <div key={g.nodes[0].id} className="gd-br"><span className="gd-tag">{g.tag}</span>{g.nodes.map(draw)}</div>
             ))}
@@ -358,7 +384,9 @@ export default function GuideView() {
   }, [setDeal])
   const deal = storedDeal
   const tree = TREES.find((t) => t.id === deal)
-  const ans = (tree && allAns[tree.id]) || {}
+  const saved = (tree && allAns[tree.id]) || {}
+  // 감춰진 물음의 답은 '해당 없음' — 물음 안의 물음 때문이다(catalog.effective).
+  const ans = useMemo(() => (tree ? effective(tree, saved) : {}), [tree, saved])
   const nodes = useMemo(() => (tree ? visible(tree, ans) : []), [tree, ans])
   const doneSet = new Set(done)
   const tasks = nodes.filter((n) => !n.ask)
@@ -385,11 +413,11 @@ export default function GuideView() {
   const pick = (id) => { setDeal(id); setSel(null); dropHash() }
   const toggleDone = (id) => setDone(doneSet.has(id) ? done.filter((x) => x !== id) : [...done, id])
   const answer = (ask, v) => {
-    const cur = ans[ask.key]
+    const cur = saved[ask.key]
     const next = ask.multi
       ? ((cur || []).includes(v) ? cur.filter((x) => x !== v) : [...(cur || []), v])
       : (cur === v ? null : v)
-    setAllAns({ ...allAns, [tree.id]: { ...ans, [ask.key]: next } })
+    setAllAns({ ...allAns, [tree.id]: { ...saved, [ask.key]: next } })
   }
   const reset = () => {
     const mine = new Set(tree.nodes.map((n) => n.id))
@@ -415,7 +443,7 @@ export default function GuideView() {
           <button type="button" className={`chip${docOnly ? ' on' : ''}`} aria-pressed={docOnly} onClick={() => setDocOnly(!docOnly)}>
             서류만
           </button>
-          {(nDone > 0 || Object.values(ans).some((a) => (Array.isArray(a) ? a.length : a))) && (
+          {(nDone > 0 || Object.values(saved).some((a) => (Array.isArray(a) ? a.length : a))) && (
             <button type="button" className="linklike" onClick={reset}>처음부터</button>
           )}
           <a className="linklike" href={BLOG} target="_blank" rel="noopener noreferrer">블로그 ↗</a>

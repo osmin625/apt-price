@@ -15,7 +15,7 @@
 3. **갈림** — 물음의 열쇠가 트리 안에서 하나이고 선택지가 2~6개. `when` 은 그 트리의 물음과 선택지만 가리키고, 물음이
    그 칸보다 뒤 단계에 있지 않다(답하기도 전에 가지가 먼저 나온다). `when` 이 있으면 꼬리표가 있다. 어느 칸도 가리키지
    않는 물음은 죽은 물음이다.
-   갈림 질문 칸 자체에는 `when` 을 걸지 않는다.
+   갈림 질문은 제 물음에 매이지 않고, 다른 물음에 매이면(물음 안의 물음) 그 물음이 앞에 있다.
 4. **패널** — 서류 칸(`doc`)이면 서류 목록이 있고, 이럴 땐 이렇게(3줄까지, 갈림 질문에는 2줄 이상), 따져 볼 것(6개까지), 서류, 바깥 자료(종류·제목·낸 곳·
    까닭·https·날짜 꼴), '이 앱에서' 가 정적 사이트에도 있는 탭인지, 블로그 글 주소.
 5. **숫자를 적지 않았나** — '70%', '2억', '200만원', '30일 안에', '2년 안에', '14일까지' 꼴이 없다. 대출 한도·세율·신고 기한은 정책으로 바뀐다
@@ -61,7 +61,7 @@ NUMBER = re.compile(r"\d[\d,.]*\s*(%|퍼센트|억|만\s*원|천만|원|배|㎡|
 NODE_KEYS = {"id", "stage", "who", "by", "label", "one", "doc", "when", "tag", "ask", "guide", "checks", "docs", "links", "see", "post"}
 LABEL_MAX, ONE_MAX, BY_MAX, TAG_MAX = 16, 110, 12, 14
 OPT_LABEL_MAX, OPT_HINT_MAX, GUIDE_MAX = 10, 18, 40
-LANE_MAX = 6  # 한 단계·한 갈래의 칸 수. 넘으면 읽지 않고 넘긴다.
+LANE_MAX = 6  # 한 단계·한 갈래의 칸 수. 넘으면 읽지 않고 넘긴다. 물음 안의 물음에 매인 칸은 안 센다 — 고르기 전에는 접혀 있다.
 # 매매의 옛 결정 id — PR #112~#116 에서 나간 링크(`#buy-guide/<id>`)와 저장된 체크가 이 이름이다.
 BUY_KEPT = ("afford", "loan", "cost", "new-old", "rebuild", "redevelop", "remodel", "location", "unit", "when", "price",
             "precheck", "tenant", "closing", "move")
@@ -147,6 +147,8 @@ def problems(trees: dict[str, dict], tabs: set[str]) -> list[str]:
                     out.append(f"{name}.{n.get('id')}: 갈림 질문 열쇠 {k} 가 겹친다")
                 asks[k] = {o.get("v") for o in a["options"] if isinstance(o, dict)}
                 ask_stage[k] = sids.index(n["stage"]) if n.get("stage") in sids else 0
+        order = {n["ask"].get("key"): i for i, n in enumerate(nodes) if isinstance(n.get("ask"), dict)}
+        inner = {n["ask"].get("key") for n in nodes if isinstance(n.get("ask"), dict) and n.get("when")}
         used: set[str] = set()
         for n in nodes:
             w = f"{name}.{n.get('id') or '?'}"
@@ -184,10 +186,14 @@ def problems(trees: dict[str, dict], tabs: set[str]) -> list[str]:
                 opts = a.get("options") if isinstance(a, dict) else None
                 if n.get("who") != "me":
                     out.append(f"{w}: 갈림 질문은 내 갈래에만 둔다")
-                # 물음이 다른 답에 매이면 그 물음이 사라진 뒤에도 답이 남아 보이지 않는 답이 칸을 감춘다. 제 답에 매이면
-                # 고르는 순간 물음이 사라져 답을 바꿀 길이 없다.
-                if "when" in n:
-                    out.append(f"{w}: 갈림 질문에는 when 을 걸지 않는다")
+                # 제 답에 매이면 고르는 순간 물음이 사라져 답을 바꿀 길이 없다. 다른 물음에 매이는 것(물음 안의 물음)은 된다 —
+                # 감춰진 물음의 답은 화면이 '해당 없음' 으로 본다(catalog.effective). 다만 그 물음이 nodes 에서 앞에 있어야 한다.
+                if isinstance(n.get("when"), dict):
+                    if a.get("key") in n["when"]:
+                        out.append(f"{w}: 갈림 질문이 제 물음에 매였다")
+                    for k in n["when"]:
+                        if k in order and order[k] > order.get(a.get("key"), -1):
+                            out.append(f"{w}: 물음 '{k}' 가 이 물음보다 뒤에 있다(앞 물음이 먼저 와야 한다)")
                 if not isinstance(a, dict) or set(a) != {"key", "multi", "options"} or not isinstance(a.get("multi"), bool) \
                         or not isinstance(opts, list) or not 2 <= len(opts) <= 6:
                     out.append(f"{w}: 갈림 질문 꼴이 다르다(key·multi·options 2~6개)")
@@ -262,7 +268,7 @@ def problems(trees: dict[str, dict], tabs: set[str]) -> list[str]:
             if not any(n.get("stage") == s and n.get("who") == "me" for n in nodes):
                 out.append(f"{name}.{s}: 내 칸이 없다")
             for who in WHO:
-                k = sum(1 for n in nodes if n.get("stage") == s and n.get("who") == who)
+                k = sum(1 for n in nodes if n.get("stage") == s and n.get("who") == who and not (set(n.get("when") or {}) & inner))
                 if k > LANE_MAX:
                     out.append(f"{name}.{s} · {who}: 칸이 {k}개({LANE_MAX}개까지)")
         for who in WHO:
@@ -280,7 +286,7 @@ def problems(trees: dict[str, dict], tabs: set[str]) -> list[str]:
     if "when" in buy.get("cost", {}):
         out.append("buy.cost: 생애최초 판정이 매달린 칸에 when 이 있다")
     for i in WAITING:
-        if i in buy and (buy[i].get("when") or {}).get("type") != [i]:
+        if i in buy and (buy[i].get("when") or {}).get("oldkind") != [i]:
             out.append(f"buy.{i}: 매물 유형 {i} 에 매여 있지 않다")
     return out
 
@@ -353,9 +359,11 @@ def main() -> int:
         dict(node(b[j]), id=f"x-{k}") for k in range(LANE_MAX + 1 - sum(
             1 for n in b[j]["nodes"] if n["stage"] == node(b[j])["stage"] and n["who"] == node(b[j])["who"]))))
     broken("옛 결정 id cost 가 없다", lambda b: b["buy"].update(nodes=[n for n in b["buy"]["nodes"] if n["id"] != "cost"]))
-    broken("매물 유형 rebuild 에 매여 있지 않다", lambda b: node(b["buy"], lambda n: n["id"] == "rebuild").update(when={"type": ["old"]}))
+    broken("매물 유형 rebuild 에 매여 있지 않다", lambda b: node(b["buy"], lambda n: n["id"] == "rebuild").update(when={"oldkind": ["asis"]}))
+    broken("앞 물음이 먼저 와야 한다", lambda b: b["buy"]["nodes"].insert(0, b["buy"]["nodes"].pop(
+        next(i for i, n in enumerate(b["buy"]["nodes"]) if n["id"] == "b-old-kind"))))
     broken("트리 rent 가 없다", lambda b: b.pop("rent"))
-    broken("갈림 질문에는 when 을 걸지 않는다", lambda b: (lambda n: n.update(when={n["ask"]["key"]: [n["ask"]["options"][0]["v"]]}, tag="가"))(node(b[j], lambda n: "ask" in n)))
+    broken("갈림 질문이 제 물음에 매였다", lambda b: (lambda n: n.update(when={n["ask"]["key"]: [n["ask"]["options"][0]["v"]]}, tag="가"))(node(b[j], lambda n: "ask" in n)))
     broken("만나는 날(meet)이 글자가 아니다", lambda b: b[j]["stages"][0].update(meet=True))
     broken("거래 유형 이름과 겹친다", lambda b: node(b[j]).update(id="rent"))
     broken("서류 목록(docs)이 비었다", lambda b: (lambda n: (n.update(doc=True), n.pop("docs", None)))(node(b[j])))

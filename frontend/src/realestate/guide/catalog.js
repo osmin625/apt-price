@@ -73,6 +73,25 @@ export function applies(when, ans) {
 export const checkOf = (c) => (typeof c === 'string' ? { t: c } : c)
 
 /** 지금 답에서 보일 칸 — 칸마다 보일 질문(`shown`)을 붙인다. */
+/**
+ * 화면에 쓰는 답 — 저장된 답에서, **감춰진 물음의 답은 '해당 없음' 으로** 바꾼 것. 물음 안의 물음(신축 → 다 지어진 집인가)이
+ * 있어서다. 구축을 고르면 신축 쪽 물음은 사라지는데, 그 답을 '안 고름' 으로 두면 분양권 칸이 다시 다 보이고(안 고른 물음의
+ * 칸은 감추지 않는다), 예전 답을 그대로 두면 보이지 않는 답이 칸을 감춘다. 물음은 nodes 의 순서대로 본다 — 앞 물음이 먼저다.
+ */
+export const RULED_OUT = '\u0000'
+export function effective(tree, ans) {
+  const eff = {}
+  for (const n of tree.nodes) {
+    if (!n.ask) continue
+    // 선택지에 없는 답은 버린다 — 물음을 고치면(여럿 고르기 → 하나, 선택지 이름 변경) 저장된 옛 답이 칸을 통째로 감춘다.
+    const vs = n.ask.options.map((o) => o.v)
+    const got = ans[n.ask.key]
+    const ok = n.ask.multi ? (Array.isArray(got) ? got.filter((v) => vs.includes(v)) : undefined) : (vs.includes(got) ? got : undefined)
+    eff[n.ask.key] = applies(n.when, eff) ? ok : RULED_OUT
+  }
+  return eff
+}
+
 export function visible(tree, ans) {
   return tree.nodes.filter((n) => applies(n.when, ans)).map((n) => withShown(n, ans))
 }
