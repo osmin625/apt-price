@@ -17,7 +17,7 @@ import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, first
  *
  * - **갈림 질문이 가지를 가른다.** 답하기 전에는 가지가 꼬리표('대출을 쓰면')와 함께 다 보이고, 답하면 맞지 않는 가지가
  *   사라지고 맞는 가지는 줄기에 붙는다. 모르는 사람에게 감추지 않는다(`catalog.applies`).
- * - **갈래는 시작점이 다르다.** 중개사는 집을 보러 다닐 때부터, 은행은 대출 상담부터다. 그 전 단계는 '아직 시작 전' 이다.
+ * - **갈래는 시작점이 다르다.** 중개사는 집을 보러 다닐 때부터, 은행은 대출 상담부터다. 그 전 단계에는 노선이 없다.
  * - **만나는 날은 환승역으로.** 단계에 `meet` 가 있으면 그 단계에 칸이 있는 노선끼리 가로로 잇는다 — 계약일, 잔금·입주일.
  * - **참고 패널의 순서는 어느 칸이든 같다** — 한 줄 요약 → 이럴 땐 이렇게 → 따져 볼 것 → 서류 → 더 읽기. 넓은 화면에서는
  *   오른쪽에 붙어 트리가 계속 보이고, 좁으면 창(`shared/Modal`)으로 뜬다. 칸 안에서 펼치지 않는다 — 세 갈래가 나란히라
@@ -233,7 +233,15 @@ function Lane({ who, nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone,
     const tag = n.when && !answered(n.when, ans) ? n.tag : null
     const last = groups[groups.length - 1]
     if (tag && last && last.tag === tag) last.nodes.push(n)
-    else groups.push({ tag, nodes: [n] })
+    else groups.push({ tag, ask: tag ? Object.keys(n.when).sort().join() : null, nodes: [n] })
+  }
+  // 같은 물음에서 나온 지선이 이어지면 한 지점에서 나란히 갈라진다 — 재건축·재개발·리모델링은 순서가 아니라 갈래다.
+  // 위아래로 쌓으면 재건축 다음에 재개발이 오는 것처럼 읽힌다.
+  const rows = []
+  for (const g of groups) {
+    const last = rows[rows.length - 1]
+    if (g.tag && last?.ask === g.ask) last.branches.push(g)
+    else rows.push(g.tag ? { ask: g.ask, branches: [g] } : g)
   }
   const draw = (n) => (n.ask
     ? <Ask key={n.id} n={n} value={ans[n.ask.key]} sel={sel === n.id} onAnswer={onAnswer} onOpen={() => onOpen(n.id)} />
@@ -241,10 +249,15 @@ function Lane({ who, nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone,
             onDone={() => onDone(n.id)} onOpen={() => onOpen(n.id)} />)
   return (
     <div className={`gd-col is-rail is-${who}${state === 'start' ? ' is-start' : ''}`}>
-      {state === 'start' && <span className="gd-tag">여기서 시작</span>}
-      {groups.map((g) => (g.tag
-        ? <div key={g.nodes[0].id} className="gd-br"><span className="gd-tag">{g.tag}</span>{g.nodes.map(draw)}</div>
-        : g.nodes.map(draw)))}
+      {rows.map((r) => (r.branches
+        ? (
+          <div key={r.branches[0].nodes[0].id} className="gd-fork">
+            {r.branches.map((g) => (
+              <div key={g.nodes[0].id} className="gd-br"><span className="gd-tag">{g.tag}</span>{g.nodes.map(draw)}</div>
+            ))}
+          </div>
+        )
+        : r.nodes.map(draw)))}
     </div>
   )
 }
@@ -412,7 +425,7 @@ export default function GuideView() {
   )
   if (!tree) return head
 
-  // 갈래마다 처음 칸이 나오는 단계 — 그 앞은 '아직 시작 전', 그 단계에는 '여기서 시작'.
+  // 갈래마다 처음 칸이 나오는 단계 — 그 앞에는 노선이 없고, 그 단계에서 노선이 시작한다.
   const first = Object.fromEntries(WHO.map((w) => [w.id, tree.stages.findIndex((s) => nodes.some((n) => n.stage === s.id && n.who === w.id))]))
   const lanes = narrow ? WHO.filter((w) => w.id === lane) : WHO
   const count = (w) => {
@@ -455,7 +468,8 @@ export default function GuideView() {
                   const link = s.meet && lanes.slice(k + 1).some(has)
                   return (
                     <div key={w.id} className={`gd-rail is-${w.id}${run ? ' is-run' : ''}${stop ? ' is-stop' : ''}${link ? ' is-link' : ''}`}>
-                      {k === 0 && <span className="gd-band-text"><b>{i + 1} · {s.label}</b> <span>{s.meet || s.when}</span></span>}
+                      {/* 만나는 날의 '누가 만나나' 는 가로선이 말한다 — 글로 다시 적지 않는다(읽어 주는 쪽에는 title 로 남긴다). */}
+                      {k === 0 && <span className="gd-band-text" title={s.meet || undefined}><b>{i + 1} · {s.label}</b>{!s.meet && <span> {s.when}</span>}</span>}
                     </div>
                   )
                 })}

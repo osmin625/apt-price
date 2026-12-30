@@ -607,11 +607,15 @@ p.cx-rental { margin-top: 10px; }
 .gd-rail.is-stop::before { content: ''; position: absolute; left: -8px; top: calc(50% + 4px); width: 14px; height: 14px; margin-top: -7px; box-sizing: border-box;
   border: 2px solid var(--accent); border-radius: 50%; background: var(--surface-1); z-index: 1; }
 .gd-rail.is-link::after { content: ''; position: absolute; left: 0; right: -22px; top: calc(50% + 4px); border-top: 2px solid var(--accent); }
-.gd-col.is-start { margin-top: 6px; }
-.gd-tag { padding: 2px 0; font-size: var(--fs-2xs); color: var(--accent); }
-/* 지선 — 본선에서 가로로 나와 점선으로 내려간다. */
-.gd-br { position: relative; display: flex; flex-direction: column; margin: 4px 0 6px 10px; padding-left: var(--gd-in); border-left: 2px dashed var(--accent); }
-.gd-br::before { content: ''; position: absolute; left: -34px; top: 9px; width: 32px; border-top: 2px dashed var(--accent); }
+.gd-col.is-start { margin-top: 10px; }
+.gd-tag { padding: 4px 0 2px; font-size: var(--fs-2xs); color: var(--accent); }
+/* 지선 — 본선의 한 지점에서 가로로 나와, 같은 물음의 가지 수만큼 나란히 점선으로 내려간다. 가로선은 마지막 가지의
+   머리에서 끝난다(마지막 가지는 위 테두리를 그리지 않는다). */
+.gd-fork { position: relative; display: flex; margin: 8px 0 8px 12px; }
+.gd-fork::before { content: ''; position: absolute; left: -36px; top: 0; width: 36px; border-top: 2px dashed var(--accent); }
+.gd-br { --gd-in: 16px; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 0 8px 0 var(--gd-in);
+  border-left: 2px dashed var(--accent); border-top: 2px dashed var(--accent); }
+.gd-br:last-child { border-top-color: transparent; }
 .gd-n { display: flex; align-items: center; scroll-margin-top: 96px; }
 .gd-n.is-sel .gd-n-label, .gd-ask.is-sel .gd-ask-label { color: var(--accent); font-weight: 600; }
 .gd-n.is-dim { opacity: 0.35; }
