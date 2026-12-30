@@ -97,6 +97,7 @@ backend/
     seed_demo.py            합성 데이터 — 참값을 심어 생성 (하드코딩 아님)
     validate_model.py       참값 복원 + 커버리지 검증
     cv_model.py             Stage 2 교차검증 — 요인을 넣을지 정하는 자
+    cv_spatial.py           이웃 단지의 잔차를 같은 자로 — 동네 몫 실험(모델에는 없다)
     cv_macro.py             거시 합산 모델(화면에서 걷음) — 같은 백테스트 + DM 검정
     cv_reflect.py           반영 분해 — 이론 시차 판과 같은 달 판을 나란히
     verify_supply_cum.py    거시 '누적 공급'(월별) vs 공급 탭 누적 차이(연별) 대조
