@@ -415,6 +415,27 @@ def check_fresh(rep: Report, today: dt.date) -> None:
                   f"(두 번째부터 나옵니다)")
 
 
+def check_digest(rep: Report, today: dt.date) -> None:
+    """보고서 탭의 주제별 종합 — 읽은 판의 주기가 지났나.
+
+    적재가 아니라 **사람이 판을 열어 읽고 적은 것**이라 저절로 새로워지지 않는다. 화면은 낡은 줄에 스스로 '새 판이
+    나왔을 수 있음' 을 띄우지만, 그것을 고칠 사람은 화면이 아니라 여기서 안다. DB 가 필요 없어 CI 에서도 돈다.
+
+    `[X]` 가 아니라 `[!]` 다 — 남의 보고서가 새 판을 냈다는 이유로 머지 관문이 닫히면 안 된다. 주기(`every`)는 줄마다
+    digest.js 에 있고, 한도는 '판을 낸 달에서 every + 1 달' 이다(+1 은 발표가 몇 주 밀리는 몫).
+    """
+    from scripts.verify_reports import DIGEST, parse_digest, stale_points
+
+    checked, themes = parse_digest(DIGEST.read_text(encoding="utf-8"))
+    old = stale_points(themes, today)
+    total = sum(len(t["points"]) for t in themes)
+    print(f"  보고서 종합        {checked} 에 읽음 · {total}줄 가운데 판 주기가 지난 줄 {len(old)}개")
+    if old:
+        names = ", ".join(sorted({f"{p['report']}({p['edition']})" for p in old}))
+        rep.add("!", "신선도", f"보고서 종합의 {len(old)}줄이 판 주기를 넘겼습니다 — {names}. 새 판을 열어 읽고 "
+                             f"frontend/src/stock/reports/digest.js 를 고칩니다(docs/stock/reports.md '주제별 종합')")
+
+
 # ──────────────────────────────────────────────────────────
 # 3) 군살 — 뺀 기능의 잔재는 쌓이고, 이름이 겹치면 멀쩡한 것을 망가뜨린다
 # ──────────────────────────────────────────────────────────
@@ -607,6 +628,7 @@ def main() -> int:
             print("\n== 신선도 ==\n  건너뜀 (--no-db) — 적재일은 DB 에 있다")
         else:
             check_fresh(rep, today)
+        check_digest(rep, today)
     if "군살" in want:
         check_cruft(rep)
 
