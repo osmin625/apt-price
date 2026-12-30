@@ -16,6 +16,7 @@
 | | 그 화면이 왜 그렇게 됐는지 찾는다 | [screens/ui-log.md](../../../docs/screens/ui-log.md) |
 | `model/` 추정 | 모델에 요인을 더하거나 뺀다 | [model/factors.md](../../../docs/model/factors.md) |
 | | 추정 방법·수식을 건드린다 | [model/method.md](../../../docs/model/method.md) |
+| | 호재·악재(예정 노선·정비사업·규제 지정)를 요인으로 넣을지 정한다 | [model/catalysts.md](../../../docs/model/catalysts.md) |
 | | 이웃 단지의 잔차(동네 몫)를 예측에 더할지 정한다 | [model/neighbors.md](../../../docs/model/neighbors.md) |
 | `data/` 출처 | 데이터를 채우거나 지역을 넓힌다 | [data/pipeline.md](../../../docs/data/pipeline.md) |
 | | 공표 통계(한국부동산원·한국은행)를 건드린다 | [data/reb.md](../../../docs/data/reb.md) |
