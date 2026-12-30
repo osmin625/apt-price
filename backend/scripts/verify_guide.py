@@ -1,12 +1,13 @@
-"""집 구하기 탭(`frontend/src/realestate/guide/catalog.js`) — 결정·확인 질문·링크 목록이 온전한지.
+"""집 구하기 탭(`frontend/src/realestate/guide/catalog.js`) — 단계·결정·확인 질문·챙길 것·링크 목록이 온전한지.
 
 ## 왜
 
-결정 열다섯 개와 확인 질문 일흔 개 남짓, 바깥 자료 쉰 개 남짓을 손으로 적었다. 틀려도 화면은 멀쩡히 뜬다 — 묶음 id 를
-잘못 적은 결정은 어느 묶음에도 안 그려지고 조용히 빠지고, 매물 유형을 잘못 적은 질문은 '내 상황' 에 답하는 순간 영영
+결정 열다섯 개와 확인 질문 일흔 개 남짓, 챙길 것 예순 개 남짓, 바깥 자료 쉰 개 남짓을 손으로 적었다. 틀려도 화면은 멀쩡히
+뜬다 — 단계 id 를 잘못 적은 결정·챙길 것은 어느 단계에도 안 그려지고 조용히 빠지고, 주체를 잘못 적은 챙길 것은 어느
+갈래에도 안 그려지고, 매물 유형을 잘못 적은 질문은 '내 상황' 에 답하는 순간 영영
 사라지고, 정적 사이트에 없는 탭으로 '이 앱에서' 를 걸면 누른 사람만 빈 화면을 본다. 그래서
 
-1. **목록** — 결정 id 가 하나씩이고 묶음이 GROUPS 가운데 하나, 제목·한 줄이 있다. 블로그 글(`post`)은 비었거나 블로그
+1. **목록** — 결정 id 가 하나씩이고 단계가 STAGES 가운데 하나, 제목·한 줄이 있다. 블로그 글(`post`)은 비었거나 블로그
    주소다. 글이 없는 결정은 임시 자료가 3~5개이고, 자료마다 종류(KINDS)·제목·낸 곳·고른 까닭·https 주소가 있다. 날짜는
    'YYYY-MM'.
    확인 질문(`checks`)은 3~6개이고, 질문·결정의 `when` 은 '내 상황' 의 열쇠(결정은 type, 질문은 type·horizon)만 쓰며
@@ -15,11 +16,14 @@
 3. **숫자를 적지 않았나** — 한 줄·확인 질문·고른 까닭에 '70%', '2억', '200만원' 꼴이 없다. 대출 한도·세율·감면액은 정책으로 바뀐다
    (catalog.js 머리 주석). 자료 제목은 원문 그대로라 보지 않는다. 생애최초 판정의 선은 `guide/firstHome.js` 한 곳에만
    둔다 — 거기에 조문·확인한 날·기한이 있는지 본다.
-4. **걸리는 것까지** — 묶음·종류·주소·이어 보기·숫자·질문 수·매물 유형을 틀린 목록을 넣으면 실제로 걸리고, 멀쩡한 목록은
+4. **챙길 것** — id 가 하나씩이고 결정 id 와도 안 겹친다(체크를 같은 열쇠에 저장한다). 단계는 STAGES, 주체는 WHO 가운데
+   하나다. 기관·은행의 것은 어디인지(`by`)가 있다. 단계마다 내가 챙길 것이 하나는 있고, 한 단계·한 주체에 여섯 줄을 넘지
+   않는다 — 넘으면 옛 할 일 120줄로 돌아가는 중이다. 정책 숫자가 없다. `when` 은 결정과 같은 규칙이다.
+5. **걸리는 것까지** — 묶음·종류·주소·이어 보기·숫자·질문 수·매물 유형을 틀린 목록을 넣으면 실제로 걸리고, 멀쩡한 목록은
    안 걸린다.
 
 링크가 살아 있는지는 여기서 보지 않는다 — 바깥 사이트에 기대면 CI 가 남의 서버 사정으로 깨진다.
-`scripts/probe_guide_links.py` 를 손으로 돌린다(docs/screens/design.md '집 구하기는 결정 체크리스트다').
+`scripts/probe_guide_links.py` 를 손으로 돌린다(docs/screens/design.md '집 구하기는 타임라인이다').
 """
 
 from __future__ import annotations
@@ -78,15 +82,31 @@ def _checks(head: str) -> list[dict]:
     return out
 
 
+def parse_tasks(src: str) -> tuple[list[str], list[dict]]:
+    """(주체 id, 챙길 것들) — 챙길 것은 한 줄에 하나다. 주석 줄은 건너뛴다."""
+    who = re.findall(r"\{ id: '([a-z-]+)', label:", re.search(r"export const WHO = \[(.*?)\n\]", src, re.S).group(1))
+    body = re.search(r"export const TASKS = \[(.*?)\n\]", src, re.S).group(1)
+    out = []
+    for line in body.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        t = {f: _str(line, f) for f in ("id", "stage", "who", "t", "by")}
+        t["doc"] = bool(re.search(r"\bdoc: true\b", line))
+        t["when"] = _when(line)
+        out.append(t)
+    return who, out
+
+
 def parse(src: str) -> tuple[list[str], list[str], list[dict]]:
-    """(묶음 id, 종류 id, 결정들) — node 없이(CI 백엔드 칸)도 돌게 소스에서 읽는다. 결정은 `  {` 로 시작해 `  },` 로 끝난다."""
-    groups = re.findall(r"\{ id: '([a-z-]+)', label:", re.search(r"export const GROUPS = \[(.*?)\n\]", src, re.S).group(1))
+    """(단계 id, 종류 id, 결정들) — node 없이(CI 백엔드 칸)도 돌게 소스에서 읽는다. 결정은 `  {` 로 시작해 `  },` 로 끝난다."""
+    groups = re.findall(r"\{ id: '([a-z-]+)', label:", re.search(r"export const STAGES = \[(.*?)\n\]", src, re.S).group(1))
     kinds = re.findall(r"(\w+): '", re.search(r"export const KINDS = \{(.*?)\}", src, re.S).group(1))
     body = re.search(r"export const DECISIONS = \[(.*?)\n\]", src, re.S).group(1)
     out = []
     for block in re.findall(r"\n  \{\n(.*?)\n  \},", body, re.S):
         head, _, links = block.partition("links: [")
-        d = {f: _str(head, f) for f in ("id", "group", "title", "one")}
+        d = {f: _str(head, f) for f in ("id", "stage", "title", "one")}
         post = re.search(r"\bpost: (null|'[^']*')", head)
         d["post"] = None if not post or post.group(1) == "null" else post.group(1).strip("'")
         see = re.search(r"see: \[(.*?)\]", head, re.S)
@@ -121,8 +141,8 @@ def problems(decisions: list[dict], groups: list[str], kinds: list[str], tabs: s
     out += [f"id 겹침 {i}" for i in sorted({i for i in ids if ids.count(i) > 1})]
     for d in decisions:
         i = d.get("id") or "?"
-        if d.get("group") not in groups:
-            out.append(f"{i}: 묶음 {d.get('group')} 이 GROUPS 에 없다")
+        if d.get("stage") not in groups:
+            out.append(f"{i}: 단계 {d.get('stage')} 가 STAGES 에 없다")
         for f in ("title", "one"):
             if not d.get(f):
                 out.append(f"{i}: {f} 가 비었다")
@@ -168,6 +188,41 @@ def problems(decisions: list[dict], groups: list[str], kinds: list[str], tabs: s
     return out
 
 
+LANE_MAX = 6  # 한 단계·한 주체의 줄 수. 넘으면 읽지 않고 넘긴다 — 처음의 할 일 120줄이 그랬다.
+
+
+def task_problems(tasks: list[dict], stages: list[str], who: list[str], decision_ids: list[str], type_vs: list[str]) -> list[str]:
+    out = []
+    ids = [t.get("id") for t in tasks]
+    out += [f"챙길 것 id 겹침 {i}" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    out += [f"챙길 것 id {i} 가 결정 id 와 겹친다" for i in sorted(set(ids) & set(decision_ids))]
+    for t in tasks:
+        i = t.get("id") or "?"
+        if t.get("stage") not in stages:
+            out.append(f"{i}: 단계 {t.get('stage')} 가 STAGES 에 없다")
+        if t.get("who") not in who:
+            out.append(f"{i}: 주체 {t.get('who')} 가 WHO 에 없다")
+        if not t.get("t"):
+            out.append(f"{i}: 한 줄이 비었다")
+        elif NUMBER.search(t["t"]):
+            out.append(f"{i}: 챙길 것에 정책 숫자 '{NUMBER.search(t['t']).group(0)}'")
+        if t.get("who") == "inst" and not t.get("by"):
+            out.append(f"{i}: 기관·은행의 것인데 어디인지(by)가 없다")
+        for k, v in t.get("when", {}).items():
+            if k not in ("type", "horizon"):
+                out.append(f"{i}: when 열쇠 {k} 가 '내 상황' 에 없다")
+            elif k == "type" and (not v or set(v) - set(type_vs)):
+                out.append(f"{i}: 매물 유형 {v} 이 TYPES 에 없다")
+    for s in stages:
+        if not any(t.get("stage") == s and t.get("who") == "me" for t in tasks):
+            out.append(f"단계 {s}: 내가 챙길 것이 없다")
+        for w in who:
+            n = sum(1 for t in tasks if t.get("stage") == s and t.get("who") == w)
+            if n > LANE_MAX:
+                out.append(f"단계 {s} · {w}: 챙길 것이 {n}줄({LANE_MAX}줄까지)")
+    return out
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     src = CATALOG.read_text(encoding="utf-8")
@@ -178,7 +233,7 @@ def main() -> int:
     n_checks = sum(len(d["checks"]) for d in decisions)
 
     print("1·2·3. 목록 · 이 앱에서 · 숫자")
-    check(len(decisions) >= 10 and len(groups) == 4, f"결정 {len(decisions)}개 · 묶음 {groups} · 질문 {n_checks}개 · 자료 {n_links}개")
+    check(len(decisions) >= 10 and len(groups) >= 5, f"결정 {len(decisions)}개 · 단계 {groups} · 질문 {n_checks}개 · 자료 {n_links}개")
     check(n_checks >= 3 * len(decisions) and any(c["when"] for d in decisions for c in d["checks"]),
           f"확인 질문을 읽었다 — 조건 붙은 것 {sum(1 for d in decisions for c in d['checks'] if c['when'])}개")
     check({"new", "old", "rebuild", "redevelop", "remodel"} <= set(type_vs), f"매물 유형 {type_vs}")
@@ -195,9 +250,44 @@ def main() -> int:
           f"생애최초 판정에 조문·확인한 날·기한 — {law and law.group(1)} · "
           f"{dates['checked'] and dates['checked'].group(1)} 확인 · {dates['until'] and dates['until'].group(1)} 까지")
 
-    print("4. 걸리는 것까지")
+    print("4. 챙길 것")
+    who, tasks = parse_tasks(src)
+    n_lines = sum(1 for ln in re.search(r"export const TASKS = \[(.*?)\n\]", src, re.S).group(1).splitlines()
+                  if ln.strip().startswith("{"))
+    check(set(who) == {"me", "agent", "inst"}, f"주체 {who}")
+    check(len(tasks) == n_lines and len(tasks) >= 3 * len(groups) and all(t["id"] and t["t"] for t in tasks),
+          f"챙길 것 {len(tasks)}줄을 다 읽었다 — 서류 {sum(t['doc'] for t in tasks)} · "
+          + " · ".join(f"{w} {sum(t['who'] == w for t in tasks)}" for w in who))
+    check(all(any(t["who"] == w for t in tasks) for w in who) and any(t["doc"] for t in tasks) and any(t["when"] for t in tasks),
+          "주체 셋에 다 있고, 서류와 '내 상황' 에 매인 것이 있다")
+    d_ids = [d["id"] for d in decisions]
+    tp = task_problems(tasks, groups, who, d_ids, type_vs)
+    check(not tp, f"챙길 것이 온전하다 {tp[:5]}")
+
+    print("5. 걸리는 것까지")
+    tbad = copy.deepcopy(tasks)
+    me = [k for k, t in enumerate(tbad) if t["who"] == "me"]
+    inst = [k for k, t in enumerate(tbad) if t["who"] == "inst"]
+    tbad[me[0]]["id"] = tbad[me[1]]["id"]            # id 겹침
+    tbad[me[2]]["id"] = d_ids[0]                      # 결정 id 와 겹침
+    tbad[me[3]]["who"] = "seller"                     # 없는 주체
+    tbad[me[4]]["t"] = "계약금 10% 를 보낸다"           # 정책 숫자
+    tbad[inst[0]]["by"] = None                        # 어디인지 없음
+    tbad[inst[1]]["when"] = {"type": ["castle"]}      # 없는 매물 유형
+    tbad[inst[2]]["stage"] = "nope"                   # 없는 단계
+    got = len(task_problems(tbad, groups, who, d_ids, type_vs)) - len(tp)
+    check(got == 7, f"일곱 군데를 틀린 챙길 것에 {got}건이 더 걸린다")
+    last = groups[-1]
+    lost = [t for t in tasks if not (t["stage"] == last and t["who"] == "me")]
+    check(len(task_problems(lost, groups, who, d_ids, type_vs)) - len(tp) == 1, "한 단계에서 내가 챙길 것을 다 빼면 걸린다")
+    fat = tasks + [dict(tasks[me[0]], id=f"x-{k}") for k in range(LANE_MAX)]
+    check(len(task_problems(fat, groups, who, d_ids, type_vs)) - len(tp) == 1, f"한 갈래가 {LANE_MAX}줄을 넘으면 걸린다")
+    fine = copy.deepcopy(tasks)
+    fine[me[0]]["t"] = "두세 곳에서 견적을 받는다"
+    check(len(task_problems(fine, groups, who, d_ids, type_vs)) == len(tp), "셈 숫자가 없는 멀쩡한 줄은 안 걸린다")
+
     bad = copy.deepcopy(decisions)
-    bad[0]["group"] = "nope"
+    bad[0]["stage"] = "nope"
     bad[1]["links"][0]["url"] = "http://example.com"
     bad[2]["links"][0]["kind"] = "podcast"
     bad[3]["see"] = ["map"]

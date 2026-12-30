@@ -1,6 +1,14 @@
 /**
- * 집 구하기 탭의 목록 — 집을 살 때의 굵직한 결정을 체크리스트로 두고, 결정마다 확인 질문과 그 결정을 돕는 글을 단다
- * (2026-12-02·12-05 grill, docs/screens/design.md '집 구하기는 결정 체크리스트다').
+ * 집 구하기 탭의 목록 — 집을 사는 과정을 **단계(타임라인)**로 두고, 단계마다 '배우고 정할 것'(결정)과 '챙길 것'(누가
+ * 챙기나로 나눈 할 일·서류)을 단다(2026-12-02·12-05 grill, 12-30 타임라인, docs/screens/design.md '집 구하기는 타임라인이다').
+ *
+ * **단계가 뼈대다.** 결정(`DECISIONS`)과 챙길 것(`TASKS`)은 둘 다 `stage` 로 단계에 매인다. 결정은 배우고 따져서 정하는
+ * 것(확인 질문·글), 챙길 것은 그 단계에 실제로 하거나 받아야 하는 것이다. 챙길 것은 **누가**(`who`: 나·중개사·기관·은행)로
+ * 가른다 — 중개사와 기관이 해 줘야 하는 일을 모르면 안 해 줘도 모르고 지나간다. 서류는 따로 목록을 두지 않고 `doc: true`
+ * 로 표시한다 — 서류는 '누가 언제 떼나' 가 전부라 단계·주체에 붙어 있어야 읽힌다.
+ *
+ * **챙길 것은 짧게, 결정의 질문과 겹치지 않게.** 처음(2026-11)의 할 일 120여 줄은 결정을 묻었다. 그래서 따져 볼 것은
+ * 결정의 `checks` 에 두고, 여기에는 행동과 서류만 한 줄씩 둔다. 단계·주체마다 여섯 줄을 넘기지 않는다(`verify_guide`).
  *
  * **체크는 결정에, 질문은 읽기만.** 확인 질문(`checks`)은 '이 결정을 내렸다면 이것들을 따져 봤어야 한다' 는 목록이다 —
  * 질문마다 체크하게 하면 120줄짜리 옛 할 일 목록으로 돌아간다. 질문은 옛 할 일(PR #112 이전의 git 기록, 사용자의 매수
@@ -22,29 +30,48 @@
  * 온전한지(묶음·종류·https·이어 보기 탭)는 `scripts/verify_guide.py` 가 본다.
  *
  * 한 결정의 꼴:
- *   id · group        id 는 탭 안에서 하나 — 카드 링크(`#buy-guide/<id>`)가 된다
+ *   id · stage        id 는 탭 안에서 하나 — 카드 링크(`#buy-guide/<id>`)가 된다. 단계 안의 순서는 적힌 순서다
  *   title · one       결정(질문 꼴) · 무엇을 정하는지 한 줄
  *   when              '내 상황' 에 매인 결정이면 { type: [..] } — 답하지 않았으면 보인다(아래 `applies`)
  *   checks            확인 질문 3~6개. 문자열, 또는 '내 상황' 에 매인 것은 { t, when }
  *   post              블로그 글 주소. 없으면 null — 화면이 '글 준비 중' 과 임시 자료를 보인다
  *   see               이 앱의 탭으로 이어지면 [{ href: '#탭' 또는 '#탭/그림', label }]
  *   links             [{ kind: official|post|video, title, by, url, why, when? }] — 임시 바깥 자료 3~5개
+ *
+ * 챙길 것 하나의 꼴(한 줄에 하나 — `verify_guide` 가 줄 단위로 읽는다):
+ *   id · stage · who  id 는 결정 id 와도 겹치지 않는다(체크 저장 열쇠). who 는 WHO 가운데 하나
+ *   t                 한 줄. 나의 것은 '~한다', 중개사·기관의 것은 그쪽이 해 주는 일('~해 준다')
+ *   doc               서류면 true — 화면이 '서류' 배지를 붙이고 '서류만' 으로 거른다
+ *   by                기관·은행 가운데 어디인지(은행·법무사·지자체 …). who 가 inst 면 반드시 적는다
+ *   when              '내 상황' 에 매인 것이면 결정과 같은 꼴
  */
 export const BLOG = 'https://osmin625.github.io/'
 
-export const GROUPS = [
-  { id: 'budget', label: '예산·대출' },
-  { id: 'type', label: '매물 유형·입지' },
-  { id: 'timing', label: '사는 시점' },
-  { id: 'contract', label: '계약·잔금 위험' },
+// 단계 — 겪는 순서대로. `when` 은 그 단계가 언제인지 한 마디(달 수 같은 숫자는 적지 않는다 — 사람마다 다르다).
+export const STAGES = [
+  { id: 'prep', label: '예산 세우기', when: '집을 보러 다니기 전' },
+  { id: 'criteria', label: '무엇을 살지 정하기', when: '지역과 유형을 좁힐 때' },
+  { id: 'visit', label: '매물 보기', when: '중개사무소를 다닐 때' },
+  { id: 'precheck', label: '계약 전 확인', when: '가계약금을 보내기 전' },
+  { id: 'contract', label: '계약', when: '계약서를 쓰는 날' },
+  { id: 'between', label: '대출·잔금 준비', when: '계약 뒤부터 잔금 전까지' },
+  { id: 'closing', label: '잔금·등기', when: '잔금을 치르는 날' },
+  { id: 'move', label: '입주', when: '잔금 뒤' },
+]
+
+// 누가 챙기나. 법무사는 은행이 붙여 주거나 내가 고르지만 일의 성격(등기·세금 신고 대행)이 기관 쪽이라 inst 에 둔다.
+// 매도인 쪽 서류는 중개사가 챙기게 하는 것이라 agent 에 둔다.
+export const WHO = [
+  { id: 'me', label: '내가', done: '했다' },
+  { id: 'agent', label: '중개사가', done: '받았다' },
+  { id: 'inst', label: '기관·은행이', done: '받았다' },
 ]
 
 export const KINDS = { official: '공식', post: '글', video: '영상' }
 
 export const DECISIONS = [
-  // ── 예산·대출 ───────────────────────────────────────────
   {
-    id: 'afford', group: 'budget',
+    id: 'afford', stage: 'prep',
     title: '얼마까지 살 수 있나',
     one: '집값 상한은 내 돈과 빌릴 수 있는 돈의 합이다. 은행은 집값 대비 비율(LTV)과 소득 대비 한 해 상환액(DSR)을 함께 보고 작은 쪽까지 빌려준다.',
     post: null,
@@ -75,7 +102,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'loan', group: 'budget',
+    id: 'loan', stage: 'prep',
     title: '어떤 대출을 쓰나',
     one: '조건이 맞으면 정책 대출(디딤돌·보금자리론)이 먼저고, 아니면 은행 주택담보대출이다. 고정·변동 금리와 갚는 방식도 이때 정한다.',
     post: null,
@@ -107,7 +134,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'cost', group: 'budget',
+    id: 'cost', stage: 'prep',
     title: '사는 데 드는 돈',
     one: '집값 말고도 취득세·중개보수·등기 비용·이사비가 든다. 생애 처음 사는 집이면 취득세 감면을 받을 수 있다.',
     post: null,
@@ -144,9 +171,8 @@ export const DECISIONS = [
     ],
   },
 
-  // ── 매물 유형·입지 ──────────────────────────────────────
   {
-    id: 'new-old', group: 'type',
+    id: 'new-old', stage: 'criteria',
     title: '신축·구축·분양권 가운데 무엇을',
     one: '지어진 집을 사면 바로 들어가고, 분양권·입주권은 몇 년 뒤의 새 집을 지금 값으로 산다. 세금과 대출이 다르게 붙는다.',
     post: null,
@@ -178,7 +204,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'rebuild', group: 'type',
+    id: 'rebuild', stage: 'criteria',
     title: '재건축 아파트를 살까',
     one: '낡은 아파트를 소유자들이 조합을 만들어 허물고 다시 짓는다. 몇 단계 인가를 거치는 동안 시간·분담금·조합원 자격이 위험이다.',
     post: null,
@@ -216,7 +242,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'redevelop', group: 'type',
+    id: 'redevelop', stage: 'criteria',
     title: '재개발 구역의 집을 살까',
     one: '낡은 주택가를 도로·상하수도까지 새로 깔아 아파트 단지로 바꾼다. 재건축보다 공공성이 커 절차가 길고, 무엇을 사야 새 집을 받는지가 까다롭다.',
     post: null,
@@ -253,7 +279,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'remodel', group: 'type',
+    id: 'remodel', stage: 'criteria',
     title: '리모델링 단지를 살까',
     one: '허물지 않고 뼈대를 남긴 채 늘리거나 고친다. 재건축보다 연한·동의 문턱이 낮지만 늘릴 수 있는 세대가 적어 사업성이 다르다.',
     post: null,
@@ -285,7 +311,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'location', group: 'type',
+    id: 'location', stage: 'criteria',
     title: '입지를 무엇으로 저울질하나',
     one: '출퇴근·교통·학군·생활 편의 가운데 나에게 무엇이 먼저인지 정하고, 그 기준으로 후보 지역을 좁힌다.',
     post: null,
@@ -316,7 +342,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'unit', group: 'type',
+    id: 'unit', stage: 'visit',
     title: '단지·평형·층·향을 고르고 임장하기',
     one: '같은 지역 안에서 단지 규모·관리 상태·평면·층·향이 값과 살기 편함을 가른다. 서류로 걸러 두고 현장에서 확인한다.',
     post: null,
@@ -348,9 +374,8 @@ export const DECISIONS = [
     ],
   },
 
-  // ── 사는 시점 ───────────────────────────────────────────
   {
-    id: 'when', group: 'timing',
+    id: 'when', stage: 'criteria',
     title: '지금 살까 기다릴까',
     one: '금리·입주 물량·거래량 같은 흐름이 지금 어디쯤인지 본다. 시점을 맞히기보다, 그 흐름이 내 대출과 입주 시기에 무엇을 뜻하는지를 본다.',
     post: null,
@@ -383,7 +408,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'price', group: 'timing',
+    id: 'price', stage: 'visit',
     title: '이 값이 적정한가',
     one: '같은 단지·같은 평형의 최근 실거래와 견주고, 층·향·시점을 맞춰 본다. 호가는 파는 사람의 희망이지 시세가 아니다.',
     post: null,
@@ -416,9 +441,8 @@ export const DECISIONS = [
     ],
   },
 
-  // ── 계약·잔금 위험 ──────────────────────────────────────
   {
-    id: 'precheck', group: 'contract',
+    id: 'precheck', stage: 'precheck',
     title: '계약 전에 무엇을 확인하나',
     one: '등기부로 진짜 주인·근저당·가압류를, 건축물대장으로 면적·위반 여부를, 토지거래허가구역인지를 계약금 넣기 전에 본다.',
     post: null,
@@ -454,7 +478,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'tenant', group: 'contract',
+    id: 'tenant', stage: 'contract',
     title: '세입자가 있는 집과 계약서 특약',
     one: '세입자가 있으면 보증금과 임대인 지위가 같이 넘어오고, 갱신요구권 때문에 들어갈 날이 밀릴 수 있다. 약속은 특약으로 적는다.',
     post: null,
@@ -463,7 +487,7 @@ export const DECISIONS = [
       '내보낸다면 퇴거 날짜와 보증금 정산을, 그대로 둔다면 넘겨받는 보증금을 계약서에 적었나',
       '특약 — 잔금일까지 권리 상태 유지, 숨은 하자 보수, 대출이 안 될 때의 처리',
       '가계약금 전에 핵심 조건을 문자로 남기고, 계약금은 등기부 소유자 명의 계좌로만 보내나',
-      '세입자를 그대로 두면 생애최초 감면이 추징될 수 있다 — 아래 \'사고팔 때 드는 돈\' 의 판정',
+      '세입자를 그대로 두면 생애최초 감면이 추징될 수 있다 — \'사는 데 드는 돈\' 의 판정',
     ],
     see: [],
     links: [
@@ -485,7 +509,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'closing', group: 'contract',
+    id: 'closing', stage: 'closing',
     title: '잔금·등기·입주',
     one: '잔금날 대출이 실행되고 소유권 이전 등기를 낸다. 거래 신고와 전입 신고에는 기한이 있다.',
     post: null,
@@ -516,7 +540,7 @@ export const DECISIONS = [
     ],
   },
   {
-    id: 'move', group: 'contract',
+    id: 'move', stage: 'move',
     title: '이사·입주 준비',
     one: '잔금 뒤에도 기한이 붙은 일이 있다. 놓치면 과태료나 감면 추징으로 이어지는 것을 먼저 챙긴다.',
     post: null,
@@ -546,6 +570,80 @@ export const DECISIONS = [
       },
     ],
   },
+]
+
+export const TASKS = [
+  // ── 예산 세우기 ──
+  { id: 'p-cash', stage: 'prep', who: 'me', t: '쓸 수 있는 현금과 그 돈이 손에 들어오는 날짜를 적는다 — 예금 만기, 지금 집 보증금' },
+  { id: 'p-income', stage: 'prep', who: 'me', doc: true, t: '소득·재직 증빙을 뗀다 — 원천징수영수증이나 소득금액증명원, 재직증명서. 대출 상담에 쓴다' },
+  { id: 'p-history', stage: 'prep', who: 'me', t: '나와 가족이 집을 가진 적이 있는지 정리한다 — 정책 대출과 감면 자격이 여기서 갈린다' },
+  { id: 'p-bank', stage: 'prep', who: 'inst', by: '은행', t: '상담에서 예상 한도와 금리를 알려 준다 — 두세 곳에서 받아 견준다' },
+  { id: 'p-policy', stage: 'prep', who: 'inst', by: '주택도시기금·주택금융공사', t: '정책 대출 자격을 누리집에서 미리 조회하게 해 준다' },
+  // ── 무엇을 살지 정하기 ──
+  { id: 'c-priority', stage: 'criteria', who: 'me', t: '출퇴근·학군·예산 가운데 무엇이 먼저인지 같이 살 사람과 맞춘다' },
+  { id: 'c-short', stage: 'criteria', who: 'me', t: '후보 지역과 단지를 몇 곳으로 좁혀 적는다' },
+  { id: 'c-stage', stage: 'criteria', who: 'inst', by: '구청·조합', t: '정비사업이면 — 지금 단계와 조합원 자격을 답해 준다. 중개사 말만 듣지 않는다', when: { type: ['rebuild', 'redevelop', 'remodel'] } },
+  // ── 매물 보기 ──
+  { id: 'v-office', stage: 'visit', who: 'me', t: '중개사무소가 등록된 곳인지, 설명하는 사람이 공인중개사 본인인지 확인한다' },
+  { id: 'v-note', stage: 'visit', who: 'me', t: '집을 볼 때 사진을 찍고 하자를 적는다 — 누수·결로·수압·샷시' },
+  { id: 'v-mgmt', stage: 'visit', who: 'me', t: '관리사무소에서 관리비·주차·장기수선 계획을 묻는다' },
+  { id: 'v-papers', stage: 'visit', who: 'agent', doc: true, t: '보여 주는 매물의 등기부와 건축물대장을 먼저 떼어 보여 준다' },
+  { id: 'v-seller', stage: 'visit', who: 'agent', t: '매도 사유·입주 가능일·세입자 유무를 매도인에게 확인해 알려 준다' },
+  { id: 'v-comps', stage: 'visit', who: 'agent', t: '같은 단지의 최근 실거래와 다른 매물을 견줘 준다' },
+  // ── 계약 전 확인 ──
+  { id: 'k-reg', stage: 'precheck', who: 'me', doc: true, t: '등기사항증명서를 내가 직접 다시 뗀다 — 중개사가 준 것과 발급 날짜·내용을 대조한다' },
+  { id: 'k-bldg', stage: 'precheck', who: 'me', doc: true, t: '건축물대장과 토지이용계획을 열람한다' },
+  { id: 'k-loan', stage: 'precheck', who: 'me', t: '은행에 이 집 주소로 대출이 되는지, 한도가 얼마인지 다시 묻는다' },
+  { id: 'k-terms', stage: 'precheck', who: 'me', t: '값·계약금·잔금일·특약을 문자로 합의하고 나서 가계약금을 보낸다' },
+  { id: 'k-explain', stage: 'precheck', who: 'agent', doc: true, t: '중개대상물 확인·설명서 초안을 계약일 전에 보내 준다 — 권리관계·시설 상태·관리비' },
+  { id: 'k-id', stage: 'precheck', who: 'agent', t: '매도인이 등기부 소유자 본인인지 신분증으로 확인한다 — 대리인이면 위임장과 인감증명서' },
+  { id: 'k-tenant', stage: 'precheck', who: 'agent', t: '세입자가 있으면 — 임대차 계약서·보증금·만기·갱신요구권을 썼는지 확인해 준다' },
+  { id: 'k-permit', stage: 'precheck', who: 'agent', t: '토지거래허가구역인지와 그때의 순서를 알려 준다' },
+  { id: 'k-value', stage: 'precheck', who: 'inst', by: '은행', t: '대출에 쓰는 시세와 그 집으로 빌릴 수 있는 금액을 알려 준다' },
+  { id: 'k-gov', stage: 'precheck', who: 'inst', by: '지자체', t: '허가구역이면 — 토지거래허가를 내준다. 허가가 나야 계약할 수 있다' },
+  // ── 계약 ──
+  { id: 't-bring', stage: 'contract', who: 'me', doc: true, t: '신분증·도장을 챙기고 계약금을 보낼 이체 한도를 늘려 둔다' },
+  { id: 't-match', stage: 'contract', who: 'me', t: '계약서의 주소·면적·금액·날짜를 등기부·건축물대장과 한 줄씩 대조한다' },
+  { id: 't-special', stage: 'contract', who: 'me', t: '특약을 소리 내어 읽는다 — 근저당 말소, 잔금일까지 권리 유지, 하자, 대출이 안 될 때' },
+  { id: 't-account', stage: 'contract', who: 'me', t: '계약금은 등기부 소유자 이름의 계좌로만 보낸다' },
+  { id: 't-keep', stage: 'contract', who: 'me', doc: true, t: '계약서 원본과 계약금 영수증을 받는다' },
+  { id: 't-fund', stage: 'contract', who: 'me', doc: true, t: '자금조달계획서를 내야 하는 거래면 — 계획서와 증빙을 준비한다' },
+  { id: 't-explain', stage: 'contract', who: 'agent', doc: true, t: '중개대상물 확인·설명서를 설명하고 서명해 한 부를 준다' },
+  { id: 't-bond', stage: 'contract', who: 'agent', doc: true, t: '공제증서(손해배상 보증) 사본을 준다' },
+  { id: 't-reg', stage: 'contract', who: 'agent', t: '계약 직전에 등기부를 새로 떼어 보여 준다' },
+  { id: 't-report', stage: 'contract', who: 'agent', doc: true, t: '거래 신고를 기한 안에 하고 신고필증을 준다' },
+  { id: 't-gov', stage: 'contract', who: 'inst', by: '지자체', doc: true, t: '거래 신고를 받아 신고필증을 낸다 — 등기할 때 쓴다' },
+  // ── 대출·잔금 준비 ──
+  { id: 'b-apply', stage: 'between', who: 'me', t: '대출을 정식으로 신청한다 — 심사에 걸리는 시간을 은행에 묻고 잔금일에서 거꾸로 센다' },
+  { id: 'b-docs', stage: 'between', who: 'me', doc: true, t: '대출 서류를 은행이 준 목록대로 낸다 — 매매계약서, 계약금 영수증, 주민등록등본·초본, 가족관계증명서, 소득·재직 증빙' },
+  { id: 'b-lawyer', stage: 'between', who: 'me', t: '소유권 이전 등기를 맡길 법무사를 정하고 견적을 항목별로 받는다' },
+  { id: 'b-mid', stage: 'between', who: 'me', t: '중도금이 있으면 날짜를 지킨다 — 중도금이 건너가면 계약금만 포기하고 물릴 수 없다' },
+  { id: 'b-limit', stage: 'between', who: 'me', t: '잔금일 이체 한도를 잔금보다 크게 늘린다' },
+  { id: 'b-old', stage: 'between', who: 'me', t: '지금 사는 집 주인에게 나갈 날을 알리고 보증금 받을 날을 잔금일에 맞춘다' },
+  { id: 'b-day', stage: 'between', who: 'agent', t: '잔금일의 시간·장소를 매도인·법무사와 맞춘다' },
+  { id: 'b-clear', stage: 'between', who: 'agent', t: '매도인이 근저당을 갚고 지울 준비, 세입자가 나갈 날을 확인한다' },
+  { id: 'b-review', stage: 'between', who: 'inst', by: '은행', t: '심사하고 승인 여부와 금액을 알려 준다 — 실행일을 잔금일로 잡는다' },
+  { id: 'b-quote', stage: 'between', who: 'inst', by: '법무사', t: '필요한 서류와 등기 비용 견적을 알려 준다' },
+  // ── 잔금·등기 ──
+  { id: 'z-bring', stage: 'closing', who: 'me', doc: true, t: '법무사가 알려 준 서류를 챙긴다 — 신분증, 도장, 주민등록등본·초본, 매매계약서 원본' },
+  { id: 'z-reg', stage: 'closing', who: 'me', doc: true, t: '잔금을 보내기 직전에 등기부를 다시 뗀다 — 새 압류·근저당이 없어야 한다' },
+  { id: 'z-house', stage: 'closing', who: 'me', t: '집을 마지막으로 본다 — 약속한 수리, 남은 짐, 두고 가기로 한 것' },
+  { id: 'z-pay', stage: 'closing', who: 'me', t: '잔금을 보내고 영수증·열쇠·비밀번호를 받는다' },
+  { id: 'z-fee', stage: 'closing', who: 'me', doc: true, t: '중개보수를 주고 현금영수증을 받는다' },
+  { id: 'z-settle', stage: 'closing', who: 'agent', doc: true, t: '관리비·공과금·선수관리비를 잔금일 기준으로 정산한 표를 준다' },
+  { id: 'z-seller', stage: 'closing', who: 'agent', doc: true, t: '매도인의 등기 서류(등기필정보·매도용 인감증명서)가 법무사에게 넘어가는지 본다' },
+  { id: 'z-run', stage: 'closing', who: 'inst', by: '은행', t: '대출을 실행한다 — 돈이 어느 계좌로 가는지 미리 묻는다' },
+  { id: 'z-erase', stage: 'closing', who: 'inst', by: '은행·법무사', t: '매도인의 근저당을 잔금으로 갚고 말소한다' },
+  { id: 'z-file', stage: 'closing', who: 'inst', by: '법무사', doc: true, t: '소유권 이전 등기를 접수하고 취득세를 신고·납부한다 — 감면은 이때 같이 신청한다. 접수증을 받는다' },
+  // ── 입주 ──
+  { id: 'm-movein', stage: 'move', who: 'me', t: '전입신고를 기한 안에 한다' },
+  { id: 'm-reg', stage: 'move', who: 'me', doc: true, t: '등기가 끝나면 등기부를 떼어 내 이름과 근저당 금액을 확인한다' },
+  { id: 'm-util', stage: 'move', who: 'me', t: '관리사무소에 입주 등록을 하고 가스·전기·수도 명의를 바꾼다' },
+  { id: 'm-keep', stage: 'move', who: 'me', doc: true, t: '등기필정보와 취득세·중개보수·수리 영수증을 한곳에 모아 둔다 — 팔 때 쓴다' },
+  { id: 'm-cal', stage: 'move', who: 'me', t: '실거주 의무와 감면 추징 기간이 끝나는 날을 달력에 적는다' },
+  { id: 'm-defect', stage: 'move', who: 'agent', t: '숨은 하자가 나오면 매도인에게 알리는 창구가 된다 — 특약에 적은 기간 안에' },
+  { id: 'm-deed', stage: 'move', who: 'inst', by: '법무사', doc: true, t: '등기필정보와 비용 정산서를 보내 준다' },
+  { id: 'm-check', stage: 'move', who: 'inst', by: '은행', t: '실거주 조건이 붙은 대출이면 전입했는지 확인한다' },
 ]
 
 /**
@@ -598,9 +696,19 @@ export function visible(my) {
   }))
 }
 
+/** 지금 '내 상황' 에서 보일 챙길 것. */
+export const visibleTasks = (my) => TASKS.filter((t) => applies(t.when, my))
+
+const norm = (s) => s.toLowerCase().replace(/[\s·().,'"’‘—–\-?!]/g, '')
+
+/** 챙길 것 검색 — 한 줄과 어디(by)에서 찾는다. */
+export function searchTasks(list, q) {
+  const k = norm(q)
+  return k ? list.filter((t) => norm(`${t.t}${t.by || ''}`).includes(k)) : list
+}
+
 /** 검색 — 결정 이름·한 줄·확인 질문·자료 제목·낸 곳에서 찾는다. 띄어쓰기·대소문자·점은 무시한다. */
 export function search(list, q) {
-  const norm = (s) => s.toLowerCase().replace(/[\s·().,'"’‘—–\-?!]/g, '')
   const k = norm(q)
   if (!k) return list
   return list.filter((d) =>

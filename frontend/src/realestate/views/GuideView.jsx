@@ -3,17 +3,20 @@ import { useEffect, useMemo, useState } from 'react'
 import Card from '../../shared/Card'
 import ChartLink, { chartDomId } from '../../shared/ChartLink'
 import Hint from '../../shared/Hint'
-import { BLOG, DECISIONS, GROUPS, HORIZON, KINDS, TYPES, search, visible } from '../guide/catalog'
+import { BLOG, DECISIONS, HORIZON, KINDS, STAGES, TASKS, TYPES, WHO, search, searchTasks, visible, visibleTasks } from '../guide/catalog'
 import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, firstHomeVerdict } from '../guide/firstHome'
 
 /**
- * 집 구하기 — 집을 살 때의 굵직한 결정을 체크리스트로 두고, 결정을 펼치면 확인 질문과 참조 링크가 나온다
- * (2026-12-05 grill, docs/screens/design.md '집 구하기는 결정 체크리스트다').
+ * 집 구하기 — 집을 사는 과정을 단계(타임라인)로 두고, 단계마다 '배우고 정할 것'(결정 — 펼치면 확인 질문과 참조 링크)과
+ * '챙길 것'(내가·중개사가·기관·은행이, 서류 표시)을 보인다(docs/screens/design.md '집 구하기는 타임라인이다').
  *
- * 경위: 할 일 체크리스트 + 갈림길 설문(2026-11-14~12-01) → 결정별 링크 목록(12-02, PR #112) → 지금. 링크 목록은 '무엇을
- * 정했나' 를 남기지 못했고, 옛 체크리스트는 할 일 120여 줄이라 결정이 묻혔다. 그래서 **체크는 결정에만**(15개) 두고 옛 할
- * 일은 결정 안의 읽는 질문으로 옮겼다.
+ * 경위: 할 일 체크리스트 + 갈림길 설문(2026-11-14~12-01) → 결정별 링크 목록(12-02, PR #112) → 결정 체크리스트(12-05) →
+ * 지금(12-30). 결정 체크리스트는 '무엇을 정하나' 는 남겼지만 **언제 누가 무엇을 해야 하나**가 없었다 — 중개사·은행·법무사가
+ * 해 줘야 하는 일과 그때 필요한 서류가 결정 안의 질문에 흩어져 있었다. 그래서 묶음 넷을 단계 여덟으로 바꾸고 챙길 것을
+ * 주체별로 더했다. 옛 120줄로 돌아가지 않게 챙길 것은 행동·서류 한 줄씩만 두고 따져 볼 것은 결정 안에 남긴다.
  *
+ * - **주체로 거른다.** '내가'·'중개사가'·'기관·은행이'·'서류만' — 거르면 결정은 감추고 그 갈래만 보인다. 중개사무소에
+ *   앉아서는 '중개사가', 서류를 떼러 갈 때는 '서류만' 을 본다.
  * - **펼치기는 그 자리에서.** 팝업은 한 번에 하나만 보이고 휴대폰에서 스크롤이 끊긴다. 여럿 펼쳐 둘 수 있다.
  * - **'내 상황' 은 거르기만 한다.** 답하지 않으면 전부 보이고, 감춘 결정은 진척 수에서 빠진다(`catalog.applies`).
  * - **생애최초 판정은 '사고팔 때 드는 돈' 안에 접어 둔다.** 기본값이 실거주·첫 집이라 집값 하나만 고르면 된다.
@@ -24,13 +27,17 @@ import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, first
  * CSS 는 `gd-*` 다. 서버를 부르지 않는다.
  */
 const NOTES = [
-  '집을 살 때 정해야 하는 굵직한 것들을 순서대로 모았습니다. 정한 결정은 체크하세요 — 이 브라우저에만 저장됩니다.',
+  '집을 사는 과정을 겪는 순서대로 나눴습니다. 단계마다 배우고 정할 것과 챙길 것이 있습니다. 체크는 이 브라우저에만 저장됩니다.',
+  "챙길 것은 누가 하는지로 나눴습니다. '내가' 는 내가 하면 체크하고, '중개사가'·'기관·은행이' 는 그쪽에서 해 주거나 서류를 받으면 체크합니다 — 안 해 주면 요구하세요.",
+  "'서류' 배지는 떼거나 받아 둘 서류입니다. 위의 '서류만' 으로 모아 볼 수 있습니다.",
   '결정을 누르면 따져 볼 질문과 참고할 글이 펼쳐집니다. 블로그 글이 아직 없는 결정은 바깥 자료를 붙였습니다 — 공공기관의 제도 설명·조회 서비스를 먼저, 그다음 매체·금융사·전문가의 글과 영상입니다.',
+  '거래마다 순서와 서류가 조금씩 다릅니다. 은행·법무사·중개사가 알려 주는 목록이 먼저입니다.',
   "'내 상황' 에 답하면 맞지 않는 결정과 질문이 사라집니다. 답하지 않으면 전부 보입니다.",
   '대출 한도·세율·중개보수 요율은 정책으로 바뀌어 적지 않습니다. 원문에서 보세요. 생애최초 감면 판정만 예외로 법 조문의 선을 씁니다.',
 ]
 
 const DONE_KEY = 'buy-guide-done-v2'
+// 챙길 것의 체크는 결정과 같은 열쇠에 둔다 — id 가 서로 겹치지 않고(`verify_guide`), '체크 모두 지우기' 가 하나면 된다.
 const MY_KEY = 'buy-guide-my-v2'
 const FH_KEY = 'buy-guide-first-v2'
 
@@ -52,7 +59,8 @@ function save(key, value) {
 
 // 목록에서 빠진 결정·답은 버린다 — 남겨 두면 진척 수가 결정 수를 넘는다.
 const IDS = new Set(DECISIONS.map((d) => d.id))
-const cleanDone = (v) => (Array.isArray(v) ? v.filter((id) => IDS.has(id)) : [])
+const CHECK_IDS = new Set([...IDS, ...TASKS.map((t) => t.id)])
+const cleanDone = (v) => (Array.isArray(v) ? v.filter((id) => CHECK_IDS.has(id)) : [])
 const TYPE_VS = new Set(TYPES.map((t) => t.v))
 function cleanMy(v) {
   const out = {}
@@ -280,6 +288,39 @@ function Decision({ d, done, onDone, open, onOpen, fh, setFh, horizon }) {
   )
 }
 
+/** 한 단계의 '챙길 것' — 주체마다 한 갈래. 넓은 화면에서는 나란히, 좁으면 아래로 쌓인다. 빈 갈래는 그리지 않는다. */
+function Lanes({ tasks, doneSet, onDone }) {
+  const lanes = WHO.map((w) => ({ ...w, rows: tasks.filter((t) => t.who === w.id) })).filter((w) => w.rows.length)
+  if (!lanes.length) return null
+  return (
+    <div className="gd-lanes">
+      {lanes.map((w) => (
+        <div key={w.id} className={`gd-lane is-${w.id}`}>
+          <div className="gd-lane-head">
+            {w.label} <span className="gd-lane-n">{w.rows.filter((t) => doneSet.has(t.id)).length}/{w.rows.length}</span>
+          </div>
+          <ul>
+            {w.rows.map((t) => (
+              <li key={t.id} className={doneSet.has(t.id) ? 'is-done' : undefined}>
+                <label>
+                  <input type="checkbox" checked={doneSet.has(t.id)} onChange={() => onDone(t.id)} />
+                  <span>
+                    {t.by && <b className="gd-by">{t.by}</b>}
+                    {t.doc && <span className="badge is-muted gd-doc">서류</span>}
+                    {t.t}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const VIEWS = [{ id: 'all', label: '전체' }, ...WHO.map((w) => ({ id: w.id, label: w.label })), { id: 'doc', label: '서류만' }]
+
 /** 주소가 `#buy-guide/<결정 id>` 면 그 결정을 펼쳐 둔다 — 링크로 나눈 사람이 그 내용을 바로 보게. */
 function openFromHash() {
   const id = window.location.hash.split('/')[1]
@@ -288,15 +329,23 @@ function openFromHash() {
 
 export default function GuideView() {
   const [q, setQ] = useState('')
+  const [view, setView] = useState('all')
   const [done, setDone] = useStored(DONE_KEY, cleanDone)
   const [my, setMy] = useStored(MY_KEY, cleanMy)
   const [fh, setFh] = useStored(FH_KEY, cleanFh)
   const [open, setOpen] = useState(openFromHash)
 
   const shown = useMemo(() => visible(my), [my])
-  const found = useMemo(() => search(shown, q), [shown, q])
+  const shownTasks = useMemo(() => visibleTasks(my), [my])
+  // 주체·서류로 거르면 결정은 감춘다 — 거른 사람은 그 갈래의 할 일만 보려는 것이다.
+  const found = useMemo(() => (view === 'all' ? search(shown, q) : []), [shown, q, view])
+  const foundTasks = useMemo(
+    () => searchTasks(shownTasks, q).filter((t) => view === 'all' || (view === 'doc' ? t.doc : t.who === view)),
+    [shownTasks, q, view],
+  )
   const doneSet = new Set(done)
-  const nDone = shown.filter((d) => doneSet.has(d.id)).length
+  const total = shown.length + shownTasks.length
+  const nDone = shown.filter((d) => doneSet.has(d.id)).length + shownTasks.filter((t) => doneSet.has(t.id)).length
   const posted = DECISIONS.filter((d) => d.post).length
   const hidden = DECISIONS.length - shown.length
 
@@ -304,14 +353,22 @@ export default function GuideView() {
   const toggleOpen = (id) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id])
   const allOpen = found.length > 0 && found.every((d) => open.includes(d.id))
 
+  // 단계마다 — 번호는 걸러도 바뀌지 않게 전체 순서에서 매긴다.
+  const stages = STAGES.map((s, i) => {
+    const rows = found.filter((d) => d.stage === s.id)
+    const tasks = foundTasks.filter((t) => t.stage === s.id)
+    const every = [...shown.filter((d) => d.stage === s.id), ...shownTasks.filter((t) => t.stage === s.id)]
+    return { ...s, no: i + 1, rows, tasks, n: every.filter((x) => doneSet.has(x.id)).length, of: every.length }
+  }).filter((s) => s.rows.length || s.tasks.length)
+
   return (
     <>
-      <Card title="집 구하기 — 결정 체크리스트" hint={NOTES} hintWide>
+      <Card title="집 구하기 — 단계별 체크리스트" hint={NOTES} hintWide>
         <div className="gd-progress">
-          <div className="gd-bar" aria-hidden="true"><i style={{ width: `${shown.length ? (nDone / shown.length) * 100 : 0}%` }} /></div>
+          <div className="gd-bar" aria-hidden="true"><i style={{ width: `${total ? (nDone / total) * 100 : 0}%` }} /></div>
           <span>
-            정한 결정 <b>{nDone}</b> / {shown.length}
-            {hidden > 0 && <span className="muted"> · 내 상황에 맞지 않아 {hidden}개 감춤</span>}
+            챙긴 것 <b>{nDone}</b> / {total}
+            {hidden > 0 && <span className="muted"> · 내 상황에 맞지 않아 결정 {hidden}개 감춤</span>}
           </span>
           {done.length > 0 && (
             <button type="button" className="linklike" onClick={() => setDone([])}>체크 모두 지우기</button>
@@ -319,49 +376,72 @@ export default function GuideView() {
         </div>
         <MySituation my={my} setMy={setMy} />
         <div className="gd-tools">
+          <div className="gd-chips" role="group" aria-label="누가 챙기는 것을 볼지">
+            {VIEWS.map((v) => (
+              <button key={v.id} type="button" className={`chip${view === v.id ? ' on' : ''}`}
+                      aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+                {v.label}
+              </button>
+            ))}
+          </div>
           <input
             className="gd-search"
             type="search"
-            placeholder="찾기 — 대출, 재건축, 등기부, 세입자 …"
+            placeholder="찾기 — 대출, 등기부, 법무사, 세입자 …"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            aria-label="결정·질문·자료 이름으로 찾기"
+            aria-label="결정·질문·챙길 것·자료 이름으로 찾기"
           />
-          <button type="button" className="linklike" onClick={() => setOpen(allOpen ? [] : found.map((d) => d.id))}>
-            {allOpen ? '모두 접기' : '모두 펼치기'}
-          </button>
+          {view === 'all' && (
+            <button type="button" className="linklike" onClick={() => setOpen(allOpen ? [] : found.map((d) => d.id))}>
+              {allOpen ? '결정 모두 접기' : '결정 모두 펼치기'}
+            </button>
+          )}
         </div>
-        <div className="gd-jump">
-          {GROUPS.filter((g) => found.some((d) => d.group === g.id)).map((g) => (
-            <a key={g.id} className="chip" href={`#buy-guide/${g.id}`}
-               onClick={(e) => {
-                 e.preventDefault()
-                 document.getElementById(chartDomId(g.id))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-               }}>
-              {g.label}
-            </a>
+        <ol className="gd-steps">
+          {stages.map((s) => (
+            <li key={s.id} className={s.of > 0 && s.n === s.of ? 'is-done' : undefined}>
+              <a href={`#buy-guide/${s.id}`}
+                 onClick={(e) => {
+                   e.preventDefault()
+                   document.getElementById(chartDomId(s.id))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                 }}>
+                <span className="gd-step-no">{s.no}</span>
+                <span className="gd-step-label">{s.label}</span>
+                <span className="gd-step-n">{s.n}/{s.of}</span>
+              </a>
+            </li>
           ))}
-        </div>
+        </ol>
         <p className="muted small">
           블로그 글 {posted}편 · <a href={BLOG} target="_blank" rel="noopener noreferrer">블로그</a>
-          {q && ` · 찾은 결정 ${found.length}개`}
+          {q && ` · 찾은 결정 ${found.length}개 · 챙길 것 ${foundTasks.length}개`}
         </p>
       </Card>
-      {GROUPS.filter((g) => found.some((d) => d.group === g.id)).map((g) => {
-        const rows = found.filter((d) => d.group === g.id)
-        const n = rows.filter((d) => doneSet.has(d.id)).length
-        return (
-          <Card key={g.id} title={`${g.label} · ${n}/${rows.length}`} linkId={g.id} className="gd-group">
-            {rows.map((d) => (
-              <Decision key={d.id} d={d} done={doneSet.has(d.id)} onDone={() => toggleDone(d.id)}
-                        open={open.includes(d.id)} onOpen={() => toggleOpen(d.id)}
-                        fh={fh} setFh={setFh} horizon={my.horizon} />
-            ))}
-          </Card>
-        )
-      })}
-      {!found.length && <Card title="찾기"><p className="empty">'{q}' 에 맞는 결정이 없습니다</p></Card>}
+      {stages.map((s) => (
+        <Card key={s.id} linkId={s.id} className="gd-group"
+              title={<>{s.no}. {s.label} <span className="gd-when">{s.when} · {s.n}/{s.of}</span></>}>
+          {s.rows.length > 0 && (
+            <>
+              <div className="gd-sec">배우고 정할 것</div>
+              {s.rows.map((d) => (
+                <Decision key={d.id} d={d} done={doneSet.has(d.id)} onDone={() => toggleDone(d.id)}
+                          open={open.includes(d.id)} onOpen={() => toggleOpen(d.id)}
+                          fh={fh} setFh={setFh} horizon={my.horizon} />
+              ))}
+            </>
+          )}
+          {s.tasks.length > 0 && (
+            <>
+              <div className="gd-sec">챙길 것</div>
+              <Lanes tasks={s.tasks} doneSet={doneSet} onDone={toggleDone} />
+            </>
+          )}
+        </Card>
+      ))}
+      {!stages.length && (
+        <Card title="찾기"><p className="empty">{q ? `'${q}' 에 맞는 것이 없습니다` : '이 갈래에는 챙길 것이 없습니다'}</p></Card>
+      )}
     </>
   )
 }
-
