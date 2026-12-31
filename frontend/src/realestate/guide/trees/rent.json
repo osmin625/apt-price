@@ -1,0 +1,1373 @@
+{
+ "id": "rent",
+ "label": "월세",
+ "me": "임차인",
+ "stages": [
+  {
+   "id": "prep",
+   "label": "예산 세우기",
+   "when": "집을 보러 다니기 전",
+   "meet": null
+  },
+  {
+   "id": "tour",
+   "label": "집 보기",
+   "when": "마음에 드는 집을 찾을 때까지",
+   "meet": null
+  },
+  {
+   "id": "check",
+   "label": "계약 전 확인",
+   "when": "계약하기로 마음먹은 뒤",
+   "meet": null
+  },
+  {
+   "id": "contract",
+   "label": "계약일",
+   "when": "계약서를 쓰는 날",
+   "meet": "나와 중개사가 만나요"
+  },
+  {
+   "id": "after",
+   "label": "잔금 준비",
+   "when": "계약한 뒤 입주하기 전",
+   "meet": null
+  },
+  {
+   "id": "movein",
+   "label": "잔금·입주일",
+   "when": "잔금을 치르고 열쇠를 받는 날",
+   "meet": "세 갈래가 모두 만나요"
+  },
+  {
+   "id": "live",
+   "label": "사는 동안",
+   "when": "입주한 뒤",
+   "meet": null
+  },
+  {
+   "id": "end",
+   "label": "만기 무렵",
+   "when": "계약이 끝나기 전",
+   "meet": null
+  }
+ ],
+ "nodes": [
+  {
+   "id": "r-budget",
+   "stage": "prep",
+   "who": "me",
+   "label": "보증금·월세 예산",
+   "one": "낼 수 있는 보증금과 매달 낼 월세를 정해요. 월세에 관리비를 더한 돈이 실제 월 비용이에요.",
+   "guide": [
+    [
+     "목돈은 있는데 매달 나가는 돈이 부담이다",
+     "보증금을 올리고 월세를 낮춰 달라고 해요"
+    ],
+    [
+     "목돈이 적거나 곧 옮길 수도 있다",
+     "보증금을 낮추고 월세를 더 내요"
+    ],
+    [
+     "보증금을 크게 올리려 한다",
+     "돌려받을 수 있는 집인지 전세처럼 따져요"
+    ]
+   ],
+   "checks": [
+    "월세에 관리비와 공과금을 더해 봤나",
+    "보증금을 내고도 비상금이 남나",
+    "중개보수와 이사비를 따로 잡았나",
+    "보증금을 올리면 월세가 얼마나 줄어드는지 견줘 봤나"
+   ],
+   "see": [
+    {
+     "href": "#tenure",
+     "label": "매매·전세·월세 — 같은 집의 월 비용"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-fund",
+   "stage": "prep",
+   "who": "me",
+   "label": "대출·지원을 쓰나요?",
+   "one": "보증금 대출이나 주거 지원을 쓸지 정해요. 쓰려면 집을 고르기 전에 자격부터 알아봐야 해요.",
+   "ask": {
+    "key": "fund",
+    "multi": true,
+    "options": [
+     {
+      "v": "loan",
+      "label": "보증금 대출",
+      "hint": "집 조건과 심사가 붙어요"
+     },
+     {
+      "v": "aid",
+      "label": "주거 지원",
+      "hint": "요건이 되면 신청해요"
+     },
+     {
+      "v": "none",
+      "label": "안 써요",
+      "hint": "은행 갈래가 줄어요",
+      "only": true
+     }
+    ]
+   },
+   "guide": [
+    [
+     "보증금이 모자란다",
+     "정책 대출 자격부터 보고, 안 되면 은행 대출을 봐요"
+    ],
+    [
+     "소득이 적어 월세가 버겁다",
+     "주거급여 같은 주거 지원 요건을 확인해요"
+    ],
+    [
+     "대출 없이 낼 수 있다",
+     "보증금을 더 내고 월세를 줄일지 저울질해요"
+    ]
+   ],
+   "checks": [
+    {
+     "t": "대출 이자를 월 비용에 더해 봤나",
+     "when": {
+      "fund": [
+       "loan"
+      ]
+     }
+    },
+    {
+     "t": "정책 대출의 소득·자산 요건에 맞나",
+     "when": {
+      "fund": [
+       "loan"
+      ]
+     }
+    },
+    {
+     "t": "지원과 대출을 함께 받을 수 있는지 확인했나",
+     "when": {
+      "fund": [
+       "loan",
+       "aid"
+      ]
+     }
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "청년전용 보증부월세대출",
+     "by": "주택도시기금",
+     "url": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020701.jsp",
+     "why": "보증금과 월세를 함께 빌려주는 정책 대출의 대상과 조건"
+    },
+    {
+     "kind": "official",
+     "title": "주거안정월세대출",
+     "by": "주택도시기금",
+     "url": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020201.jsp",
+     "why": "월세를 매달 빌려주는 정책 대출의 대상과 조건"
+    },
+    {
+     "kind": "official",
+     "title": "주거급여 소개·지원대상·신청",
+     "by": "국토교통부 마이홈",
+     "url": "https://www.myhome.go.kr/hws/portal/cont/selectHousingBenefitView.do",
+     "why": "임차 가구가 받는 주거급여의 대상과 신청하는 곳"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-loan-ready",
+   "stage": "prep",
+   "who": "me",
+   "label": "대출 자격·한도 확인",
+   "one": "집을 고르기 전에 내가 받을 수 있는 대출과 한도를 알아 둬요. 집의 조건에 따라 안 되는 대출도 있어요.",
+   "when": {
+    "fund": [
+     "loan"
+    ]
+   },
+   "tag": "대출",
+   "checks": [
+    "소득·자산과 세대 요건에 맞나",
+    "집의 면적·보증금·월세 조건을 확인했나",
+    "다른 대출과 겹쳐 막히지 않나"
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "청년전용 보증부월세대출",
+     "by": "주택도시기금",
+     "url": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020701.jsp",
+     "why": "보증금과 월세를 함께 빌려주는 정책 대출의 대상과 조건"
+    },
+    {
+     "kind": "official",
+     "title": "주거안정월세대출",
+     "by": "주택도시기금",
+     "url": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020201.jsp",
+     "why": "월세를 매달 빌려주는 정책 대출의 대상과 조건"
+    }
+   ]
+  },
+  {
+   "id": "r-aid-ready",
+   "stage": "prep",
+   "who": "me",
+   "label": "지원 요건 확인",
+   "one": "주거 지원은 소득·재산과 가구 요건을 봐요. 신청 기간이 따로 정해진 지원도 있어요.",
+   "when": {
+    "fund": [
+     "aid"
+    ]
+   },
+   "tag": "주거 지원",
+   "links": [
+    {
+     "kind": "official",
+     "title": "주거급여 소개·지원대상·신청",
+     "by": "국토교통부 마이홈",
+     "url": "https://www.myhome.go.kr/hws/portal/cont/selectHousingBenefitView.do",
+     "why": "임차 가구가 받는 주거급여의 대상과 신청하는 곳"
+    },
+    {
+     "kind": "official",
+     "title": "주거급여(맞춤형 급여)",
+     "by": "정부24",
+     "url": "https://www.gov.kr/portal/service/serviceInfo/336000000096",
+     "why": "신청 방법과 구비 서류"
+    }
+   ]
+  },
+  {
+   "id": "r-i-consult",
+   "stage": "prep",
+   "who": "inst",
+   "by": "은행",
+   "label": "한도·금리 상담",
+   "one": "은행이 소득과 조건을 보고 받을 수 있는 상품과 대략의 한도를 알려 줘요. 정책 대출은 취급 은행에서 상담해요.",
+   "when": {
+    "fund": [
+     "loan"
+    ]
+   },
+   "tag": "대출"
+  },
+  {
+   "id": "r-office",
+   "stage": "tour",
+   "who": "me",
+   "label": "중개사무소 등록 확인",
+   "one": "등록된 개업공인중개사인지, 계약서를 쓰는 사람이 공인중개사 본인인지 확인해요. 중개보조원은 계약서를 쓸 수 없어요.",
+   "checks": [
+    "사무소에 중개사무소 등록증이 걸려 있나",
+    "조회 사이트에서 개업 중인 사무소로 나오나",
+    "계약서를 쓰는 사람이 공인중개사 본인인가"
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "전세사기 피해 예방 — 중개인 관련 정보 등 확인",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1972&itrfldNo=3&itritmNo=1&itrrlNo=3",
+     "why": "개업 여부를 조회하는 곳과 공제증서를 안내해요"
+    }
+   ]
+  },
+  {
+   "id": "r-pick",
+   "stage": "tour",
+   "who": "me",
+   "label": "살 집 고르기",
+   "one": "여러 집을 보고 한 곳을 골라요. 월세만 보지 않고 관리비와 옵션, 집 상태를 함께 견줘요.",
+   "guide": [
+    [
+     "월세는 싼데 관리비가 높다",
+     "둘을 더한 월 비용으로 견줘요"
+    ],
+    [
+     "옵션이 고장 났거나 낡았다",
+     "고쳐 주는지 묻고 계약서에 적기로 해요"
+    ],
+    [
+     "곰팡이나 누수 자국이 보인다",
+     "원인과 수리 여부를 듣고, 아니면 걸러요"
+    ]
+   ],
+   "checks": [
+    "햇빛·환기·수압·배수를 직접 확인했나",
+    "곰팡이·누수 자국이 없나",
+    "옵션이 모두 작동하나",
+    "관리비에 무엇이 들어 있는지 물어봤나",
+    "소음과 주차를 확인했나",
+    {
+     "t": "대출이 되는 조건의 집인가",
+     "when": {
+      "fund": [
+       "loan"
+      ]
+     }
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-record",
+   "stage": "tour",
+   "who": "me",
+   "label": "하자·옵션 기록",
+   "one": "흠집·얼룩·고장 난 곳을 사진으로 남기고, 딸려 있는 물건과 상태를 적어 둬요. 계약 때 근거가 돼요."
+  },
+  {
+   "id": "r-a-show",
+   "stage": "tour",
+   "who": "agent",
+   "label": "조건 맞는 집 소개",
+   "one": "예산과 입주 날짜에 맞는 집을 찾아 보여 줘요. 보증금과 월세를 바꿀 수 있는지도 집주인에게 물어봐 줘요."
+  },
+  {
+   "id": "r-a-fee",
+   "stage": "tour",
+   "who": "agent",
+   "label": "관리비 내역 설명",
+   "one": "관리비가 얼마이고 무엇이 들어 있는지 알려 줘요. 중개사가 설명해야 하는 항목이라 물으면 답해 줘야 해요.",
+   "links": [
+    {
+     "kind": "official",
+     "title": "부동산 개업공인중개사의 책임 및 중개보수",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=2&itritmNo=2&itrrlNo=3",
+     "why": "중개사가 설명해야 하는 항목 목록"
+    }
+   ]
+  },
+  {
+   "id": "r-deposit",
+   "stage": "check",
+   "who": "me",
+   "label": "보증금이 최우선변제금 넘나요?",
+   "one": "소액임차인은 집이 경매로 넘어가도 최우선변제금까지는 앞선 빚보다 먼저 받아요. 금액은 지역과 가장 앞선 근저당 날짜로 정해지고, 보증금이 이를 넘으면 전세처럼 따져요.",
+   "ask": {
+    "key": "deposit",
+    "multi": false,
+    "options": [
+     {
+      "v": "small",
+      "label": "안 넘어요",
+      "hint": "기본 확인만 해요"
+     },
+     {
+      "v": "big",
+      "label": "넘어요",
+      "hint": "전세처럼 따져 봐요"
+     }
+    ]
+   },
+   "guide": [
+    [
+     "보증금이 지역 최우선변제금보다 많다",
+     "전세처럼 확인해요"
+    ],
+    [
+     "보증금이 지역 최우선변제금보다 적다",
+     "등기부와 집주인 확인에 집중해요"
+    ]
+   ],
+   "checks": [
+    "지역과 가장 앞선 근저당 날짜에 맞는 최우선변제금을 찾아봤나",
+    "다가구라면 다른 소액 세입자와 나눠 받게 되지 않나",
+    "보증금을 낮출 여지를 물어봤나"
+   ],
+   "post": null,
+   "links": [
+    {
+     "kind": "official",
+     "title": "소액보증금 우선변제 — 찾기 쉬운 생활법령",
+     "by": "법제처",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=5&itritmNo=2&itrrlNo=2",
+     "why": "소액임차인의 범위와 최우선변제금을 지역별로."
+    }
+   ]
+  },
+  {
+   "id": "r-registry",
+   "stage": "check",
+   "who": "me",
+   "label": "등기부·건축물대장",
+   "one": "등기사항증명서로 집주인이 누구인지, 집에 걸린 빚과 압류가 있는지 봐요.",
+   "doc": true,
+   "guide": [
+    [
+     "갑구에 압류·가압류·경매가 있다",
+     "계약하지 않아요"
+    ],
+    [
+     "소유자가 신탁회사로 나온다",
+     "신탁원부를 떼어 신탁회사의 동의를 확인해요"
+    ]
+   ],
+   "checks": [
+    "표제부의 주소·동·호수가 볼 집과 같은가",
+    "갑구의 소유자가 계약할 사람인가",
+    "압류·가압류·경매 기록이 없나",
+    "을구에 근저당이 얼마나 잡혀 있나",
+    "건축물대장의 용도가 주택인가"
+   ],
+   "docs": [
+    {
+     "name": "등기사항증명서",
+     "where": "인터넷등기소"
+    },
+    {
+     "name": "건축물대장",
+     "where": "정부24·세움터"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "등기부의 확인 등",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=2&itritmNo=1&itrrlNo=1",
+     "why": "표제부·갑구·을구에서 볼 것"
+    },
+    {
+     "kind": "official",
+     "title": "인터넷등기소",
+     "by": "대법원",
+     "url": "https://www.iros.go.kr",
+     "why": "등기사항증명서를 열람·발급하는 곳"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-owner",
+   "stage": "check",
+   "who": "me",
+   "label": "집주인 본인 확인",
+   "one": "계약할 사람이 등기부의 소유자인지 신분증으로 확인해요. 대리인이 나오면 위임장과 인감증명서를 받아요.",
+   "doc": true,
+   "checks": [
+    "신분증과 등기부의 소유자가 같은가",
+    "위임장의 도장이 인감증명서와 같은가",
+    "보증금 받을 계좌가 소유자 이름인가",
+    "공동명의라면 소유자 모두와 계약하나"
+   ],
+   "docs": [
+    {
+     "name": "위임장",
+     "where": "대리인에게 받음"
+    },
+    {
+     "name": "소유자 인감증명서",
+     "where": "대리인에게 받음"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "임대차계약의 당사자 확인 등",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=2&itritmNo=2&itrrlNo=1",
+     "why": "소유자·공동소유자·대리인과 계약할 때 볼 것"
+    }
+   ]
+  },
+  {
+   "id": "r-prior",
+   "stage": "check",
+   "who": "me",
+   "label": "앞선 빚·세입자 따지기",
+   "one": "집이 경매로 넘어가면 나보다 앞선 빚이 먼저 나가요. 내 보증금까지 돌아올지 따져 봐요. 집주인은 계약할 때 납세증명서와 확정일자 부여현황을 보여 줘야 해요.",
+   "doc": true,
+   "when": {
+    "deposit": [
+     "big"
+    ]
+   },
+   "tag": "최우선변제 초과",
+   "guide": [
+    [
+     "앞선 빚과 내 보증금의 합이 집값에 가깝다",
+     "보증금을 낮추거나 다른 집을 봐요"
+    ],
+    [
+     "집주인이 세금 자료를 보여 주지 않는다",
+     "법이 정한 제시 의무를 알리고, 거절하면 미뤄요"
+    ],
+    [
+     "반환보증에 들 수 있는 집이다",
+     "가입 조건을 계약 전에 확인해요"
+    ]
+   ],
+   "checks": [
+    "근저당 금액을 등기부에서 확인했나",
+    "집의 시세를 실거래가로 확인했나",
+    "집주인의 밀린 세금이 없나",
+    "다가구라면 먼저 든 세입자들의 보증금을 확인했나",
+    "앞선 빚과 보증금의 합이 집값보다 넉넉히 작은가"
+   ],
+   "docs": [
+    {
+     "name": "납세증명서(국세·지방세)",
+     "where": "집주인에게 받음"
+    },
+    {
+     "name": "확정일자 부여현황",
+     "where": "집주인이 제시(계약 뒤엔 계약서 들고 주민센터)"
+    },
+    {
+     "name": "전입세대확인서",
+     "where": "주민센터(집주인에게 요청)"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "대항력 및 우선변제권 취득",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=2&itritmNo=3&itrrlNo=1",
+     "why": "보증금을 먼저 받을 권리가 생기는 조건"
+    },
+    {
+     "kind": "official",
+     "title": "전세보증금반환보증 상품 개요",
+     "by": "주택도시보증공사",
+     "url": "https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp",
+     "why": "보증 대상과 가입 조건"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-guarantee",
+   "stage": "check",
+   "who": "me",
+   "label": "반환보증 되는 집인가",
+   "one": "집주인이 보증금을 못 돌려줄 때 보증기관이 대신 돌려주는 보증이에요. 가입되는 집인지 계약 전에 확인하고, 신청은 전입신고 뒤에 해요.",
+   "when": {
+    "deposit": [
+     "big"
+    ]
+   },
+   "tag": "최우선변제 초과",
+   "links": [
+    {
+     "kind": "official",
+     "title": "전세보증금반환보증 상품 개요",
+     "by": "주택도시보증공사",
+     "url": "https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp",
+     "why": "보증 대상과 가입 조건"
+    }
+   ]
+  },
+  {
+   "id": "r-a-explain",
+   "stage": "check",
+   "who": "agent",
+   "label": "권리관계 설명",
+   "one": "등기부 같은 근거 자료를 보여 주며 소유자와 집에 걸린 권리를 설명해 줘요. 밀린 세금과 앞선 보증금을 확인할 권리도 알려 줘요.",
+   "links": [
+    {
+     "kind": "official",
+     "title": "부동산 개업공인중개사의 책임 및 중개보수",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=2&itritmNo=2&itrrlNo=3",
+     "why": "설명 의무와 근거 자료"
+    }
+   ]
+  },
+  {
+   "id": "r-i-pre",
+   "stage": "check",
+   "who": "inst",
+   "by": "은행",
+   "label": "이 집으로 대출 되나",
+   "one": "집 주소와 보증금으로 대출이 나오는 집인지 미리 봐 줘요. 계약서를 쓰기 전에 물어요.",
+   "when": {
+    "fund": [
+     "loan"
+    ]
+   },
+   "tag": "대출"
+  },
+  {
+   "id": "r-terms",
+   "stage": "contract",
+   "who": "me",
+   "label": "특약 정하기",
+   "one": "수리 책임, 원상복구 범위, 중도 해지 조건을 계약서에 글로 남겨요. 말로 한 약속은 나중에 증명하기 어려워요.",
+   "guide": [
+    [
+     "들어가기 전에 고쳐 주기로 했다",
+     "무엇을 언제까지 고칠지 특약에 적어요"
+    ],
+    [
+     "계약 기간을 못 채울 수도 있다",
+     "중도 해지 조건과 알리는 시점을 정해 둬요"
+    ],
+    [
+     "대출이 안 나올까 걱정된다",
+     "안 나오면 계약금을 돌려받는 특약을 넣어요"
+    ]
+   ],
+   "checks": [
+    "고장이 나면 누가 고치는지 적었나",
+    "원상복구 범위와 옵션 상태를 적었나",
+    "중도 해지 때 중개보수를 누가 내는지 정했나",
+    "전입신고를 막는 조건이 없나",
+    {
+     "t": "잔금 다음 날까지 새 근저당을 잡지 않는다고 적었나",
+     "when": {
+      "deposit": [
+       "big"
+      ]
+     }
+    },
+    {
+     "t": "대출이 안 되면 계약금을 돌려받는다고 적었나",
+     "when": {
+      "fund": [
+       "loan"
+      ]
+     }
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "임대차계약서의 작성",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=2&itritmNo=2&itrrlNo=2",
+     "why": "계약서에 들어가는 내용과 유의사항"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-sign",
+   "stage": "contract",
+   "who": "me",
+   "label": "계약서 쓰고 계약금",
+   "one": "계약서가 합의한 내용과 같은지 읽고 서명해요. 계약금은 집주인 계좌로 보내고 영수증을 받아요.",
+   "doc": true,
+   "checks": [
+    "가계약금을 보내기 전에 등기부를 보고 조건을 문자로 남겼나",
+    "주소·동·호수가 등기부와 같은가",
+    "보증금·월세와 날짜가 맞나",
+    "월세 내는 날과 받는 계좌를 확인했나",
+    "계약 직전에 뗀 등기부가 처음 본 것과 같은가"
+   ],
+   "docs": [
+    {
+     "name": "계약금 영수증",
+     "where": "집주인에게 받음"
+    }
+   ]
+  },
+  {
+   "id": "r-a-contract",
+   "stage": "contract",
+   "who": "agent",
+   "label": "계약서 작성",
+   "one": "합의한 내용과 특약을 계약서에 적고 서명·날인해 줘요. 당일 등기부도 다시 떼어 보여 달라고 해요.",
+   "doc": true,
+   "docs": [
+    {
+     "name": "임대차계약서",
+     "where": "중개사가 작성"
+    }
+   ]
+  },
+  {
+   "id": "r-a-confirm",
+   "stage": "contract",
+   "who": "agent",
+   "label": "확인·설명서 설명·교부",
+   "one": "권리관계·시설 상태·관리비를 적은 확인·설명서를 설명하고 서명해 한 부를 줘요. 빈칸이 있으면 채워 달라고 해요.",
+   "doc": true,
+   "docs": [
+    {
+     "name": "중개대상물 확인·설명서",
+     "where": "중개사에게 받음"
+    }
+   ]
+  },
+  {
+   "id": "r-a-bond",
+   "stage": "contract",
+   "who": "agent",
+   "label": "공제증서 사본 교부",
+   "one": "중개 사고가 났을 때 배상받을 근거인 공제증서 사본을 건네줘요. 보증 기간이 지나지 않았는지 봐요.",
+   "doc": true,
+   "docs": [
+    {
+     "name": "공제증서 사본",
+     "where": "중개사에게 받음"
+    }
+   ]
+  },
+  {
+   "id": "r-a-commission",
+   "stage": "contract",
+   "who": "agent",
+   "label": "중개보수 안내",
+   "one": "중개보수와 내는 때를 알려 줘요. 상한 안에서 협의할 수 있고, 계약 전에 정해 두는 편이 좋아요."
+  },
+  {
+   "id": "r-report",
+   "stage": "after",
+   "who": "me",
+   "label": "임대차 신고·확정일자",
+   "one": "집주인과 함께 기한 안에 신고할 의무가 있어요. 계약서를 내면 한쪽만 신고해도 되고 확정일자도 함께 받아요.",
+   "doc": true,
+   "checks": [
+    "신고 대상인 지역과 금액인지 확인했나",
+    "기한 안에 신고했나",
+    "신고 대상이 아니면 확정일자를 따로 받았나"
+   ],
+   "docs": [
+    {
+     "name": "임대차계약서",
+     "where": "계약일에 받은 것"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "주택 임대차 계약 신고 — 서비스 안내",
+     "by": "국토교통부 부동산거래관리시스템",
+     "url": "https://rtms.molit.go.kr/main/serviceInfo.do",
+     "why": "신고 대상 지역·금액·기한과 온라인 신고 창구"
+    },
+    {
+     "kind": "official",
+     "title": "주택 임대차 계약 신고제(전월세신고제)",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=2&itritmNo=2&itrrlNo=5",
+     "why": "신고 대상과 방법, 확정일자와의 관계"
+    }
+   ]
+  },
+  {
+   "id": "r-loan-apply",
+   "stage": "after",
+   "who": "me",
+   "label": "대출 신청",
+   "one": "계약서와 서류를 갖춰 은행이나 온라인으로 신청해요. 신청할 수 있는 기간이 상품마다 달라요.",
+   "doc": true,
+   "when": {
+    "fund": [
+     "loan"
+    ]
+   },
+   "tag": "대출",
+   "docs": [
+    {
+     "name": "확정일자 받은 임대차계약서",
+     "where": "신고 뒤 받은 것"
+    },
+    {
+     "name": "주민등록표 등본",
+     "where": "정부24"
+    },
+    {
+     "name": "소득금액증명",
+     "where": "홈택스"
+    },
+    {
+     "name": "등기사항증명서",
+     "where": "인터넷등기소"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "청년전용 보증부월세대출 — 이용절차와 제출서류",
+     "by": "주택도시기금",
+     "url": "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020702.jsp",
+     "why": "신청 순서와 내야 할 서류 목록"
+    }
+   ]
+  },
+  {
+   "id": "r-tax-view",
+   "stage": "after",
+   "who": "me",
+   "label": "미납 세금 열람",
+   "one": "계약한 뒤에는 임대차가 시작하는 날까지 집주인 동의 없이 밀린 세금을 열람할 수 있어요. 보증금 기준은 원문에서 확인해요.",
+   "doc": true,
+   "when": {
+    "deposit": [
+     "big"
+    ]
+   },
+   "tag": "최우선변제 초과",
+   "docs": [
+    {
+     "name": "미납국세 등 열람신청서",
+     "where": "세무서(홈택스로 미리 신청 가능)"
+    },
+    {
+     "name": "임대차계약서",
+     "where": "열람 신청 때 지참"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "미납국세 등 열람신청 홈택스 화면 안내",
+     "by": "국세청",
+     "url": "https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?nttSn=1325154&mi=2207",
+     "why": "누가 언제 어디서 열람하는지 국세청이 안내해요"
+    }
+   ]
+  },
+  {
+   "id": "r-i-report",
+   "stage": "after",
+   "who": "inst",
+   "by": "주민센터",
+   "label": "신고 접수·확정일자",
+   "one": "주민센터가 임대차 신고를 받아 주고, 계약서를 냈으면 확정일자도 부여해 줘요.",
+   "doc": true,
+   "docs": [
+    {
+     "name": "주택 임대차 계약 신고필증",
+     "where": "주민센터·온라인"
+    }
+   ]
+  },
+  {
+   "id": "r-i-loan",
+   "stage": "after",
+   "who": "inst",
+   "by": "은행·보증기관",
+   "label": "대출 심사·승인",
+   "one": "은행이 소득과 집을 심사하고, 보증기관이 보증을 서 줄지 봐요. 결과와 한도를 알려 줘요.",
+   "when": {
+    "fund": [
+     "loan"
+    ]
+   },
+   "tag": "대출"
+  },
+  {
+   "id": "r-recheck",
+   "stage": "movein",
+   "who": "me",
+   "label": "등기부 다시 떼기",
+   "one": "잔금을 보내기 전에 등기부를 다시 떼어, 계약 뒤에 새로 생긴 빚이나 압류가 없는지 봐요.",
+   "doc": true,
+   "docs": [
+    {
+     "name": "등기사항증명서",
+     "where": "인터넷등기소"
+    }
+   ]
+  },
+  {
+   "id": "r-balance",
+   "stage": "movein",
+   "who": "me",
+   "label": "잔금 치르고 열쇠",
+   "one": "남은 보증금을 집주인 계좌로 보내고 영수증과 열쇠를 받아요.",
+   "doc": true,
+   "docs": [
+    {
+     "name": "잔금 영수증",
+     "where": "집주인에게 받음"
+    }
+   ]
+  },
+  {
+   "id": "r-state",
+   "stage": "movein",
+   "who": "me",
+   "label": "집 상태 사진",
+   "one": "짐을 들이기 전에 방마다 사진과 영상을 찍어 둬요. 나갈 때 원상복구 다툼을 막아 줘요.",
+   "checks": [
+    "찍은 날짜가 남게 했나",
+    "흠집·얼룩·고장을 가까이서 찍었나",
+    "집주인이나 중개사에게 보내 뒀나"
+   ]
+  },
+  {
+   "id": "r-settle",
+   "stage": "movein",
+   "who": "me",
+   "label": "관리비·공과금 정산",
+   "one": "입주일을 기준으로 관리비와 전기·가스·수도 요금을 앞사람과 나눠요. 계량기 숫자를 찍어 둬요."
+  },
+  {
+   "id": "r-movein",
+   "stage": "movein",
+   "who": "me",
+   "label": "전입신고",
+   "one": "이사한 날 바로 전입신고를 해요. 들어가 살고 전입신고를 해야 집주인이 바뀌어도 맞설 수 있고, 그 힘은 다음 날부터 생겨요.",
+   "checks": [
+    "계약서와 같은 주소·동·호수로 신고했나",
+    "확정일자를 받아 뒀나"
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "전입신고",
+     "by": "정부24",
+     "url": "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13100000016",
+     "why": "온라인으로 전입신고를 하는 곳"
+    },
+    {
+     "kind": "official",
+     "title": "대항력 및 우선변제권 취득",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=2&itritmNo=3&itrrlNo=1",
+     "why": "전입신고와 확정일자가 하는 일"
+    }
+   ]
+  },
+  {
+   "id": "r-a-balance",
+   "stage": "movein",
+   "who": "agent",
+   "label": "잔금·정산 입회",
+   "one": "잔금 날 관리비 정산과 열쇠 인계를 도와줘요. 등기부를 다시 떼어 보여 달라고 하고, 중개보수 영수증을 받아요."
+  },
+  {
+   "id": "r-i-exec",
+   "stage": "movein",
+   "who": "inst",
+   "by": "은행",
+   "label": "대출 실행",
+   "one": "은행이 대출금을 내보내요. 보통 내 통장을 거치지 않고 집주인 계좌로 바로 보내요.",
+   "when": {
+    "fund": [
+     "loan"
+    ]
+   },
+   "tag": "대출"
+  },
+  {
+   "id": "r-i-guarantee",
+   "stage": "movein",
+   "who": "inst",
+   "by": "보증기관",
+   "label": "반환보증 심사·보증서",
+   "one": "전입신고와 확정일자를 갖춘 뒤 신청하면 집과 계약을 심사해 보증서를 발급해 줘요.",
+   "when": {
+    "deposit": [
+     "big"
+    ]
+   },
+   "tag": "최우선변제 초과"
+  },
+  {
+   "id": "r-tax",
+   "stage": "live",
+   "who": "me",
+   "label": "월세 공제 챙기기",
+   "one": "연말정산에서 월세 세액공제나 현금영수증 소득공제 가운데 하나를 받아요. 요건은 국세청 안내에서 확인해요.",
+   "doc": true,
+   "guide": [
+    [
+     "세액공제 요건에 맞는다",
+     "연말정산 때 서류를 회사에 내요"
+    ],
+    [
+     "요건에 맞지 않는다",
+     "홈택스에 주택임차료 현금영수증을 신청해요"
+    ],
+    [
+     "집주인이 꺼린다",
+     "집주인 동의 없이도 신청할 수 있어요"
+    ]
+   ],
+   "checks": [
+    "무주택 세대와 소득 요건에 맞나",
+    "집의 규모나 가격 요건에 맞나",
+    "계약서 주소로 전입신고를 했나",
+    "월세를 계좌 이체로 내고 내역을 남겼나",
+    "두 공제를 겹쳐 받지 않았나"
+   ],
+   "docs": [
+    {
+     "name": "주민등록표 등본",
+     "where": "정부24"
+    },
+    {
+     "name": "임대차계약서 사본",
+     "where": "내가 가진 것"
+    },
+    {
+     "name": "월세 이체 내역",
+     "where": "은행"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "월세액 세액공제 안내",
+     "by": "국세청",
+     "url": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=40613&cntntsId=239025",
+     "why": "대상자·주택 요건과 내야 할 서류"
+    },
+    {
+     "kind": "official",
+     "title": "현금거래확인신청 및 주택임차료 신고",
+     "by": "국세청",
+     "url": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2473&cntntsId=7798",
+     "why": "월세 현금영수증을 임차인이 직접 신청하는 방법"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-aid-apply",
+   "stage": "live",
+   "who": "me",
+   "label": "주거 지원 신청",
+   "one": "전입신고를 마친 뒤 주민센터나 복지로에서 신청해요. 임대차계약서가 필요해요.",
+   "doc": true,
+   "when": {
+    "fund": [
+     "aid"
+    ]
+   },
+   "tag": "주거 지원",
+   "docs": [
+    {
+     "name": "임대차계약서",
+     "where": "내가 가진 것"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "주거급여 소개·지원대상·신청",
+     "by": "국토교통부 마이홈",
+     "url": "https://www.myhome.go.kr/hws/portal/cont/selectHousingBenefitView.do",
+     "why": "임차 가구가 받는 주거급여의 대상과 신청하는 곳"
+    },
+    {
+     "kind": "official",
+     "title": "주거급여(맞춤형 급여)",
+     "by": "정부24",
+     "url": "https://www.gov.kr/portal/service/serviceInfo/336000000096",
+     "why": "신청 방법과 구비 서류"
+    }
+   ]
+  },
+  {
+   "id": "r-repair",
+   "stage": "live",
+   "who": "me",
+   "label": "고장 나면 알리기",
+   "one": "살다가 고장이 나면 바로 집주인에게 알려요. 쓰는 데 지장이 큰 고장은 집주인이, 사소한 것은 내가 고쳐요.",
+   "links": [
+    {
+     "kind": "official",
+     "title": "임대인의 권리·의무",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=4&itritmNo=2&itrrlNo=2",
+     "why": "집주인이 고쳐야 하는 범위"
+    }
+   ]
+  },
+  {
+   "id": "r-i-cash",
+   "stage": "live",
+   "who": "inst",
+   "by": "국세청",
+   "label": "현금영수증 발급",
+   "one": "한 번 신고해 두면 국세청이 계약 기간 동안 월세 내는 날마다 현금영수증을 발급해 줘요.",
+   "links": [
+    {
+     "kind": "official",
+     "title": "현금거래확인신청 및 주택임차료 신고",
+     "by": "국세청",
+     "url": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2473&cntntsId=7798",
+     "why": "월세 현금영수증을 임차인이 직접 신청하는 방법"
+    }
+   ]
+  },
+  {
+   "id": "r-end",
+   "stage": "end",
+   "who": "me",
+   "label": "계약을 갱신하나요?",
+   "one": "계약이 끝나기 전 정해진 기간 안에 더 살지 나갈지 정해 알려요. 서로 말이 없으면 같은 조건으로 이어져요.",
+   "ask": {
+    "key": "end",
+    "multi": false,
+    "options": [
+     {
+      "v": "renew",
+      "label": "갱신해요",
+      "hint": "갱신 방법을 골라요"
+     },
+     {
+      "v": "leave",
+      "label": "나가요",
+      "hint": "알리고 정산해요"
+     }
+    ]
+   },
+   "guide": [
+    [
+     "조건 그대로 더 살고 싶다",
+     "갱신을 요구하거나 묵시적 갱신을 기다려요"
+    ],
+    [
+     "집주인이 월세를 올리자고 한다",
+     "법이 정한 한도 안인지 확인해요"
+    ],
+    [
+     "나가기로 했다",
+     "기간 안에 글로 알리고 증거를 남겨요"
+    ]
+   ],
+   "checks": [
+    "알려야 하는 기간이 언제인지 확인했나",
+    "더 살 때와 옮길 때의 월 비용을 견줘 봤나",
+    "알린 기록을 남겼나"
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "임대차계약의 갱신",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=4&itritmNo=4&itrrlNo=1",
+     "why": "묵시적 갱신과 갱신 요구의 조건·기간"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-renew",
+   "stage": "end",
+   "who": "me",
+   "label": "갱신 방법 정하기",
+   "one": "갱신요구권은 한 번 쓸 수 있고, 집주인은 법이 정한 사유가 있을 때만 거절할 수 있어요. 올리는 폭에도 한도가 있어요.",
+   "when": {
+    "end": [
+     "renew"
+    ]
+   },
+   "tag": "갱신",
+   "guide": [
+    [
+     "집주인이 조건을 바꾸자고 한다",
+     "갱신요구권을 써서 한도 안으로 맞춰요"
+    ],
+    [
+     "서로 아무 말이 없었다",
+     "묵시적 갱신으로 같은 조건이 이어져요"
+    ],
+    [
+     "보증금이나 월세가 바뀌었다",
+     "계약서를 다시 쓰고 신고해요"
+    ]
+   ],
+   "checks": [
+    "정해진 기간 안에 갱신을 요구했나",
+    "갱신요구권을 이미 쓰지 않았나",
+    "올린 금액이 한도 안인가",
+    "바뀐 계약을 신고하고 확정일자를 받았나",
+    "월세를 밀려 갱신이 막힐 일은 없나"
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "임대차계약의 갱신",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=4&itritmNo=4&itrrlNo=1",
+     "why": "갱신요구권과 집주인이 거절할 수 있는 사유"
+    },
+    {
+     "kind": "official",
+     "title": "차임 또는 보증금의 증감청구",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=4&itritmNo=1&itrrlNo=2",
+     "why": "월세·보증금을 올릴 수 있는 한도"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-notice",
+   "stage": "end",
+   "who": "me",
+   "label": "나간다고 알리기",
+   "one": "계약이 끝나기 전 정해진 기간 안에 나가겠다고 문자나 내용증명으로 알려요. 늦으면 계약이 이어지고, 그 뒤의 해지는 알린 뒤 얼마 지나야 효력이 생겨요.",
+   "when": {
+    "end": [
+     "leave"
+    ]
+   },
+   "tag": "나갈 때",
+   "links": [
+    {
+     "kind": "official",
+     "title": "주택임대차계약의 종료",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=5&itritmNo=1&itrrlNo=1",
+     "why": "계약이 끝나는 경우와 알리는 시점"
+    }
+   ]
+  },
+  {
+   "id": "r-restore",
+   "stage": "end",
+   "who": "me",
+   "label": "원상복구·집 비우기",
+   "one": "들어올 때 찍은 사진과 견줘 내가 망가뜨린 곳을 고치고 짐을 빼요. 살면서 자연스레 낡은 것은 고칠 몫이 아니고, 범위는 특약을 따라요.",
+   "when": {
+    "end": [
+     "leave"
+    ]
+   },
+   "tag": "나갈 때"
+  },
+  {
+   "id": "r-refund",
+   "stage": "end",
+   "who": "me",
+   "label": "보증금 정산",
+   "one": "집을 비우는 날 보증금을 돌려받아요. 밀린 월세와 관리비를 뺀 금액이 맞는지 내역을 확인해요.",
+   "doc": true,
+   "when": {
+    "end": [
+     "leave"
+    ]
+   },
+   "tag": "나갈 때",
+   "guide": [
+    [
+     "새 세입자가 와야 준다고 한다",
+     "계약이 끝나는 날을 알리고 날짜를 못 박아요"
+    ],
+    [
+     "보증금을 못 받고 이사해야 한다",
+     "임차권등기가 등기부에 오른 것을 보고 옮겨요"
+    ],
+    [
+     "정산 금액을 두고 다툰다",
+     "임대차분쟁조정위원회에 조정을 신청해요"
+    ]
+   ],
+   "checks": [
+    "보증금을 받기 전에 전입을 빼지 않았나",
+    "못 받았다면 임차권등기가 등기부에 오른 것을 보고 이사했나",
+    "관리비·공과금을 이사 날 기준으로 정산했나",
+    "빼는 금액의 내역을 받았나",
+    {
+     "t": "대출 상환을 은행과 맞췄나",
+     "when": {
+      "fund": [
+       "loan"
+      ]
+     }
+    }
+   ],
+   "docs": [
+    {
+     "name": "임차권등기명령 신청서",
+     "where": "집 소재지 법원·전자소송"
+    },
+    {
+     "name": "임대차계약서",
+     "where": "내가 가진 것"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "임차권등기명령 신청",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=5&itritmNo=2&itrrlNo=1",
+     "why": "보증금을 못 받고 이사할 때 권리를 지키는 방법"
+    },
+    {
+     "kind": "official",
+     "title": "주택·상가건물 임대차분쟁조정위원회",
+     "by": "대한법률구조공단",
+     "url": "https://www.hldcc.or.kr",
+     "why": "수리·보증금 다툼의 조정을 신청하는 곳"
+    }
+   ],
+   "post": null
+  },
+  {
+   "id": "r-reserve",
+   "stage": "end",
+   "who": "me",
+   "label": "장기수선충당금 받기",
+   "one": "아파트 관리비에 든 장기수선충당금은 집주인 몫이라 나갈 때 돌려받아요. 낸 금액은 관리사무소에서 확인해요.",
+   "doc": true,
+   "when": {
+    "end": [
+     "leave"
+    ]
+   },
+   "tag": "나갈 때",
+   "docs": [
+    {
+     "name": "장기수선충당금 납부확인서",
+     "where": "관리사무소"
+    }
+   ],
+   "links": [
+    {
+     "kind": "official",
+     "title": "장기수선충당금의 반환 청구",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=5&itritmNo=3&itrrlNo=3",
+     "why": "누가 부담하고 언제 돌려받나"
+    }
+   ]
+  },
+  {
+   "id": "r-i-court",
+   "stage": "end",
+   "who": "inst",
+   "by": "법원",
+   "label": "임차권등기명령 결정",
+   "one": "신청을 심리해 임차권등기명령을 내리고 등기소에 등기를 맡겨 줘요. 집주인 동의는 필요 없어요.",
+   "when": {
+    "end": [
+     "leave"
+    ]
+   },
+   "tag": "나갈 때",
+   "links": [
+    {
+     "kind": "official",
+     "title": "임차권등기명령 신청",
+     "by": "법제처 찾기쉬운 생활법령",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629&csmfldClsfSeq=3&itrfldNo=5&itritmNo=2&itrrlNo=1",
+     "why": "신청 요건과 절차"
+    }
+   ]
+  },
+  {
+   "id": "r-i-repay",
+   "stage": "end",
+   "who": "inst",
+   "by": "은행",
+   "label": "대출 연장·상환",
+   "one": "계약을 이어 가면 은행이 연장 심사를 해 줘요. 나가면 돌려받는 보증금으로 대출을 갚아요.",
+   "when": {
+    "fund": [
+     "loan"
+    ]
+   },
+   "tag": "대출"
+  }
+ ]
+}
