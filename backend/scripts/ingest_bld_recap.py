@@ -4,7 +4,7 @@
 사용법:
     python -m scripts.ingest_bld_recap                  # 아직 안 물은 단지와 '0건' 이던 단지(처음은 두 시간 반쯤)
     python -m scripts.ingest_bld_recap --refetch        # 전부 다시 묻는다
-    python -m scripts.ingest_bld_recap --district 41135 --limit 50
+    python -m scripts.ingest_bld_recap --district 41113 --limit 50
     python -m scripts.ingest_bld_recap --check          # 받지 않고 대조·채우기만 다시
     python -m scripts.ingest_bld_recap --check --csv far.csv   # 단지별 표(cv_catalyst 의 후보 표)
 
@@ -31,7 +31,8 @@
 
 - **접속 오류는 멈춘다.** 처음 받을 때 접속 오류를 '0건' 으로 적었다가 용인 세 구 351곳이
   통째로 '대장 없음' 이 됐다. 지금은 올리고, 받은 데까지 커밋한 뒤 종료 코드 1 로 끝난다
-  (다시 돌리면 이어 받는다).
+  (다시 돌리면 이어 받는다). 그 필지의 응답만 앞뒤가 안 맞는 것(`LotError`)은 건너뛰고 센다 —
+  거기서 멈추면 매 실행이 같은 단지 앞에서 끝난다.
 - **'0건' 이 이어지면 멈춘다.** 이 API 는 있는 것도 0 으로 준다. 정상일 때 '0건' 은 흩어져
   있어 id 순으로 둘이 붙은 적도 없다. 새로 물은 단지가 `NONE_RUN_MAX` 곳 연달아 '0건' 이면
   빈 응답 구간이다.
@@ -46,6 +47,9 @@
   않는 단지라, 채울 단지에서는 K-apt 전수를 지번으로 붙여 따로 잰다.
 - **채울 값은 전수 표제부·실거래의 동·K-apt 전수와 맞을 때만 쓴다**(`services/bld_recap.py`
   머리말). 전수가 비어 있으면 채우지 않는다. 모자라게 받은 전수는 건너뛰고 그 앞의 온전한 것을 쓴다.
+- **대조를 통과한 비율이 무너져도 실패다.** 대장은 멀쩡한데 견주는 쪽(전수 합·거래의 동 이름)이
+  망가지면 K-apt 와 어긋나는 값은 하나도 안 나온다 — 통과하는 단지가 없어질 뿐이고, 채우기는
+  이미 채운 값을 전부 비운 채 성공으로 끝난다.
 """
 
 from __future__ import annotations
@@ -89,8 +93,8 @@ NONE_RUN_MAX = 5
 # 한 구가 통째로 남의 대장을 받으면 전체가 90% 아래로, 그 구는 10% 아래로 떨어진다.
 # 구별로는 이름으로 붙은 쌍과 지번으로 붙은 쌍을 더해서 센다 — 화성 만세구·병점구는 이름으로 붙은
 # K-apt 단지가 하나도 없어, 이름 쌍만 세면 그 두 구는 통째로 틀려도 아무 데서도 안 걸린다.
-# 멀쩡한 구의 최저는 93%(병점구 59쌍 중 55)다. 하한을 그보다 훨씬 낮게 두는 것은 스무 쌍짜리
-# 구가 두세 곳에 흔들리지 않게 하려는 것이다.
+# 대조하기 전의 값으로 센다(대조한 뒤의 값은 어긋난 것이 먼저 빠진다). 멀쩡한 구의 최저는
+# 90%(병점구 61쌍 중 55)다. 하한을 그보다 낮게 두는 것은 스무 쌍짜리 구가 두세 곳에 흔들리지 않게 하려는 것이다.
 MATCH_TOL = 0.05
 MATCH_MIN = 0.90
 MATCH_MIN_N = 50
@@ -104,7 +108,13 @@ FILL_MATCH_MIN = 0.97
 # K-apt 가 붙는 표제부 단지는 55곳뿐이라 17곳이 틀려도 전체는 97% 다. 표본이 작아 하한을 낮게 둔다.
 KIND_MATCH_MIN = 0.90
 
-# 채울 단지의 대장이 K-apt 전수의 그 지번 단지와 다른 비율의 상한. 잰 값은 5%(680곳 중 34곳)다 —
+# 대장에 세대수가 있는 단지 중 대조를 다 통과하는 비율의 하한 — 전체와 구별. 잰 값은 전체 95%,
+# 가장 낮은 권선구가 89%(190곳 중 169)다. 전수 합을 절반으로 줄여 보면 0%, 거래의 동 이름 앞에
+# 숫자를 하나 붙여 보면 35%, 한 구의 전수만 절반이면 그 구가 0~2% 로 떨어진다.
+PASS_MIN = 0.85
+DIST_PASS_MIN = 0.70
+
+# 채울 단지의 대장이 K-apt 전수의 그 지번 단지와 다른 비율의 상한. 잰 값은 5%(694곳 중 34곳)다 —
 # 대부분 K-apt 가 1·2단지를 묶어 관리하는 곳의 한쪽이거나 대장이 두 단지를 합쳐 적은 곳이다.
 KAPT_LOT_OFF_MAX = 0.15
 
@@ -156,12 +166,13 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
     def turn(item: tuple[Complex, str]) -> tuple:
         # 안 물은 단지 → 표제부만 → '0건' 이던 단지 순. id 순으로만 두면 새 단지는 id 가 가장 커서
         # 맨 뒤고, 매번 다시 묻는 '0건' 서른 곳이 앞을 막아 `--limit 30` 은 새 단지에 영영 안 닿는다.
-        # `--refetch` 는 받은 지 오래된 것부터 — 나눠 돌려도 다음 것으로 넘어간다.
+        # 묶음 안에서는(`--refetch` 는 전부가 한 묶음) 물은 지 오래된 것부터 — 나눠 돌려도 다음
+        # 것으로 넘어간다. id 순이면 `--limit 3` 은 '0건' 서른 곳의 앞 세 곳만 영영 다시 묻는다.
         cx, w = item
         rec = have.get(cx.id)
-        if refetch and rec is not None:
-            return 1, rec.fetched_at or dt.datetime.min, cx.id
-        return (0 if rec is None else 1 if w == "titles" else 2), dt.datetime.min, cx.id
+        if rec is None:
+            return 0, dt.datetime.min, cx.id
+        return (1 if refetch or w == "titles" else 2), rec.fetched_at or dt.datetime.min, cx.id
 
     todo = sorted(((cx, w) for cx in db.execute(
         select(Complex).where(Complex.sgg_cd.in_(districts))).scalars() if (w := want(cx))), key=turn)
@@ -173,6 +184,8 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
 
     dump = lambda r: json.dumps(r, ensure_ascii=False) if r else ""  # noqa: E731
     done, rem, stop, kept, run = 0, None, None, 0, 0
+    odd: list[str] = []     # 응답의 앞뒤가 안 맞아 건너뛴 단지
+    odd_run = 0
 
     def tick() -> str | None:
         if done % COMMIT_EVERY == 0:
@@ -184,16 +197,31 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
 
     def empty_run(cx: Complex) -> str:
         return (f"{cx.name}({cx.id}) 까지 {run}곳이 연달아 '대장 0건' 이라 멈춤 — 빈 응답 구간입니다. "
-                "잠시 뒤 다시 돌리면 그 단지들부터 다시 묻는다")
+                "잠시 뒤 다시 돌리면 이어서 묻는다")
+
+    def skip_lot(cx: Complex, exc: Exception) -> str | None:
+        """그 필지만의 오류면 적어 두고 넘어간다. 이어지면 필지 탓이 아니다."""
+        odd.append(f"{cx.name}({cx.id}) {exc}")
+        rec = have.get(cx.id)
+        if rec is not None:
+            rec.fetched_at = dt.datetime.now()  # 안 적으면 오래된 것부터 물을 때 늘 맨 앞에 남는다
+        return f"{odd_run}곳이 연달아 응답의 앞뒤가 안 맞아 멈춤 — {odd[-1]}" if odd_run >= NONE_RUN_MAX else None
 
     for cx, what in todo:
         rec = have.get(cx.id)
         if what == "titles":
             try:
                 titles, rem = br.fetch_lot_titles(rec.sigungu_cd, rec.bjdong_cd, rec.plat_gb, rec.bun, rec.ji)
+            except br.LotError as exc:
+                odd_run += 1
+                if (stop := skip_lot(cx, exc)):
+                    break
+                continue
             except br.BldError as exc:
-                stop = f"{cx.name}({cx.id}) 에서 멈춤 — {exc}"
+                stop = f"{cx.name}({cx.id}) 에서 멈춤 — {exc}. 받아 둔 것으로 채우기만 하려면 --check"
                 break
+            odd_run = 0
+            rec.fetched_at = dt.datetime.now()
             # 총괄표제부가 있는 필지에 동별 표제부가 없는 일은 받은 1,752곳 중에 없었다. 빈 것은
             # 빈 응답이다. '[]' 로 적어 두되 다음에 또 묻고, 처음 빈 것은 '0건' 이 이어지는지에
             # 센다(지난번에도 비었던 곳은 안 센다 — 정말 없는 필지가 있으면 거기서 영영 멈춘다).
@@ -226,9 +254,15 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
                 titles: list[dict] = []
                 if kind == "recap":
                     titles, rem = br.fetch_lot_titles(cx.sgg_cd, code, lot.plat_gb, lot.bun, lot.ji)
+            except br.LotError as exc:
+                odd_run += 1
+                if (stop := skip_lot(cx, exc)):
+                    break
+                continue
             except br.BldError as exc:
-                stop = f"{cx.name}({cx.id}) 에서 멈춤 — {exc}"
+                stop = f"{cx.name}({cx.id}) 에서 멈춤 — {exc}. 받아 둔 것으로 채우기만 하려면 --check"
                 break
+            odd_run = 0
             vals["kind"] = kind
             vals["skip"] = "" if kind else "none"
             vals["recap_json"] = dump(rows if kind == "recap" else [])
@@ -268,6 +302,8 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
         if (stop := tick()):
             break
     db.commit()
+    if odd:
+        print(f"[!] 응답의 앞뒤가 안 맞아 건너뛴 단지 {len(odd):,}곳 — 다음 실행에서 다시 묻는다: " + " · ".join(odd[:5]))
     return done, stop, kept
 
 
@@ -283,10 +319,12 @@ def evidence(db) -> dict[int, tuple[bool, rule.Evidence]]:
             owned[(cx.sgg_cd, recs[cx.id].bjdong_cd)].add(lot)
     # 법정동마다 **온전히 받은** 마지막 스냅샷. 줄의 last_seen 최댓값으로 잡지 않는다 —
     # `ingest_bldrgst` 는 기대한 줄 수와 받은 수가 달라도 받은 줄의 날짜를 올리므로, 한 쪽이 빠진
-    # 스냅샷이 '최근' 이 되면 안 온 줄이 말소된 건축물로 읽힌다(`rule.Census` 머리말).
+    # 스냅샷이 '최근' 이 되면 안 온 줄이 말소된 건축물로 읽힌다(`rule.Census` 머리말). 기대 0·받음 0
+    # 도 온전한 것이 아니다 — 이 API 는 있는 것도 0 으로 줘서, 세류동(5,565동)이 한 번 0 으로 오면
+    # 그 동네의 채운 세대수가 전부 비워진다. 동 하나로는 구별 검사에도 안 걸린다.
     latest = {(sgg, bjd): day or "" for sgg, bjd, day in db.execute(select(
         BldRun.sigungu_cd, BldRun.bjdong_cd, func.max(BldRun.taken_on)).where(
-        BldRun.expected == BldRun.fetched).group_by(BldRun.sigungu_cd, BldRun.bjdong_cd))}
+        BldRun.expected == BldRun.fetched, BldRun.expected > 0).group_by(BldRun.sigungu_cd, BldRun.bjdong_cd))}
     census = rule.Census(db.execute(select(
         BldUnit.sigungu_cd, BldUnit.bjdong_cd, BldUnit.plat_plc, BldUnit.bld_nm, BldUnit.main_purps,
         BldUnit.hhld_cnt, BldUnit.use_apr_day, BldUnit.last_seen).where(
@@ -428,15 +466,15 @@ def audit(db, ev: dict | None = None) -> list[str]:
     # K-apt 단지와 맞는 비율을 본다. 안 맞는 곳은 규칙이 버리므로 채운 값에는 안 남는다 —
     # 여기서 보는 것은 그 비율이 갑자기 커지지 않았나다.
     near = off = 0
-    for cid, rd in read.items():
-        cx = cxs[cid]
-        if not ev[cid][1].kapt_lot or not (rd.hh_ok or rd.hh_why == rule.KAPT_LOT_WHY) \
-                or (cx.household_count and not _mine(cx, recs[cid])):
+    for cid, rd in raw.items():
+        cx, lots = cxs[cid], ev[cid][1].kapt_lot
+        if not lots or not rd.hh or (cx.household_count and not _mine(cx, recs[cid])):
             continue
-        near += 1
-        off += not rd.hh_ok
         tot[cx.sgg_cd] += 1
-        ok[cx.sgg_cd] += bool(rd.hh_ok)
+        ok[cx.sgg_cd] += any(abs(rd.hh / k - 1) <= MATCH_TOL for k in lots)
+        if rd.hh_ok or rd.hh_why == rule.KAPT_LOT_WHY:
+            near += 1
+            off += not rd.hh_ok
     if near:
         print(f"채울 단지 중 K-apt 전수가 지번으로 붙는 {near:,}곳: {near - off:,}곳이 그 단지와 "
               f"{MATCH_TOL:.0%} 안 ({1 - off / near:.1%}) · 다른 {off:,}곳은 채우지 않는다")
@@ -452,6 +490,23 @@ def audit(db, ev: dict | None = None) -> list[str]:
         elif ok[sgg] / tot[sgg] < DIST_MATCH_MIN:
             bad.append(f"{name(sgg)} 에서 K-apt 세대수와 맞는 곳이 {tot[sgg]}곳 중 {ok[sgg]}곳입니다 "
                        f"({ok[sgg] / tot[sgg]:.0%}, 하한 {DIST_MATCH_MIN:.0%}) — 그 구의 단지를 잘못 짚고 있습니다")
+    # ⑥ 대조를 통과한 비율. 여기까지의 검사는 '통과한 값이 맞나' 라, 통과한 것이 없으면 다 지나간다
+    n_hh, n_ok = collections.Counter(), collections.Counter()
+    for cid, rd in raw.items():
+        if rd.hh:
+            n_hh[cxs[cid].sgg_cd] += 1
+            n_ok[cxs[cid].sgg_cd] += bool(rd.hh_ok)
+    all_hh, all_ok = sum(n_hh.values()), sum(n_ok.values())
+    if all_hh:
+        print(f"대장에 세대수가 있는 {all_hh:,}곳 중 {all_ok:,}곳이 대조를 다 통과했다 ({all_ok / all_hh:.1%})")
+    low = [(name(s), n_ok[s], n_hh[s]) for s in sorted(n_hh)
+           if n_hh[s] >= DIST_MIN_N and n_ok[s] / n_hh[s] < DIST_PASS_MIN]
+    if all_hh >= MATCH_MIN_N and all_ok / all_hh < PASS_MIN:
+        low.insert(0, ("전체", all_ok, all_hh))
+    if low:
+        bad.append("대조를 통과한 단지가 너무 적습니다 — " + " · ".join(f"{a} {x:,}/{y:,} ({x / y:.0%})" for a, x, y in low)
+                   + ". 대장이 아니라 견주는 쪽(전수 표제부·거래의 동 이름)이 망가졌을 수 있습니다. "
+                   "이대로 채우면 이미 채운 세대수를 비웁니다")
     if thin:
         print(f"[!] K-apt 와 견줄 쌍이 {DIST_MIN_N}곳이 안 돼 구별로 확인하지 못한 구: {' · '.join(thin)}")
     wait = sum(1 for rec in recs.values() if rec.kind == "recap" and not rule.rows_of(rec.title_json))
@@ -521,8 +576,8 @@ def write_csv(path: str, db, read: dict[int, rule.Reading]) -> int:
     `lland` 를 쓸 때는 `miss` 와 `lmiss` 를 같이 준다(`lmiss` 는 용적률은 있고 세대당 대지만 못 쓰는 곳).
 
     세대당 대지는 **대장이 말한 세대수**로 나눈다. 채울 값(`hh_ok`)이 아니다 — 같은 줄의
-    대지면적과 세대수의 비라 단지가 한 필지에 다 안 들어가도 비는 맞는다. 전수 표제부 합과 다른
-    줄만 뺀다(`lmiss`). 세대수 칸이 틀린 대장이 거기 있고(삼성미도 12 — 실제 76, 세대당 281㎡ 로
+    대지면적과 세대수의 비라 단지가 한 필지에 다 안 들어가도 비는 맞는다. 합계 줄이 섞인 표제부와
+    전수 표제부 합과 다른 줄만 뺀다(`lmiss`). 세대수 칸이 틀린 대장이 거기 있고(삼성미도 12 — 실제 76, 세대당 281㎡ 로
     표의 최댓값이었다), 옆 단지까지 센 대장과 가를 근거가 없다.
     """
     cxs = {c.id: c for c in db.execute(select(Complex)).scalars()}
@@ -530,7 +585,7 @@ def write_csv(path: str, db, read: dict[int, rule.Reading]) -> int:
     old_before = dt.date.today().year - 30
     has = {cid: rd for cid, rd in read.items() if not rd.far_why}
     lf = {cid: math.log(rd.far) for cid, rd in has.items()}
-    ll = {cid: math.log(rd.land / rd.hh) for cid, rd in has.items() if rd.hh and rd.hh_why != rule.CENSUS_WHY}
+    ll = {cid: math.log(rd.land / rd.hh) for cid, rd in has.items() if rd.hh and rd.hh_why not in (rule.CENSUS_WHY, rule.TOTAL_ROW_WHY)}
     mlf = sum(lf.values()) / max(len(lf), 1)
     mll = sum(ll.values()) / max(len(ll), 1)
     rows = []
@@ -567,6 +622,9 @@ def main() -> int:
     ap.add_argument("--csv", help="단지별 표를 이 경로에 쓴다")
     args = ap.parse_args()
 
+    if (odd := [d for d in args.district or [] if d not in DISTRICTS]):
+        print(f"[X] 우리가 모으는 구가 아닙니다: {', '.join(odd)}")  # 안 막으면 '물을 단지 0곳' 으로 성공한다
+        return 1
     if not inspect(engine).has_table(BldRecap.__tablename__):
         print("[X] bld_recaps 테이블이 없습니다 → python -m scripts.migrate")
         return 1

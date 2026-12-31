@@ -39,8 +39,8 @@
    2,118 = 927 + 1,191), 이웃 단지의 동이 그 필지에 얹힌 곳(목화 490 ↔ 420).
 
 K-apt 값이 있는 단지로 재면(2026-12-31, 825곳) 1~3 의 대조 없이는 5% 안이 97.3%, 두 배 넘게
-틀린 곳이 9곳이고, 대조하면 99.1%(805곳) 와 1곳이다. 채울 단지에서 재면 — 4 가 붙는 680곳 —
-1~3 을 통과한 값의 95.0% 가 맞고, 나머지는 4 가 버린다. 총괄과 전수가 어긋난 쌍에서 어느 쪽이
+틀린 곳이 9곳이고, 대조하면 99.1%(805곳) 와 1곳이다. 채울 단지에서 재면 — 4 가 붙는 694곳 —
+1~3 을 통과한 값의 95.1% 가 맞고, 나머지는 4 가 버린다. 총괄과 전수가 어긋난 쌍에서 어느 쪽이
 맞는지는 갈린다(K-apt 로 가른 14곳 중 총괄 5·전수 8). 고르지 않고 버린다.
 """
 
@@ -53,8 +53,8 @@ from pathlib import Path
 
 MANUAL = Path(__file__).resolve().parents[3] / "data" / "manual"
 
-# 사용승인 연도와 DB 준공 연도가 이만큼까지 달라도 같은 건물로 본다. 실거래의 건축년도와
-# 대장의 사용승인일은 연말 준공에서 한 해씩 어긋난다(견줄 수 있는 단지 중 6곳).
+# 사용승인 연도와 DB 준공 연도가 이만큼까지 달라도 같은 건물로 본다. 총괄표제부의 사용승인일만
+# 보면 받은 단지 중 7곳이 실거래의 건축년도와 한 해 어긋난다(동별 표제부까지 보면 다 맞는다).
 YEAR_SLACK = 1
 
 # 총괄표제부의 용적률과 '용적률 산정 연면적 ÷ 대지면적' 이 이 비율 넘게 다르면 면적 칸을
@@ -85,6 +85,7 @@ CENSUS_TOL = 0.05
 KAPT_LOT_WHY = "K-apt 전수의 그 지번 단지와 다름"
 CENSUS_WHY = "전수 표제부 합과 다름"
 WRONG_LOT_WHY = "대장의 주소가 물은 지번과 다름"
+TOTAL_ROW_WHY = "표제부에 합계 줄이 섞임"
 
 
 @dataclass(frozen=True)
@@ -168,10 +169,13 @@ def addr_lot(address: str | None) -> tuple[str, Lot] | None:
 
     '…동/리/가' 로 끝나는 낱말 바로 뒤가 지번 모양일 때만 읽는다. 이름으로 붙은 K-apt 단지로
     재면 이렇게 읽은 지번이 우리 단지의 지번과 같은 곳이 817곳 중 737곳이다.
+
+    부번이 없으면 '파장동 635- 북수원하우스토리' 처럼 하이픈만 남겨 오기도 한다(1,945곳 중 48곳).
+    못 읽으면 그 단지는 '견줄 K-apt 가 없다' 로 조용히 통과하므로 떼고 읽는다.
     """
     toks = (address or "").split()
     for name, nxt in zip(toks, toks[1:]):
-        lot = parse_jibun(nxt)
+        lot = parse_jibun(nxt.rstrip("-"))
         if lot and name[-1:] in "동리가":
             return name, lot
     return None
@@ -260,7 +264,9 @@ class Census:
             for plc, year, hh in self.by_name.get((sgg, bjd, name), []):
                 # 연도는 한 해까지 어긋나도 같은 단지로 본다. 여러 필지에 걸친 단지는 단계로
                 # 준공되는 것이 보통이다 — 서동탄역우남퍼스트빌은 10동이 2002년, 옆 필지의 6동이
-                # 2003년이라 연도가 같은 것만 찾던 때는 옆 필지가 안 잡혔다.
+                # 2003년이라 연도가 같은 것만 찾던 때는 옆 필지가 안 잡혔다. 값은 있다: 지금 자료에서
+                # 이것만으로 막힌 틀린 값은 없고(그 단지는 거래의 동으로도 걸린다), 작은 단지 6곳이
+                # 이름만 같은 이듬해 건물 때문에 빈 채로 남는다. 버리는 쪽을 골랐다.
                 if plc not in plcs and plc_lot(plc) not in owned and any(abs(year - y) <= YEAR_SLACK for y in years):
                     orphan += hh
         return lot_hh, orphan
@@ -271,8 +277,14 @@ def norm_dong(text) -> str:
 
     '청계포레스트 403동'·'114동(68세대)' 처럼 군말이 붙은 것은 '숫자+동' 만 뗀다. 그런 이름이
     하나만 섞여도 그 단지의 동 대조가 통째로 꺼졌다.
+
+    번호가 있어도 아파트 동의 이름이 아닌 것은 빈 이름으로 돌린다. '주건축물제1동' 은 동 이름을
+    안 적은 건물에 붙는 기본 이름이라 어느 필지에나 있다 — '1' 로 읽으면 필지마다 한 동인 단지의
+    모든 동이 '같은 1동' 이 된다. '상가1동', 여러 동을 묶은 '701동내지708동' 도 그렇다.
     """
     d = "".join(str(text or "").split()).upper()
+    if re.search(r"주건축물|부속건축물|상가|내지", d):
+        return ""
     m = re.search(r"(\d{1,4})동", d)
     if m:
         return m.group(1)
@@ -315,7 +327,8 @@ def one_recap(rows: list[dict]) -> dict | None:
     한 필지에 총괄표제부가 둘인 29곳을 열어 보니 24곳은 같은 대장이 두 번 실렸거나 칸이 다 빈
     껍데기가 하나 딸린 것이었다(K-apt 와 견줄 수 있는 6곳이 전부 5% 안). 나머지 5곳은 두 줄이
     다른 세대수를 적었다(1,186 과 1,201). 그래서 0 이 아닌 세대수가 한 가지, 용적률·대지면적도
-    한 가지일 때만 합친다.
+    한 가지일 때만 합친다. 용적률을 반올림해서 견주지 않는다 — 그러면 기흥삼정선비마을이 살아나는데
+    (236.74 와 236.7437), 대장의 312 는 상가동 세대까지 센 값이고 전수·K-apt 는 299 다.
     """
     if len(rows) == 1:
         return rows[0]
@@ -423,6 +436,8 @@ def read(recap_rows: list[dict], title_rows: list[dict], *, build_year: int | No
         bc = _f(titles[0].get("bcRat"))
         years = [y for y in map(_year, titles) if y]
         far_why = "" if far > 0 and land > 0 else "용적률·대지면적 빔"
+        if _has_total_row(titles):
+            far_why = TOTAL_ROW_WHY  # 산정 연면적도 두 번 더해져 용적률이 두 배가 된다
 
     # 그 지번에 선 건물이 우리 단지인가. 사용승인 연도가 다르면 재건축됐거나 다른 건물이다.
     year = min(years, key=lambda y: abs(y - build_year)) if years and build_year else (years[0] if years else None)
@@ -464,7 +479,7 @@ def _hh_why(hh: int, total_row: bool, titles: list[dict], ev: Evidence | None, n
     if hh <= 0:
         return "세대수 빔"
     if total_row:
-        return "표제부에 합계 줄이 섞임"
+        return TOTAL_ROW_WHY
     if ev is None:
         return "대조할 근거 없음"
     if ev.lot_hh is None:

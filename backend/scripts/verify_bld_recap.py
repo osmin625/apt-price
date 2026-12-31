@@ -40,6 +40,7 @@ import types
 from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -53,9 +54,10 @@ from app.realestate.clients.kapt import KaptBasis  # noqa: E402
 from app.realestate.models import Base, BldRecap, BldRun, BldUnit, Complex, KaptUnit, Trade  # noqa: E402
 from app.realestate.services import bld_recap as rule  # noqa: E402
 from scripts import ingest_bld_recap as ing  # noqa: E402
-from scripts import ingest_kapt  # noqa: E402
+from scripts import ingest_bldrgst, ingest_kapt  # noqa: E402
 
 E = rule.Evidence
+LotError = br.LotError  # 가짜 API 가 던지는 것. `br.LotError` 를 바꿔치면 적재가 못 알아본다
 
 
 def recap(**kw) -> dict:
@@ -262,7 +264,7 @@ def census_cases() -> dict[str, bool]:
     # 신우: 표제부에 '701동내지708동' 518세대가 동 여덟 줄과 나란히 있다. 더하면 1,036 이다.
     agg = dongs(range(701, 709), hh=60) + [title(hhldCnt=480, dongNm="701동내지708동", useAprDay="20050630")]
     a = R([], agg, build_year=2005, evidence=E(960))
-    out["합계 줄이 섞인 표제부는 안 쓴다"] = a.hh_ok == 0 and a.hh_why == "표제부에 합계 줄이 섞임"
+    out["합계 줄이 섞인 표제부는 안 쓴다"] = a.hh_ok == 0 and a.hh_why == a.far_why == "표제부에 합계 줄이 섞임"
 
     # 전수 표제부 색인. 그 필지 합, 임자 없는 같은 이름 동.
     u = lambda bjd, plc, nm, purps, hh, apr, seen="20261013": ("41117", bjd, plc, nm, purps, hh, apr, seen)  # noqa: E731
@@ -288,10 +290,17 @@ def census_cases() -> dict[str, bool]:
         and rule.plc_lot("경기도 화성시 봉담읍 동화리 산12번지") == rule.Lot("1", "0012", "0000"))
     out["K-apt 주소에서 법정동과 지번을 읽는다"] = (
         rule.addr_lot("경기도 군포시 산본동 1055 매화마을") == ("산본동", rule.Lot("0", "1055", "0000"))
+        and rule.addr_lot("경기도 수원장안구 파장동 635- 북수원하우스토리 아파트") == ("파장동", rule.Lot("0", "0635", "0000"))
         and rule.addr_lot("경기도 수원시 영통구 봉영로 1620") is None and rule.addr_lot(None) is None)
     out["동 이름을 같은 모양으로 맞춘다"] = (
         [rule.norm_dong(x) for x in ("제101동", "101 동", "a동", "가동", "청계포레스트 403동", "114동(68세대)")]
         == ["101", "101", "A", "가", "403", "114"])
+    out["번호가 있어도 아파트 동이 아닌 이름은 견주지 않는다"] = (
+        {rule.norm_dong(x) for x in ("주건축물제1동", "부속건축물제2동", "상가1동", "701동내지708동")} == {""})
+    # 필지마다 한 동인 단지. 어느 필지에나 있는 기본 이름이 같다고 '이 필지의 동' 으로 보면 안 된다.
+    a = read([], [title(hhldCnt=19, dongNm="주건축물제1동", grndFlrCnt=5)], build_year=2012,
+             evidence=E(19, 19, frozenset({"주건축물제1동"})))
+    out["기본 동 이름이 같은 것은 근거가 아니다"] = a.hh_ok == 0
     return out
 
 
@@ -324,6 +333,10 @@ def _raises(fn) -> tuple[bool, str]:
         return False, ""
     except br.BldError as exc:
         return True, str(exc)
+
+
+# 특수문자가 든 가짜 키. 다 글자뿐인 키로 시험하면 인코딩한 꼴이 원문과 같아 못 지워도 통과한다.
+KEY = "SECRET+k/9x8y=="
 
 
 def fetch_cases() -> dict[str, bool]:
@@ -363,7 +376,7 @@ def fetch_cases() -> dict[str, bool]:
     out["끝까지 비어야 '없음' 이다"] = kind == "" and len(calls) == 2 * br.ZERO_RETRY
 
     def down(op, params, n):
-        raise httpx.ConnectError("https://apis.data.go.kr/x?serviceKey=SECRET-KEY 연결 실패")
+        raise httpx.ConnectError(f"https://apis.data.go.kr/x?serviceKey={KEY} 연결 실패")
 
     with fake_api(down):
         raised, msg = _raises(lambda: br.fetch_lot(*lot))
@@ -408,10 +421,21 @@ def fetch_cases() -> dict[str, bool]:
         raised, _ = _raises(lambda: br.fetch_lot(*lot))
     out["쪽이 겹쳐 같은 대장이 두 번 오면 올린다"] = raised
 
+    def kind_of(api) -> str:
+        with fake_api(api):
+            try:
+                br.fetch_lot(*lot)
+            except br.BldError as exc:
+                return type(exc).__name__
+        return ""
+
+    out["그 필지만의 오류와 접속 오류를 가른다"] = [kind_of(f) for f in (short, overlap, down)] == ["LotError", "LotError", "BldError"]
+
     # 진짜 `_get` 을 지나는 길 — 응답의 모양. 한도 초과·게이트웨이 오류가 header 없는 JSON 으로 오면
     # 0건으로 읽혔다. `_get` 만 부르지 않고 `fetch_lot`·`fetch_lot_titles` 까지 부른다 — 중간에서 오류를
     # 빈 결과로 삼키면 같은 실패가 한 층 위에서 되살아난다.
-    url = "http://apis.data.go.kr/x?serviceKey=SECRET-KEY"
+    coded = quote(KEY, safe="")
+    url = f"http://apis.data.go.kr/x?serviceKey={coded}"
 
     def http(status, text):
         req = httpx.Request("GET", url)
@@ -419,7 +443,7 @@ def fetch_cases() -> dict[str, bool]:
         br.httpx = types.SimpleNamespace(get=lambda *a, **k: httpx.Response(status, text=text, request=req),
                                          HTTPError=httpx.HTTPError)
         br.time = types.SimpleNamespace(sleep=lambda s: None)
-        br.settings = types.SimpleNamespace(molit_service_key="SECRET-KEY")
+        br.settings = types.SimpleNamespace(molit_service_key=KEY)
         try:
             return [_raises(lambda: fn(*lot)) for fn in (br.fetch_lot, br.fetch_lot_titles)]
         finally:
@@ -434,7 +458,10 @@ def fetch_cases() -> dict[str, bool]:
         "서버 오류인데 본문은 정상 모양": (500, reply()),
         "게이트웨이 화면": (502, f"<html>The requested URL {url} was rejected"),
         "200 인데 요청 주소를 되돌리는 화면": (200, f"<html>Request rejected: {url}&_type=json"),
-        "200 인데 키만 되돌리는 화면": (200, "<html>key SECRET-KEY is not registered"),
+        "200 인데 키만 되돌리는 화면": (200, f"<html>key {KEY} is not registered"),
+        "키를 인코딩해 되돌리는 화면": (200, f"<html>key {coded} is not registered"),
+        "키를 소문자로 인코딩해 되돌리는 화면": (200, f"<html>key {coded.replace('%2B', '%2b').replace('%2F', '%2f').replace('%3D', '%3d')} x"),
+        "키를 두 번 인코딩해 되돌리는 화면": (200, f"<html>key {quote(coded, safe='')} is not registered"),
         "결과 코드가 한도 초과": (200, reply("22", f"LIMITED {url}")),
         "header 없음": (200, "{}"),
         "response 가 글자": (200, '{"response": "error"}'),
@@ -620,6 +647,11 @@ def wiring_cases() -> dict[str, bool]:
     out["받은 줄의 주소가 물은 지번과 다르면 안 쓴다"] = why[11] == rule.WRONG_LOT_WHY
     out["표제부를 못 받은 총괄은 채우지 않는다"] = why[12] == "동별 표제부 없음"
 
+    # 다음 스냅샷에서 그 법정동이 통째로 0 으로 왔다. 기대 0·받음 0 이라 '온전' 해 보인다.
+    _run_of(db, "20270110", ("41117",), 0, 0)
+    db.commit()
+    out["0 으로 온 전수를 '온전히 받음' 으로 읽지 않는다"] = {cid: rd.hh_why for cid, rd in ing.readings(db).items()} == why
+
     # 다음 스냅샷이 모자라게 왔다(9줄 중 8줄). 안 온 줄은 말소가 아니라 못 받은 것이다.
     _run_of(db, "20270115", ("41117",), 9, 8)
     for u in db.query(BldUnit).filter(BldUnit.pk != "x4"):
@@ -636,7 +668,10 @@ def wiring_cases() -> dict[str, bool]:
 
     # 후보 표. 세대수 칸이 틀린 대장(전수와 다름)으로 세대당 대지를 나누지 않는다.
     _add(db, 13, recap_rows=[recap(hhldCnt=60, platArea=15000)], census=300)
-    db.query(BldUnit).filter_by(pk="u13").one().last_seen = "20270201"
+    _add(db, 14, title_rows=[title(dongNm=f"{d}동", hhldCnt=100, vlRatEstmTotArea=10000, platArea=15000) for d in (101, 102, 103)]
+         + [title(dongNm="(총괄)", hhldCnt=300, vlRatEstmTotArea=30000, platArea=15000)], year=2012, census=300)
+    for pk in ("u13", "u14"):
+        db.query(BldUnit).filter_by(pk=pk).one().last_seen = "20270201"
     db.commit()
     with tempfile.TemporaryDirectory() as tmp:
         path = str(Path(tmp) / "far.csv")
@@ -645,6 +680,7 @@ def wiring_cases() -> dict[str, bool]:
             table = {int(r["complex_id"]): r for r in csv.DictReader(f)}
     out["세대수가 틀린 대장으로 세대당 대지를 나누지 않는다"] = (
         (table[13]["miss"], table[13]["lmiss"], table[13]["lland"]) == ("0", "1", "0.0") and table[2]["lmiss"] == "0")
+    out["합계 줄이 섞인 표제부는 후보 표에서 뺀다"] = table[14]["miss"] == "1"
     out["후보 표의 요인 열에는 빈 칸이 없다"] = all(
         r[c] != "" for r in table.values() for c in ("lfar", "lland", "miss", "lmiss", "old30", "old_miss", "old_lfar", "old_lland"))
     db.close()
@@ -728,6 +764,51 @@ def audit_cases() -> dict[str, Callable[[], bool]]:
                 r.filled_hh = 300
         return build
 
+    def broken_side(only_one: bool):
+        """대장은 K-apt 와 같은데 전수의 합이 절반이다. 통과한 값이 없으니 '맞는 비율' 에는 아무것도 안 걸린다."""
+        def build(db):
+            for i in range(1, 301):
+                sgg = "41117" if i <= 276 else "41461"
+                _add(db, i, hh=300, sgg=sgg, recap_rows=[recap()], census=150 if i > 276 or not only_one else "same")
+        return build
+
+    def scattered(db):
+        # 전수에 없는 단지가 세 구에 7% 씩 흩어졌다. 어느 구도 10% 를 안 넘는다.
+        for i in range(1, 301):
+            _add(db, i, hh=300, sgg=("41117", "41461", "41173")[i % 3], recap_rows=[recap()], census=None if i <= 21 else "same")
+
+    def lots_off(db):
+        # 채울 단지 60곳 중 12곳(20%)이 K-apt 전수의 그 지번 단지와 다르다. 구별 하한 70% 에는 안 걸린다.
+        for i in range(1, 161):
+            sgg = "41117" if i <= 100 else "41461"
+            _add(db, i, hh=300 if i <= 100 else None, sgg=sgg, recap_rows=[recap()])
+            if i > 100:
+                db.add(KaptUnit(kapt_code=f"K{i}", sgg_cd=sgg, name="x", build_year=2005, address=f"경기도 용인시 영통동 {i}",
+                                household_count=300 if i <= 148 else 520, first_seen=SEEN, last_seen=SEEN))
+
+    def lots_with(said: int, census: int, n_off: int, kapt: int):
+        """이름으로 붙은 K-apt 가 없는 구의 60곳. 앞 `n_off` 곳은 대장이 `said`, 전수가 `census` 다."""
+        def build(db):
+            for i in range(1, 361):
+                off = 300 < i <= 300 + n_off
+                _add(db, i, hh=300 if i <= 300 else None, sgg="41117" if i <= 300 else "41461",
+                     recap_rows=[recap(hhldCnt=said if off else 300)], census=census if off else "same")
+                if i > 300:
+                    db.add(KaptUnit(kapt_code=f"K{i}", sgg_cd="41461", name="x", build_year=2005, address=f"경기도 용인시 영통동 {i}",
+                                    household_count=kapt if off else 300, first_seen=SEEN, last_seen=SEEN))
+        return build
+
+    def no_dong(db):
+        for i in range(1, 81):
+            _add(db, i, hh=300, **({"skip": "dong"} if i <= 12 else {"recap_rows": [recap()]}))
+
+    def no_titles(db):
+        town()(db)
+        db.flush()
+        db.query(BldRecap).filter_by(complex_id=9).one().title_json = "[]"
+
+    few = lambda bad: [b for b in bad if "통과한 단지가 너무 적습니다" in b]  # noqa: E731
+
     def small(n_none: int, bad_lot=0, no_census=0):
         """단지 스무 곳짜리 구(41461)와 멀쩡한 큰 구."""
         def build(db):
@@ -763,6 +844,18 @@ def audit_cases() -> dict[str, Callable[[], bool]]:
         # 한 동짜리 25곳 중 4곳이 틀렸다. 섞어 보면 164곳 중 4곳(2.4%)이라 통과한다.
         "한 동짜리만 따로 틀려도 걸린다": lambda: [("표제부 단지의" in b) for b in problems(town(off=1.3, n=140, title_wrong=4))] == [True],
         "전수 표제부가 비면 걸린다": lambda: any("전수가 비었거나" in b for b in problems(town(census=None))),
+        "전수에 없는 단지가 여러 구에 흩어져도 걸린다": lambda: (lambda bad: len(bad) == 1 and "곳이 법정동 전수 표제부에 없습니다" in bad[0])(
+            problems(scattered)),
+        "견주는 쪽이 망가져 통과하는 단지가 없으면 걸린다": lambda: any("전체 0/300" in b for b in few(problems(broken_side(False)))),
+        "한 구의 견주는 쪽만 망가져도 걸린다": lambda: (lambda bad: len(bad) == 1 and "0/24" in bad[0] and "전체" not in bad[0])(
+            problems(broken_side(True))),
+        "채울 단지가 그 지번의 K-apt 와 자주 다르면 걸린다": lambda: [("그 지번 단지와 다른 비율" in b) for b in problems(lots_off)] == [True],
+        # 대장이 전수와도 K-apt 와도 다르다. 대조한 뒤의 값으로 세면 이 구의 쌍이 0 이 돼 '확인 못 한 구' 로 지나간다.
+        "이름 쌍이 없는 구가 통째로 틀리면 지번 쌍으로 걸린다": lambda: one(problems(lots_with(520, 300, 60, 300))),
+        # 전수와 달라 버린 12곳은 '그 지번의 K-apt 와 다르다' 가 아니다. 섞어 세면 멀쩡한 구가 막힌다.
+        "다른 까닭으로 버린 단지는 그 비율에 안 센다": lambda: problems(lots_with(300, 240, 12, 300)) == [],
+        "법정동을 못 찾은 단지가 몰리면 걸린다": lambda: [("법정동을 목록에서" in b) for b in problems(no_dong)] == [True],
+        "표제부를 못 받은 단지 수를 알린다": lambda: "동별 표제부를 못 받은 단지 1곳" in _problems(no_titles)[1],
         "견줄 단지가 적으면 채우지 않는다": lambda: any("견줄 단지가" in b for b in problems(town(n=30))),
         "확인하지 못한 구를 이름으로 알린다": lambda: "구별로 확인하지 못한 구: 용인시 처인구" in _problems(
             lambda db: (town()(db), [_add(db, i, hh=300, sgg="41461", recap_rows=[recap()]) for i in range(101, 111)]))[1],
@@ -779,6 +872,7 @@ class Api:
         self.empty = lambda n, bun: False     # 빈 응답을 줄까(총괄·표제부 둘 다)
         self.no_recap = lambda bun: False     # 총괄 호출만 빌까
         self.no_titles = lambda bun: False    # 동별 표제부 호출만 빌까
+        self.odd = lambda bun: False          # 그 필지의 응답만 앞뒤가 안 맞을까
         self.rem = "9000"
 
     def fetch_lot(self, sgg, code, gb, bun, ji):
@@ -786,6 +880,8 @@ class Api:
         n = sum(1 for kind, _ in self.asked if kind == "lot")
         if self.fail(n, bun):
             raise br.BldError("getBrRecapTitleInfo: 접속 오류 ConnectError — 3번 모두 실패")
+        if self.odd(bun):
+            raise LotError("getBrRecapTitleInfo: 총 3줄 중 2줄만 받았습니다")
         rec, tit = self.truth.get(bun, ([], []))
         if self.empty(n, bun) or not (rec or tit):
             return "", [], self.rem
@@ -795,6 +891,8 @@ class Api:
         self.asked.append(("titles", bun))
         if self.fail(0, bun):
             raise br.BldError("getBrTitleInfo: HTTP 429")
+        if self.odd(bun):
+            raise LotError("getBrTitleInfo: 같은 대장이 두 번 왔습니다")
         return [] if self.no_titles(bun) else self.truth.get(bun, ([], []))[1], self.rem
 
     def lots(self) -> list[str]:
@@ -819,6 +917,13 @@ class World:
     def recs(self) -> dict[int, BldRecap]:
         with self.Sess() as db:
             return {r.complex_id: r for r in db.query(BldRecap)}
+
+    def aged(self, **days) -> None:
+        """받은 날을 정해 둔다. `_40=1` 이면 40번 단지만 하루 더 오래됐다."""
+        with self.Sess() as db:
+            for r in db.query(BldRecap):
+                r.fetched_at = dt.datetime(2026, 1, 10) - dt.timedelta(days=days.get(f"_{r.complex_id}", 0))
+            db.commit()
 
     def empty_ones(self) -> list[int | None]:
         return [v for i, v in self.hh().items() if i > 60]
@@ -886,6 +991,8 @@ def run_flags() -> dict[str, bool]:
     with world() as w:
         code = w.run("--limit", "0")
         out["--limit 0 은 아무것도 안 묻는다"] = w.api.asked == [] and code == 1
+        code = w.run("--district", "99999")
+        out["모르는 구 코드를 받은 것처럼 끝내지 않는다"] = code == 1 and "우리가 모으는 구가 아닙니다" in w.said
         code = w.run("--no-fill")
         out["--no-fill 은 받기만 한다"] = code == 0 and len(w.recs()) == 66 and w.empty_ones() == [None] * 6
         asked = len(w.api.asked)
@@ -943,7 +1050,60 @@ def run_absent() -> dict[str, bool]:
         n = len(w.api.lots())
         w.run("--limit", "3")
         out["--limit 는 안 물은 단지부터 쓴다"] = w.api.lots()[n:] == ["0099", *gone[:2]]
+        # 나눠 돌려도 '0건' 을 다 한 번씩 다시 묻는다. id 순이면 앞 네 곳만 되풀이한다.
+        w.aged()
+        n = len(w.api.lots())
+        w.run("--limit", "4"); w.run("--limit", "3")                # noqa: E702
+        out["나눠 돌려도 '0건' 이던 단지를 다 다시 묻는다"] = w.api.lots()[n:] == [*gone, "0099"]
+        w.aged(_40=2, _12=1)
+        n = len(w.api.lots())
+        w.run("--refetch", "--limit", "2")
+        out["--refetch 는 받은 지 오래된 단지부터 묻는다"] = w.api.lots()[n:] == ["0040", "0012"]
     return out
+
+
+def run_odd() -> dict[str, bool]:
+    """한 필지의 응답이 늘 앞뒤가 안 맞는다. 거기서 멈추면 뒤의 단지는 영영 못 묻는다."""
+    out = {}
+    with world() as w:
+        w.api.odd = lambda bun: bun == "0030"
+        code = w.run()
+        n = len(w.api.lots())
+        out["한 필지의 응답이 이상해도 나머지를 받아 채운다"] = (
+            code == 0 and len(w.recs()) == 65 and 30 not in w.recs() and w.empty_ones() == [300] * 6
+            and "건너뛴 단지 1곳" in w.said)
+        w.run()
+        out["건너뛴 단지는 다음 실행에서 다시 묻는다"] = w.api.lots()[n:] == ["0030"]
+    with world() as w:
+        w.api.odd = lambda bun: int(bun) >= 55
+        code = w.run()
+        out["이상한 응답이 이어지면 멈춘다"] = code == 1 and len(w.api.lots()) == 54 + ing.NONE_RUN_MAX and w.empty_ones() == [None] * 6
+    return out
+
+
+def census_run_cases() -> dict[str, bool]:
+    """법정동 전수 적재(`ingest_bldrgst`)가 0건을 어떻게 적나. 여기 적힌 것을 단지 대장이 믿는다."""
+    eng = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    Base.metadata.create_all(eng)
+    Sess = sessionmaker(bind=eng, autoflush=False, expire_on_commit=False)
+    with Sess() as db:
+        _run_of(db, sgg=("41117",))
+        db.commit()
+    keep = (ingest_bldrgst.SessionLocal, ingest_bldrgst.load_dongs, br.available, br.count, sys.argv)
+    ingest_bldrgst.SessionLocal, br.available, br.count = Sess, (lambda: True), (lambda sgg, bjd: (0, "9000"))
+    sys.argv = ["ingest_bldrgst"]
+    codes = []
+    try:
+        for bjd in ("10300", "25000"):                              # 전에 건축물이 있던 동 · 원래 없던 동
+            ingest_bldrgst.load_dongs = lambda codes_, b=bjd: [("41117", b, "그 동")]
+            codes.append(_quiet(ingest_bldrgst.main)[0])
+    finally:
+        (ingest_bldrgst.SessionLocal, ingest_bldrgst.load_dongs, br.available, br.count, sys.argv) = keep
+    with Sess() as db:
+        got = {(r.bjdong_cd, r.expected) for r in db.query(BldRun)}
+    eng.dispose()
+    return {"건축물이 있던 법정동이 0 으로 오면 받은 것으로 적지 않는다": codes[0] == 1 and ("10300", 0) not in got,
+            "원래 건축물이 없는 법정동은 0 으로 적는다": codes[1] == 0 and ("25000", 0) in got}
 
 
 def run_quota() -> dict[str, bool]:
@@ -1091,17 +1251,24 @@ SABOTAGE = [
     ((ing, "_mine", lambda cx, rec: False), "대장이 채운 값을 제 값과 견주지 않는다", audit_cases),
     ((ing, "FILL_MATCH_MIN", 0.0), "채울 값이 K-apt 와 안 맞으면 걸린다", audit_cases),
     ((ing, "KIND_MATCH_MIN", 0.0), "한 동짜리만 따로 틀려도 걸린다", audit_cases),
+    ((ing, "CENSUS_MISS_MAX", 9.0), "전수에 없는 단지가 여러 구에 흩어져도 걸린다", audit_cases),
+    ((ing, "PASS_MIN", 0.0), "견주는 쪽이 망가져 통과하는 단지가 없으면 걸린다", audit_cases),
+    ((ing, "DIST_PASS_MIN", 0.0), "한 구의 견주는 쪽만 망가져도 걸린다", audit_cases),
+    ((ing, "KAPT_LOT_OFF_MAX", 9.0), "채울 단지가 그 지번의 K-apt 와 자주 다르면 걸린다", audit_cases),
+    ((ing, "NONE_MAX", 1.0), "법정동을 못 찾은 단지가 몰리면 걸린다", audit_cases),
     ((ing, "MATCH_MIN_N", 0), "견줄 단지가 적으면 채우지 않는다", audit_cases),
     ((ing, "NONE_RUN_MAX", 10**9), "'0건' 이 이어지면 멈추고 채우지 않는다", run_empty),
     ((ing, "NONE_RUN_MAX", 10**9), "표제부의 빈 응답이 이어져도 멈춘다", run_titles),
+    ((br, "LotError", type("딴것", (br.BldError,), {})), "한 필지의 응답이 이상해도 나머지를 받아 채운다", run_odd),
+    ((ing, "NONE_RUN_MAX", 10**9), "이상한 응답이 이어지면 멈춘다", run_odd),
     ((ing, "QUOTA_FLOOR", -1), "남은 호출이 바닥이면 멈춘다", run_quota),
     ((ing, "audit", lambda db, ev=None: []), "K-apt 와 안 맞으면 받기만 하고 채우지 않는다", run_off),
 ]
 
 SUITES = [
     ("읽기", (read_cases,)), ("대조", (census_cases,)), ("받기", (fetch_cases,)),
-    ("채우기", (fill_cases, wiring_cases, kapt_cases)), ("매 실행 검사", (audit_cases,)),
-    ("적재 전체", (run_whole, run_flags, run_cut, run_empty, run_absent, run_quota, run_off, run_titles)),
+    ("채우기", (fill_cases, wiring_cases, kapt_cases, census_run_cases)), ("매 실행 검사", (audit_cases,)),
+    ("적재 전체", (run_whole, run_flags, run_cut, run_empty, run_absent, run_odd, run_quota, run_off, run_titles)),
 ]
 
 

@@ -46,7 +46,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
 
 import httpx
 
@@ -68,6 +68,14 @@ PACE = 0.15
 
 class BldError(RuntimeError):
     pass
+
+
+class LotError(BldError):
+    """그 필지의 응답만 앞뒤가 안 맞는다(총 건수와 줄 수가 다름, 같은 대장이 두 번).
+
+    접속 오류와 가른다. 접속 오류는 다음 필지도 안 되니 멈춰야 하지만, 이쪽은 다시 물어도 같을 수
+    있어 거기서 멈추면 매 실행이 같은 단지 앞에서 끝난다.
+    """
 
 
 @dataclass(frozen=True)
@@ -105,11 +113,16 @@ def _said(text) -> str:
     """서버가 한 말의 앞부분. 오류 글에 싣기 전에 **요청 주소와 키를 지운다.**
 
     게이트웨이의 거절 화면은 요청 주소를 그대로 되돌리기도 하고, 주소에 키가 있다. 자르기 전에
-    지운다 — 먼저 자르면 키가 반만 남아 못 알아본다.
+    지운다 — 먼저 자르면 키가 반만 남아 못 알아본다. 키의 특수문자를 어떤 꼴로 바꿔 되돌릴지
+    모르므로(%2B·%2b·두 번 바꾼 %252B) 더 안 풀릴 때까지 푼 뒤 지운다.
     """
     s = str(text or "")
-    key = (settings.molit_service_key or "").strip()
-    for k in {key, quote(key, safe=""), unquote(key)} - {""}:
+    for _ in range(4):
+        s, before = unquote(s), s
+        if s == before:
+            break
+    key = unquote((settings.molit_service_key or "").strip())
+    for k in {key, key.replace("+", " ")} - {""}:
         s = s.replace(k, "***")
     return re.sub(r"(?i)https?://\S+|serviceKey=\S+", "<주소>", s)[:120]
 
@@ -270,10 +283,10 @@ def _lot_rows(op: str, key: dict) -> tuple[list[dict], str | None]:
     if len(out) != total:
         # 총 건수는 있는데 줄이 비었거나 뒤쪽이 빈 채로 끝났다. 세대수를 합하면 조용히 모자란
         # 값이 되고, 줄이 하나도 없으면 '대장 없음' 으로 읽힌다.
-        raise BldError(f"{op}: 총 {total}줄 중 {len(out)}줄만 받았습니다")
+        raise LotError(f"{op}: 총 {total}줄 중 {len(out)}줄만 받았습니다")
     pks = [pk for r in out if (pk := str(r.get("mgmBldrgstPk") or "").strip())]
     if len(set(pks)) != len(pks):
-        raise BldError(f"{op}: 같은 대장이 두 번 왔습니다(쪽이 겹쳤다) — {len(pks) - len(set(pks))}줄")
+        raise LotError(f"{op}: 같은 대장이 두 번 왔습니다(쪽이 겹쳤다) — {len(pks) - len(set(pks))}줄")
     return [{k: r.get(k) for k in LOT_KEEP} for r in out], rem
 
 

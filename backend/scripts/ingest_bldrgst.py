@@ -140,16 +140,23 @@ def main() -> int:
             dongs = [d for d in dongs if (d[0], d[1]) not in done]
             print(f"  이어받기 — 오늘 받은 {before - len(dongs)}곳 건너뜀")
 
+        # 전에 건축물이 있던 법정동. 여기가 0 으로 오면 빈 동네가 된 것이 아니라 못 받은 것이다.
+        # 0/0 으로 적으면 '기대한 만큼 받음' 이 되어 그 동네 건축물이 전부 멸실로 세어지고,
+        # 단지 대장(`ingest_bld_recap`)은 견줄 필지를 통째로 잃는다.
+        had = {(a, b) for a, b in db.execute(select(
+            BldRun.sigungu_cd, BldRun.bjdong_cd).where(BldRun.expected > 0).distinct()).all()}
+
         t0 = time.perf_counter()
         total_units = mismatch = failed = 0
         rem = None
         for i, (sgg, bjd, name) in enumerate(dongs, 1):
             try:
+                expected, rem = br.count(sgg, bjd)
+                if not expected and (sgg, bjd) in had:
+                    raise br.BldError("전에 건축물이 있던 법정동인데 0건으로 왔습니다. --resume 으로 다시 돌린다")
                 if args.count_only:
-                    expected, rem = br.count(sgg, bjd)
                     fetched = 0
                 else:
-                    expected, rem = br.count(sgg, bjd)
                     units, rem = (([], rem) if not expected
                                   else br.fetch_dong(sgg, bjd, expect=expected))
                     fetched = upsert(db, units, today)
