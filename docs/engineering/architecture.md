@@ -13,6 +13,7 @@ backend/
   app/                      자산(asset)마다 패키지 하나 — 자산끼리는 서로 import 하지 않는다
     main.py                 FastAPI 앱 — 자산 라우터 등록, 적합 예열(FIT_WARM), /api/health
     core/config.py          설정(.env) — DATABASE_URL 로 DB 사본을 걸 수 있다
+    core/scrub.py           예외 글에서 API 키를 지운다 — 서버 문구는 scrub(), 요청은 scrub_errors() 로 감싼다(키를 보내는 client 전부)
     core/db.py              엔진·세션 — make_engine 은 DB 파일마다(apt.db·macro.db·stock.db) 같은 설정을 건다
     core/dbfile.py          apt.db 옆 DB 파일 하나 — 없으면 빈 파일을 만들지 않고 DbMissing(macro·stock 이 같이 쓴다)
 
@@ -110,6 +111,7 @@ backend/
     verify_apt_db.py        apt.db 도 같은지 — 없으면 AptDbMissing, 만드는 것은 allow_create() 를 부른 적재 스크립트만
     verify_bld_recap.py     단지 대장을 받고·읽고·세대수와 밀도를 채우는 규칙이 겪은 실패를 막는지(무르게 하면 걸리는지까지)
     verify_stage2_factors.py 단지 요인이 적합·카드·매물 분해·계수표까지 빠짐없이 이어지는지, 자료가 비어도 서는지(합성 거래)
+    verify_scrub.py         client 를 찾아 가짜 키로 실패시켜 보고, 예외 글에 키가 안 실리는지(가리는 것을 걷으면 걸리는지까지)
     probe_policy.py         정책 연표의 원문 링크(정책브리핑 보도자료)가 아직 그 부처·제목·날짜인지(네트워크)
     model_status.py         지금 모델·데이터 상태 (문서에 숫자를 박지 않기 위해)
     verify_guard.py         넣어 둔 검사가 실제로 걸리는지 시험

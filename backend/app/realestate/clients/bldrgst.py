@@ -46,11 +46,11 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass
-from urllib.parse import unquote
 
 import httpx
 
 from ...core.config import settings
+from ...core.scrub import scrub, scrub_errors
 
 BASE = "http://apis.data.go.kr/1613000/BldRgstHubService"
 
@@ -110,21 +110,9 @@ def available() -> bool:
 
 
 def _said(text) -> str:
-    """서버가 한 말의 앞부분. 오류 글에 싣기 전에 **요청 주소와 키를 지운다.**
-
-    게이트웨이의 거절 화면은 요청 주소를 그대로 되돌리기도 하고, 주소에 키가 있다. 자르기 전에
-    지운다 — 먼저 자르면 키가 반만 남아 못 알아본다. 키의 특수문자를 어떤 꼴로 바꿔 되돌릴지
-    모르므로(%2B·%2b·두 번 바꾼 %252B) 더 안 풀릴 때까지 푼 뒤 지운다.
-    """
-    s = str(text or "")
-    for _ in range(4):
-        s, before = unquote(s), s
-        if s == before:
-            break
-    key = unquote((settings.molit_service_key or "").strip())
-    for k in {key, key.replace("+", " ")} - {""}:
-        s = s.replace(k, "***")
-    return re.sub(r"(?i)https?://\S+|serviceKey=\S+", "<주소>", s)[:120]
+    """서버가 한 말의 앞부분. 키(`scrub`)에 더해 **요청 주소도 지운다** — 게이트웨이의 거절 화면은
+    주소를 그대로 되돌려, 120자를 다 차지하고 정작 까닭이 잘린다."""
+    return re.sub(r"(?i)https?://\S+|serviceKey=\S+", "<주소>", scrub(text))[:120]
 
 
 def _get(op: str, params: dict) -> tuple[dict, str | None]:
@@ -132,10 +120,11 @@ def _get(op: str, params: dict) -> tuple[dict, str | None]:
 
     상태 코드와 `response.header` 를 본다. 안 볼 때는 한도 초과(429)나 게이트웨이 오류가 header
     없는 JSON 으로 오면 `totalCount` 가 0 으로 읽혔다 — 오류가 '대장 없음' 이 된다.
-    `raise_for_status()` 는 쓰지 않는다. 그 예외 글에 요청 주소가 들어가고 주소에 키가 있다.
+    `raise_for_status()` 는 쓰지 않는다. 그 예외 글에 요청 주소가 들어간다.
     """
     q = {"serviceKey": settings.molit_service_key, "_type": "json", **params}
-    r = httpx.get(f"{BASE}/{op}", params=q, timeout=60.0)
+    with scrub_errors():
+        r = httpx.get(f"{BASE}/{op}", params=q, timeout=60.0)
     if r.status_code >= 400:
         raise BldError(f"{op}: HTTP {r.status_code}")
     if not r.text.lstrip().startswith("{"):
@@ -148,7 +137,7 @@ def _get(op: str, params: dict) -> tuple[dict, str | None]:
     head = resp.get("header") if isinstance(resp, dict) else None
     if not isinstance(head, dict) or head.get("resultCode") not in ("00", "0"):
         code, msg = (head.get("resultCode"), head.get("resultMsg")) if isinstance(head, dict) else ("header 없음", "")
-        raise BldError(f"{op}: {code} {_said(msg)}".rstrip())
+        raise BldError(f"{op}: {_said(f'{code} {msg}')}".rstrip())
     # 정말 0건인 응답에도 `totalCount: 0` 이 있다. 그 칸이 없으면 0건이 아니라 반쪽 응답이다.
     body = resp.get("body")
     if not isinstance(body, dict) or "totalCount" not in body:

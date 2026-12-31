@@ -76,6 +76,7 @@ from dataclasses import dataclass
 import httpx
 
 from ...core.config import settings
+from ...core.scrub import scrub, scrub_errors
 from .molit import DISTRICTS
 
 BASE = "https://www.reb.or.kr/r-one/openapi"
@@ -141,9 +142,10 @@ def _get(path: str, params: dict) -> dict:
         q["KEY"] = key
 
     try:
-        r = httpx.get(f"{BASE}/{path}", params=q, timeout=30.0)
-        r.raise_for_status()
-        data = r.json()
+        with scrub_errors():
+            r = httpx.get(f"{BASE}/{path}", params=q, timeout=30.0)
+            r.raise_for_status()
+            data = r.json()
     except httpx.HTTPError as exc:
         raise RebError(f"R-ONE 요청 실패: {exc}") from exc
     except ValueError as exc:
@@ -152,7 +154,7 @@ def _get(path: str, params: dict) -> dict:
     # 오류는 최상위 RESULT 로 온다. HTTP 는 200 이므로 여기서 안 보면 조용히 넘어간다.
     if "RESULT" in data:
         res = data["RESULT"]
-        raise RebError(f"R-ONE 오류 {res.get('CODE')}: {res.get('MESSAGE')}")
+        raise RebError(scrub(f"R-ONE 오류 {res.get('CODE')}: {res.get('MESSAGE')}"))
     return data
 
 
@@ -170,9 +172,9 @@ def _unwrap(data: dict, root: str) -> tuple[int, list[dict]]:
                 if "list_total_count" in h:
                     total = int(h["list_total_count"])
                 if "RESULT" in h and h["RESULT"].get("CODE") not in (None, "INFO-000"):
-                    raise RebError(
+                    raise RebError(scrub(
                         f"R-ONE 오류 {h['RESULT'].get('CODE')}: {h['RESULT'].get('MESSAGE')}"
-                    )
+                    ))
         if "row" in b:
             rows.extend(b["row"])
     return total, rows

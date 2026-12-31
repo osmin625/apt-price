@@ -30,6 +30,7 @@ from dataclasses import dataclass
 import httpx
 
 from ...core.config import settings
+from ...core.scrub import scrub, scrub_errors
 
 
 class TmapError(RuntimeError):
@@ -73,15 +74,16 @@ def pedestrian_route(
         "endName": "E",
         "searchOption": "0",
     }
-    resp = httpx.post(
-        settings.tmap_base_url,
-        params={"version": 1},
-        json=body,
-        headers=_headers(),
-        timeout=timeout,
-    )
+    with scrub_errors():
+        resp = httpx.post(
+            settings.tmap_base_url,
+            params={"version": 1},
+            json=body,
+            headers=_headers(),
+            timeout=timeout,
+        )
     if resp.status_code >= 400:
-        raise TmapError(f"TMap {resp.status_code}: {resp.text[:200]}")
+        raise TmapError(f"TMap {resp.status_code}: {scrub(resp.text, 200)}")
 
     features = resp.json().get("features") or []
     if not features:

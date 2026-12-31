@@ -44,6 +44,7 @@ import time
 import httpx
 
 from ...core.config import settings
+from ...core.scrub import scrub_errors
 
 BASE = "http://apis.data.go.kr/B553077/api/open/sdsc2"
 MAX_ROWS = 1000      # API 상한. 더 줘도 1000 만 온다.
@@ -118,21 +119,22 @@ def _call(c: httpx.Client, lng: float, lat: float, radius: int,
     last: Exception | None = None
     for i in range(retries):
         try:
-            r = c.get(
-                f"{BASE}/storeListInRadius",
-                params={
-                    "serviceKey": _key(),
-                    # cx/cy 는 경도/위도 순이다. 바꿔 넣으면 한국 밖을 찾아
-                    # **0건**이 오고, 그건 오류가 아니라 빈 결과로 조용히 지나간다.
-                    "cx": lng, "cy": lat,
-                    "radius": radius,
-                    "numOfRows": MAX_ROWS, "pageNo": page,
-                    "type": "json",
-                },
-            )
-            _check_auth(r.text)
-            r.raise_for_status()
-            return r.json()
+            with scrub_errors():
+                r = c.get(
+                    f"{BASE}/storeListInRadius",
+                    params={
+                        "serviceKey": _key(),
+                        # cx/cy 는 경도/위도 순이다. 바꿔 넣으면 한국 밖을 찾아
+                        # **0건**이 오고, 그건 오류가 아니라 빈 결과로 조용히 지나간다.
+                        "cx": lng, "cy": lat,
+                        "radius": radius,
+                        "numOfRows": MAX_ROWS, "pageNo": page,
+                        "type": "json",
+                    },
+                )
+                _check_auth(r.text)
+                r.raise_for_status()
+                return r.json()
         except SdscError:
             raise  # 키·한도 문제는 재시도해도 같다
         except Exception as exc:  # noqa: BLE001
