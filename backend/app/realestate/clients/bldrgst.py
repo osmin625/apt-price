@@ -31,12 +31,22 @@ K-apt 에서 겪은 것과 같은 모양이다(일시 오류에 재시도가 없
 (시군구코드 5자리 + 법정동코드 5자리)다. 법정동 목록은 행정표준코드관리시스템에서
 받아 `backend/data/manual/bjdong_*.tsv` 에 둔다 — API 가 목록을 주지 않는다.
 우리 17개 구에 439개(동 198 + 리 241)가 있다.
+
+## 한 필지만 묻기 — 단지의 총괄표제부
+
+지번(`bun`·`ji`)을 주면 그 필지의 대장만 온다. 단지 하나의 세대수·용적률·대지면적은
+총괄표제부에 있고, **한 동짜리 단지는 총괄표제부가 없어** 표제부로 대신한다(`fetch_lot`).
+여기서는 0 이 정상일 수 있다 — 그래서 총괄·표제부를 번갈아 여러 번 묻고, 끝까지
+비었으면 '없음' 으로 돌려주되 **접속 오류는 0 과 섞지 않고 올린다.** 처음 받을 때 접속
+오류를 빈 결과로 적었다가 용인 세 구 351곳이 통째로 '대장 없음' 이 됐다.
 """
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
+from urllib.parse import quote, unquote
 
 import httpx
 
@@ -73,21 +83,63 @@ class Building:
     use_apr_day: str   # 사용승인일 YYYYMMDD
 
 
+# 총괄표제부·표제부에서 남기는 칸. 대장 한 줄에는 80칸쯤이 오는데 쓰는 것은 이만큼이다.
+LOT_KEEP = ("mgmBldrgstPk", "platPlc", "bldNm", "dongNm", "mainPurpsCdNm", "mainAtchGbCdNm",
+            "platArea", "archArea", "bcRat", "totArea", "vlRatEstmTotArea", "vlRat",
+            "hhldCnt", "grndFlrCnt", "useAprDay")
+
+# 표제부가 한 줄인 필지에서 총괄표제부를 묻는 횟수. 대부분 정말 없어서 `ZERO_RETRY` 만큼
+# 물으면 한 동짜리 650곳에 2,000콜이 더 든다.
+SINGLE_RETRY = 2
+
+# 접속 오류에 다시 묻는 횟수와 간격. 0 과 달리 이쪽은 끝까지 안 되면 올린다.
+NET_RETRY = 3
+NET_WAIT = 1.5
+
+
 def available() -> bool:
     return bool((settings.molit_service_key or "").strip())
 
 
+def _said(text) -> str:
+    """서버가 한 말의 앞부분. 오류 글에 싣기 전에 **요청 주소와 키를 지운다.**
+
+    게이트웨이의 거절 화면은 요청 주소를 그대로 되돌리기도 하고, 주소에 키가 있다. 자르기 전에
+    지운다 — 먼저 자르면 키가 반만 남아 못 알아본다.
+    """
+    s = str(text or "")
+    key = (settings.molit_service_key or "").strip()
+    for k in {key, quote(key, safe=""), unquote(key)} - {""}:
+        s = s.replace(k, "***")
+    return re.sub(r"(?i)https?://\S+|serviceKey=\S+", "<주소>", s)[:120]
+
+
 def _get(op: str, params: dict) -> tuple[dict, str | None]:
-    """(body, 남은 호출수). JSON 이 아니면 올린다."""
+    """(body, 남은 호출수). **정상 응답의 모양이 아니면 올린다.**
+
+    상태 코드와 `response.header` 를 본다. 안 볼 때는 한도 초과(429)나 게이트웨이 오류가 header
+    없는 JSON 으로 오면 `totalCount` 가 0 으로 읽혔다 — 오류가 '대장 없음' 이 된다.
+    `raise_for_status()` 는 쓰지 않는다. 그 예외 글에 요청 주소가 들어가고 주소에 키가 있다.
+    """
     q = {"serviceKey": settings.molit_service_key, "_type": "json", **params}
     r = httpx.get(f"{BASE}/{op}", params=q, timeout=60.0)
+    if r.status_code >= 400:
+        raise BldError(f"{op}: HTTP {r.status_code}")
     if not r.text.lstrip().startswith("{"):
-        raise BldError(f"{op}: JSON 이 아닙니다 — {r.text[:120]}")
-    data = r.json()
-    head = ((data.get("response") or {}).get("header") or {})
-    if head.get("resultCode") not in (None, "00", "0"):
-        raise BldError(f"{op}: {head.get('resultCode')} {head.get('resultMsg')}")
-    body = (data.get("response") or {}).get("body") or {}
+        raise BldError(f"{op}: JSON 이 아닙니다 — {_said(r.text)}")
+    try:
+        data = r.json()
+    except ValueError:
+        raise BldError(f"{op}: JSON 이 잘렸습니다 — {len(r.text)}자") from None
+    resp = data.get("response")
+    head = resp.get("header") if isinstance(resp, dict) else None
+    if not isinstance(head, dict) or head.get("resultCode") not in ("00", "0"):
+        code, msg = (head.get("resultCode"), head.get("resultMsg")) if isinstance(head, dict) else ("header 없음", "")
+        raise BldError(f"{op}: {code} {_said(msg)}".rstrip())
+    # 정말 0건인 응답에도 `totalCount: 0` 이 있다. 그 칸이 없으면 0건이 아니라 반쪽 응답이다.
+    body = resp.get("body")
+    if not isinstance(body, dict) or "totalCount" not in body:
+        raise BldError(f"{op}: 응답에 totalCount 가 없습니다")
     return body, r.headers.get("x-ratelimit-remaining")
 
 
@@ -183,3 +235,88 @@ def fetch_dong(sigungu_cd: str, bjdong_cd: str, expect: int | None = None
                 out.append(b)
         time.sleep(PACE)
     return out, rem
+
+
+def _lot_page(op: str, params: dict) -> tuple[dict, str | None]:
+    """접속 오류만 다시 묻는다. **예외 글을 그대로 올리지 않는다** — httpx 의 오류 글에는
+    요청 주소가 들어 있고 주소에 키가 있다. 종류만 남긴다."""
+    last = ""
+    for attempt in range(NET_RETRY):
+        try:
+            return _get(op, params)
+        except httpx.HTTPError as exc:
+            last = type(exc).__name__
+            if attempt < NET_RETRY - 1:
+                time.sleep(NET_WAIT)
+    raise BldError(f"{op}: 접속 오류 {last} — {NET_RETRY}번 모두 실패")
+
+
+def _lot_rows(op: str, key: dict) -> tuple[list[dict], str | None]:
+    """한 필지의 그 종류 대장 전부. 쪽이 넘어가면 끝까지 받고, 총 건수와 대조한다."""
+    out: list[dict] = []
+    rem = None
+    page = 1
+    total = 0
+    while True:
+        body, rem = _lot_page(op, {**key, "numOfRows": PAGE, "pageNo": page})
+        time.sleep(PACE)
+        got = _rows(body)
+        if page == 1:
+            total = int(body.get("totalCount") or 0)  # 첫 쪽의 값을 쥔다. 뒤 쪽이 0 으로 오기도 한다
+        out += got
+        if len(out) >= total or not got:
+            break
+        page += 1
+    if len(out) != total:
+        # 총 건수는 있는데 줄이 비었거나 뒤쪽이 빈 채로 끝났다. 세대수를 합하면 조용히 모자란
+        # 값이 되고, 줄이 하나도 없으면 '대장 없음' 으로 읽힌다.
+        raise BldError(f"{op}: 총 {total}줄 중 {len(out)}줄만 받았습니다")
+    pks = [pk for r in out if (pk := str(r.get("mgmBldrgstPk") or "").strip())]
+    if len(set(pks)) != len(pks):
+        raise BldError(f"{op}: 같은 대장이 두 번 왔습니다(쪽이 겹쳤다) — {len(pks) - len(set(pks))}줄")
+    return [{k: r.get(k) for k in LOT_KEEP} for r in out], rem
+
+
+def fetch_lot(sigungu_cd: str, bjdong_cd: str, plat_gb: str, bun: str, ji: str
+              ) -> tuple[str, list[dict], str | None]:
+    """(종류, 줄들, 남은 호출수). 종류는 'recap'(총괄표제부)·'title'(표제부)·''(없음).
+
+    총괄표제부를 먼저 묻고 없으면 표제부를 묻는다. 둘 다 비면 쉬었다가 다시 — 이 API 는
+    있는 것도 가끔 0 으로 준다. `ZERO_RETRY` 번 다 비어야 '없음' 이다.
+
+    **표제부가 여러 줄이면 총괄표제부가 없다는 것을 한 번에 믿지 않는다.** 동이 여럿인
+    단지는 총괄표제부가 있는 것이 보통이라, 그때의 0 은 빈 응답일 수 있다. 한 줄짜리
+    (한 동짜리 단지)는 총괄표제부가 없는 것이 보통이지만 **한 번은 더 묻는다** — 총괄표제부가
+    있는데 표제부가 한 줄인 필지가 받은 것 중 다섯 곳 있었다.
+    """
+    key = {"sigunguCd": sigungu_cd, "bjdongCd": bjdong_cd, "platGbCd": plat_gb,
+           "bun": bun, "ji": ji}
+    rem = None
+    titles: list[dict] = []
+    for attempt in range(ZERO_RETRY):
+        rows, rem = _lot_rows("getBrRecapTitleInfo", key)
+        if rows:
+            return "recap", rows, rem
+        if not titles:
+            titles, rem = _lot_rows("getBrTitleInfo", key)
+        if len(titles) == 1 and attempt >= SINGLE_RETRY - 1:
+            break
+        if attempt < ZERO_RETRY - 1:
+            time.sleep(ZERO_WAIT)
+    return ("title", titles, rem) if titles else ("", [], rem)
+
+
+def fetch_lot_titles(sigungu_cd: str, bjdong_cd: str, plat_gb: str, bun: str, ji: str
+                     ) -> tuple[list[dict], str | None]:
+    """그 필지의 동별 표제부. 총괄표제부가 있는 단지도 받는다 — 동 이름·층수를 실거래와 견주고,
+    총괄에 대지면적·세대수가 빈 옛 단지를 메운다."""
+    key = {"sigunguCd": sigungu_cd, "bjdongCd": bjdong_cd, "platGbCd": plat_gb,
+           "bun": bun, "ji": ji}
+    rem = None
+    for attempt in range(ZERO_RETRY):
+        rows, rem = _lot_rows("getBrTitleInfo", key)
+        if rows:
+            return rows, rem
+        if attempt < ZERO_RETRY - 1:
+            time.sleep(ZERO_WAIT)
+    return [], rem
