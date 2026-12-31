@@ -84,6 +84,7 @@
 | `RebStat` | 한국부동산원 R-ONE 공표 통계 한 값 |
 | `KaptUnit` · `BldUnit` | K-apt 단지 전수, 건축물대장 표제부 전수 — 공급·멸실을 직접 센다 |
 | `BldRecap` | 단지 하나의 대장(총괄표제부, 한 동짜리는 표제부) — 세대수·용적률·대지면적. `BldUnit` 과 달리 단지에 붙는다 |
+| `far_pct` · `land_hh_m2` | 용적률(%)과 세대당 대지(㎡, 단지 평균). `BldRecap` 에서 `ingest_bld_recap` 이 적는다. 모델 안에서는 로그로 `log_far`·`log_land_hh` |
 | `housing_stock` | 주택 재고(주택총조사). 주식이 아니다 |
 
 ## 부동산 — 모델

@@ -76,6 +76,20 @@ BC_MAX = 90.0
 # 세대당 517㎡ 로 적혀 있었다.
 LAND_PER_HH_MAX = 300.0
 
+# 지상 연면적은 '건축면적 x 최고층' 을 넘을 수 없다. 총괄표제부의 용적률이 그 상한을 이 비율 넘게
+# 넘으면 연면적 칸이 틀린 것이다. 한양백두(25층)가 794% 로 적혀 있었다 — 동별 산정 연면적이 연면적보다
+# 크게 적혔고 총괄이 그것을 더해, 용적률과 연면적÷대지가 서로는 맞아 `FAR_FORMULA_TOL` 을 통과했다.
+# 총괄의 건축면적이 틀린 곳도 있어(성원2차이화) 동별 합과 견줘 큰 쪽을 쓴다. 1,500곳 중 하나가 걸린다.
+FAR_CAP_TOL = 0.10
+
+# K-apt 전수와 세대수가 어긋난 대장에서 세대당 지상 연면적(㎡)이 이보다 크면 세대수를 일부만 센 것이다.
+# 그런 대장 22곳에서 둘이 250·349㎡ 이고 나머지는 163㎡ 이하였다.
+FLOOR_PER_HH_MAX = 200.0
+
+# 단지의 일부 동만 읽힌 대장에서, 같은 이름의 다른 필지 동까지 합친 용적률이 이보다 높으면 그 대지는
+# 읽힌 동만의 것이다. 제3종 일반주거지역의 법정 상한이 300% 다.
+WHOLE_FAR_MAX = 300.0
+
 # K-apt 세대수와 이 배수 넘게 다르면 다른 건물의 대장이다.
 HH_RATIO = (0.5, 2.0)
 
@@ -84,6 +98,9 @@ HH_RATIO = (0.5, 2.0)
 CENSUS_TOL = 0.05
 KAPT_LOT_WHY = "K-apt 전수의 그 지번 단지와 다름"
 CENSUS_WHY = "전수 표제부 합과 다름"
+ORPHAN_WHY = "같은 이름의 동이 다른 필지에도 있음"
+DONG_WHY = "거래에 나온 동이 대장에 없음"
+PART_WHYS = (ORPHAN_WHY, DONG_WHY)  # 단지의 일부 동만 읽혔을 수 있는 까닭
 WRONG_LOT_WHY = "대장의 주소가 물은 지번과 다름"
 TOTAL_ROW_WHY = "표제부에 합계 줄이 섞임"
 
@@ -109,6 +126,28 @@ class Reading:
     def hh_ok(self) -> int:
         """믿고 쓸 세대수. 못 믿으면 0 — `hh` 는 대조하려고 남겨 둔 값이라 그대로 쓰면 안 된다."""
         return 0 if self.hh_why else self.hh
+
+    @property
+    def land_hh(self) -> float:
+        """세대당 대지(㎡). 못 쓰면 0.
+
+        **대장이 말한 세대수**(`hh`)로 나눈다. 채울 값(`hh_ok`)이 아니다 — 같은 줄의 대지면적과
+        세대수의 비라, 대장이 옆 단지까지 센 값이어도 대개 맞는다. 안 맞는 것이 드러난 셋을 뺀다.
+
+        - 합계 줄이 섞인 표제부와 전수 표제부 합과 다른 줄. 세대수 칸이 틀린 대장이 거기 있고(삼성미도
+          12 — 실제 76, 세대당 281㎡ 로 표본의 최댓값이었다), 옆 단지까지 센 대장과 가를 근거가 없다.
+        - K-apt 와 어긋나면서 세대당 지상 연면적이 `FLOOR_PER_HH_MAX` 를 넘는 줄. 대지는 단지 전체인데
+          세대수는 일부다 — 엘지빌리지4 는 네 차수의 대지 161,139㎡ 를 4차 998세대로 나눠 161㎡ 가 됐다
+          (3,234세대면 50㎡). 평균 전용 74㎡ 인 단지의 세대당 연면적이 349㎡ 였다.
+
+        업무·공장 동과 한 대지에 있으면 그 땅까지 센다(힉스유타워). 아파트 몫만 세는 판은 표본 밖이 더
+        나빠서 안 썼다 — docs/model/density.md '모델에 넣은 뒤'.
+        """
+        if self.far_why or not self.hh or self.hh_why in (CENSUS_WHY, TOTAL_ROW_WHY):
+            return 0.0
+        if self.hh_why == KAPT_LOT_WHY and self.far / 100 * self.land / self.hh > FLOOR_PER_HH_MAX:
+            return 0.0
+        return round(self.land / self.hh, 2)
 
 
 @dataclass(frozen=True)
@@ -405,6 +444,8 @@ def read(recap_rows: list[dict], title_rows: list[dict], *, build_year: int | No
             # 모르니 용적률까지 버린다.
             if est > 0 and abs(far / (est / land * 100) - 1) > FAR_FORMULA_TOL:
                 far_why = "용적률이 연면적÷대지와 안 맞음"
+            elif titles and far > _far_cap(x, titles, land) * (1 + FAR_CAP_TOL):
+                far_why = "용적률이 건축면적×층수를 넘음"
         elif titles:
             # 옛 총괄표제부에는 대지면적이 없다. 동별 표제부의 대지면적(가장 큰 값)과 용적률
             # 산정 연면적으로 다시 센다.
@@ -461,9 +502,49 @@ def read(recap_rows: list[dict], title_rows: list[dict], *, build_year: int | No
         # 칸이 틀렸는지 모르니 그 편이 낫다.
         elif hh and land / hh > LAND_PER_HH_MAX:
             far_why = "세대당 대지 300㎡ 넘음"
+        elif hh_why in PART_WHYS and evidence and _whole_land(far, titles, evidence):
+            far_why = "단지의 일부 동만 읽힘"
     if far_why:
         far, land = 0.0, 0.0
     return Reading(kind, hh, hh_why, round(far, 2), round(land, 2), far_why, year)
+
+
+def _whole_land(far: float, titles: list[dict], ev: Evidence) -> bool:
+    """일부 동만 읽힌 대장의 대지가 **단지 전체의 것일 수 있나.** 그러면 용적률이 몇 분의 1 이 된다.
+
+    권선3지구주공1단지는 두 필지 일곱 동 397세대인데 한 필지의 세 동 156세대만 읽혀, 14층 단지의
+    용적률이 80% 로 적혔다. 나머지 동까지 합치면 205% 로 흔한 값이다 — 대지가 전체의 것이라는 뜻이다.
+    용인보정대림(1차)은 필지마다 동이 하나라 합치면 1,000% 를 넘는다. 그 대지는 그 동의 것이다.
+    거래에 대장에 없는 동이 나오는 13곳을 다 버리면 멀쩡한 쪽이 더 많이 없어진다.
+
+    나머지 동이 읽힌 동의 15% 도 안 되면(망포역아이파크 512세대에 42세대) 대지가 누구 것이든 값이 그만큼밖에
+    안 달라 쓴다. 나머지가 몇 세대인지 모르면 한 세대만 더해 본다 — 그래도 상한 아래면(신호정자 71%) 못
+    가르니 버리고, 넘으면(한솔아파트 107동 294%, 거래의 동 칸에 '1' 이 적혔다) 읽힌 동의 대지다.
+    """
+    if _dongs_seen(titles, ev) is not False or not ev.lot_hh:
+        return False
+    if 0 < ev.orphan_hh <= FAR_TITLE_TOL * ev.lot_hh:
+        return False
+    return far * (ev.lot_hh + (ev.orphan_hh or 1)) / ev.lot_hh <= WHOLE_FAR_MAX
+
+
+def _dongs_seen(titles: list[dict], ev: Evidence) -> bool | None:
+    """거래에 나온 동이 전부 대장에 있나. 동 이름으로 견줄 수 없으면 None.
+
+    번호·글자 꼴의 동 이름끼리만 견준다. 대장에는 '상가'·'관리동'·'지하차고' 가 공동주택 주건축물로
+    적힌 줄이 섞여 있고, 그런 이름 하나 때문에 대조를 통째로 끄면 안 된다."""
+    reg = {d for d in (norm_dong(t.get("dongNm")) for t in titles) if _dong_like(d)}
+    trd = {norm_dong(d) for d in ev.trade_dongs} - {""}
+    if not (reg and trd and all(map(_dong_like, trd))):
+        return None
+    return trd <= reg
+
+
+def _far_cap(recap: dict, titles: list[dict], land: float) -> float:
+    """건축면적과 최고층으로 잰 용적률(%)의 상한. 못 재면 무한대."""
+    foot = max(_f(recap.get("archArea")), sum(_f(t.get("archArea")) for t in titles), _f(recap.get("bcRat")) / 100 * land)
+    floors = max(_f(t.get("grndFlrCnt")) for t in titles)
+    return foot * floors / land * 100 if foot > 0 and floors > 0 else float("inf")
 
 
 def _hh_why(hh: int, total_row: bool, titles: list[dict], ev: Evidence | None, no_titles: bool = False) -> str:
@@ -506,11 +587,7 @@ def _hh_why(hh: int, total_row: bool, titles: list[dict], ev: Evidence | None, n
 
 def _census_why(hh: int, titles: list[dict], ev: Evidence) -> str:
     """전수 표제부의 합·임자 없는 같은 이름 동·거래의 동과 층으로 본 까닭."""
-    # 번호·글자 꼴의 동 이름끼리만 견준다. 대장에는 '상가'·'관리동'·'지하차고' 가 공동주택
-    # 주건축물로 적힌 줄이 섞여 있고, 그런 이름 하나 때문에 대조를 통째로 끄면 안 된다.
-    reg = {d for d in (norm_dong(t.get("dongNm")) for t in titles) if _dong_like(d)}
-    trd = {norm_dong(d) for d in ev.trade_dongs} - {""}
-    comparable = bool(reg and trd) and all(map(_dong_like, trd))
+    seen = _dongs_seen(titles, ev)
     only_lot = abs(hh / ev.lot_hh - 1) <= CENSUS_TOL
     if abs(hh / (ev.lot_hh + ev.orphan_hh) - 1) <= CENSUS_TOL:
         if not only_lot:
@@ -524,13 +601,13 @@ def _census_why(hh: int, titles: list[dict], ev: Evidence) -> str:
     # 하나다 — 단지가 그 필지까지 걸쳐 있거나(진산마을삼성5차: 대장 611, K-apt 1,828),
     # 이름만 같은 남이거나(거래가 없어 DB 에 없는 임대 단지, 이름이 같은 옆 동). 거래에
     # 나온 동이 전부 이 필지의 동이면 뒤쪽으로 본다. 견줄 수 없으면 버린다.
-    elif not (comparable and trd <= reg):
-        return "같은 이름의 동이 다른 필지에도 있음"
-    if comparable:
+    elif not seen:
+        return ORPHAN_WHY
+    if seen is not None:
         # 거래에 나온 동이 전부 대장에 있으면 층은 더 안 본다. 대장의 층수가 낮게 적힌 동이
         # 있다 — 휴먼시아물푸레마을3단지는 35동이 다 맞는데 대장 최고가 15층이고 거래는 331·
         # 334·335동의 16·17층에 일곱 건 있다. 층으로 버리면 멀쩡한 988세대를 잃는다.
-        return "" if trd <= reg else "거래에 나온 동이 대장에 없음"
+        return "" if seen else DONG_WHY
     # 동 이름으로 못 견줄 때만 층으로 본다(개성하이뷰: 대장 6층 한 동, 거래 8층).
     floors = max((int(_f(t.get("grndFlrCnt"))) for t in titles), default=0)
     if floors and ev.top_floor and ev.top_floor > floors:

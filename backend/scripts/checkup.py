@@ -440,9 +440,15 @@ def check_fresh(rep: Report, today: dt.date) -> None:
         # '물었나' 만 세면 물어 놓고 안 채운 것이 안 보인다. 채우기는 대조가 실패하면 통째로
         # 건너뛰고(종료 코드 1), 그 뒤로 아무도 다시 안 돌리면 세대수는 빈 채로 남는다.
         from scripts import ingest_bld_recap as ing
-        add, drop = ing.pending(db)
+        if (gone := ing.missing_columns(db)):
+            # 모델이 읽는 컬럼이라 적합도 순위도 안 된다. 그대로 두면 검진이 역추적만 남기고 죽어
+            # 다른 절까지 안 보인다(머지 관문은 실 DB 로 이 검진을 돌린다).
+            print(f"  {'단지 대장':<16} complexes 에 {'·'.join(gone)} 컬럼 없음")
+            rep.add("X", "신선도", f"complexes 에 {'·'.join(gone)} 컬럼이 없습니다 — python -m scripts.migrate 뒤 {cmd} --check")
+            return
+        add, drop, off = ing.pending(db)
         print(f"  {'단지 대장':<16} {asked:,}곳 받음 · 안 물은 단지 {unasked:,}곳 · 동별 표제부가 빈 단지 {half:,}곳 · '0건' {none:,}곳 · 건너뛴 단지 {odd:,}곳"
-              f" · 채울 곳 {add:,} · 비울 곳 {drop:,}")
+              f" · 채울 곳 {add:,} · 비울 곳 {drop:,} · 밀도가 어긋난 곳 {off:,}")
         if unasked:
             rep.add("!", "신선도", f"단지 대장을 안 물은 단지가 {unasked:,}곳입니다 — {cmd}")
         if half:
@@ -452,6 +458,9 @@ def check_fresh(rep: Report, today: dt.date) -> None:
         if add or drop:
             rep.add("!", "신선도", f"대장으로 세대수를 채울 단지 {add:,}곳·도로 비울 단지 {drop:,}곳이 "
                                  f"밀려 있습니다 — {cmd} --check")
+        if off:
+            # 컬럼을 막 만든 DB 는 전부 비어 있다. 그 채로 두면 두 요인이 오류 없이 모델에서 빠진다.
+            rep.add("!", "신선도", f"용적률·세대당 대지가 대장과 어긋난 단지가 {off:,}곳입니다 — {cmd} --check")
 
 
 def check_digest(rep: Report, today: dt.date) -> None:
