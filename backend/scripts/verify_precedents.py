@@ -166,11 +166,20 @@ def planted_faults() -> list[str]:
         # 묶인 구는 지정 뒤 40% 줄고, 지정된 달에는 다섯 배, 그 전 석 달은 두 배로 몰렸다. 안 묶인 쪽은 그대로다.
         data = flat(lambda s, m, d=d: 100.0 * (1 if s not in d.treated else 5 if m == d.ym else
                     0.6 if m > d.ym else 2 if pc.gap(m, d.ym) <= 3 else 1))
-        r = pc.measure("volume", data, DISTRICTS, d, 3)
-        near(r["year"]["value"], -40, f"{ym} 전년 비교")
-        near(r["after"]["value"], -70, f"{ym} 앞 비교")
-        near(r["before"]["value"], 100, f"{ym} 지정 전 몰림")
-        near(r["after"]["each"][1], 0, f"{ym} 안 묶인 쪽")
+        for n in (3, 6, 12):
+            r = pc.measure("volume", data, DISTRICTS, d, n)
+            if "why" in r:
+                continue
+            rush = {3: 2, 6: 9 / 6, 12: 15 / 12}[n]
+            near(r["after"]["value"], (0.6 / rush - 1) * 100, f"{ym} {n}달 앞 비교")
+            near(r["before"]["value"], (rush - 1) * 100, f"{ym} {n}달 지정 전 몰림")
+            near(r["after"]["each"][1], 0, f"{ym} {n}달 안 묶인 쪽")
+            # 전년 비교의 열두 달 창에는 몰린 석 달이 들어간다(열한 달 가운데 셋). 지정된 달은 안 들어간다
+            near(r["year"]["value"], (0.6 / (14 / 11 if n == 12 else 1) - 1) * 100, f"{ym} {n}달 전년 비교")
+        # 계절 — 묶인 쪽만 달마다 크게 다르다. 전년 같은 달끼리 견주면 심은 −40% 만 남는다. 한 달만 어긋나도 안 남는다
+        data = flat(lambda s, m, d=d: 100.0 * (1 if s not in d.treated else
+                    (1 + int(m[4:]) ** 2) * (0.6 if m > d.ym else 1)))
+        near(pc.measure("volume", data, DISTRICTS, d, 3)["year"]["value"], -40, f"{ym} 계절")
         # 지수 — 묶이기 전 마지막 조사까지 5% 오르고, 그 뒤 석 달 2% 오른다
         data = flat(lambda s, m, d=d, at=at: 100.0 if s not in d.treated else
                     100 / 1.05 if m < at else 100.0 if m == at else 102.0)
@@ -226,24 +235,48 @@ def designation_faults() -> list[str]:
     # 허가구역이 며칠 뒤, 달을 넘겨 걸렸다 — 같은 지정이고 '또 바뀐 것' 이 아니다
     late = (row("2024-03-25", ADJUSTED, JANGAN), row("2024-04-02", PERMIT, JANGAN))
     d = pc.designations([JANGAN, GWONSEON], "202401", "202412", late)[0]
-    if d.permit != "202404" or pc.groups(d, [JANGAN, GWONSEON], "202312", "202406", late) != ([JANGAN], [GWONSEON]):
+    if (d.permit, d.months) != ((JANGAN,), ("202403", "202404")) or pc.groups(d, [JANGAN, GWONSEON], "202312", "202406", late) != ([JANGAN], [GWONSEON]):
         out.append(f"달을 넘긴 허가구역: {d}")
+    # 같은 허가구역을 구마다 나눠 적어도, 며칠 먼저 걸려도 같은 것이다. 한 구만 걸렸으면 그 구만
+    both = (row("2024-03-05", ADJUSTED, JANGAN, GWONSEON),)
+    for what, more, want in (
+            ("두 줄로 나눈 허가구역", (row("2024-03-09", PERMIT, JANGAN), row("2024-03-09", PERMIT, GWONSEON)), (JANGAN, GWONSEON)),
+            ("며칠 먼저 걸린 허가구역", (row("2024-03-02", PERMIT, JANGAN, GWONSEON),), (JANGAN, GWONSEON)),
+            ("한 구만 걸린 허가구역", (row("2024-03-09", PERMIT, GWONSEON),), (GWONSEON,)), ("없는 허가구역", (), ())):
+        got = pc.designations([JANGAN, GWONSEON], "202401", "202412", (*both, *more))
+        if [x.permit for x in got] != [want]:
+            out.append(f"{what}: {got}")
+    # 따라온 허가구역의 달에 지정이 풀렸다 — 풀린 것까지 '같은 지정' 으로 넘기면 안 된다
+    gone = (*late, dataclasses.replace(row("2024-04-20", ADJUSTED, JANGAN), on=False))
+    if pc.groups(d, [JANGAN, GWONSEON], "202312", "202406", gone)[0]:
+        out.append("창 안에서 풀린 구를 묶인 쪽에 남겼다")
     # 견줄 구는 있는데 자료가 짧다 — '안 묶인 구가 없다' 고 하면 안 된다
     data = flat(lambda s, m: 100.0, {JANGAN})
     why = pc.measure("volume", data, [JANGAN, GWONSEON], d, 3, late).get("why", "")
     if "자료" not in why:
         out.append(f"까닭이 틀렸다: {why}")
-    # 몰리지 않은 지정에는 '몰린 뒤 되돌아온 몫' 을 내지 않는다. 몰렸으면 낸다
+    # 지정 전에 벌어져 있던 때만, 그만큼 벌어져 있던 달과 견준다. 옛날에 몰린 달(2012-03)과 처진 달(2015-03)을 하나씩
+    # 심었다. 전년과 견주므로 한 해 뒤에는 거꾸로 보인다 — 2016-03 이 몰린 달, 2013-03 이 처진 달이 된다
     d = find("202510")
-    for rush, want in ((1.0, False), (3.0, True)):
+    past = {1: "201203", -1: "201503"}
+    for side, size, want in ((0, 1.0, []), (1, 3.5, ["201203", "201603"]), (-1, 1 / 3.5, ["201303", "201503"])):
         rng = random.Random(1)
-        data = flat(lambda s, m, d=d, rush=rush: 300 * math.exp(rng.gauss(0, 0.2))
-                    * (rush if s in d.treated and 0 < pc.gap(m, d.ym) <= 3 else 1))
-        r = pc.measure("volume", data, DISTRICTS, d, 3)
-        if r["before"]["value"] <= 0:
-            out.append('지정 전 값이 0 이하라 이 검사가 아무것도 안 본다')
-        if r["surged"] != want or bool(r["after"]["similar"]) > want:
-            out.append(f"몰림 {rush}배를 {'못 알아봤다' if want else '몰렸다고 했다'}")
+
+        def value(s: str, m: str) -> float:
+            v = 300 * math.exp(rng.gauss(0, 0.05))
+            if s in d.treated:
+                v *= size if 0 < pc.gap(m, d.ym) <= 3 else 1
+                v *= next((4.0 ** k for k, at in past.items() if 0 < pc.gap(m, at) <= 3), 1)
+            return v
+
+        r = pc.measure("volume", flat(value), DISTRICTS, d, 3)
+        got = (r["after"]["similar"] or {}).get("at", [])
+        if r["leaning"] != side or got != want:
+            out.append(f"지정 전 {size:.1f}배: {r['leaning']}, 견준 달 {got}")
+    # 규제가 안 바뀐 달이 두 해가 안 되면 폭을 내지 않는다
+    short = {s: {m: v for m, v in x.items() if m >= "202302"} for s, x in flat(lambda s, m: 100.0).items()}
+    if pc.measure("volume", short, DISTRICTS, d, 3)["year"]["base"]:
+        out.append("몇 달로 견줄 폭을 냈다")
     return out
 
 
@@ -297,19 +330,29 @@ def border_faults(half: int | None = None) -> list[str]:
         out.append("경계 고르기")
     # 큰 집이 지정 뒤에 덜 팔린다. 값은 그대로 — 평균가로는 크게 내린다
     half = half or pc.MIN_HOMES
+    full = pc.Cover("202507", "202601", {})
     sides = list(range(half)), list(range(half, 2 * half))
     deals = []
     for cid in range(2 * half):
         for m, big in (("202507", 6), ("202601", 1)):
             deals += [(cid, 84.9, m, 100_000 + cid)] * big + [(cid, 59.9, m, 50_000 + cid)] * 3
-    r = pc.border_price(deals, *sides, "202510", 3, "202601")
+    r = pc.border_price(deals, *sides, "202510", 3, full)
     if abs(r["raw"]["value"]) > 1e-9 or abs(r["each"][0]) > 1e-9:
         out.append("집 크기가 섞였다")
-    # 신고가 덜 된 달에 걸치면 값을 내지 않는다. 새 달의 첫 거래 한 건이 들어온 날에도
-    late = [*deals, (0, 84.9, "202604", 100_000), (0, 84.9, "202504", 100_000)]
-    if "why" not in pc.border_price(late, *sides, "202510", 6, pc.settled("202604")):
-        out.append("덜 찬 달을 두고 값을 냈다")
-    if "why" not in pc.border_price(deals, sides[0][:-1], sides[1], "202510", 3, "202601"):
+    # 신고가 덜 된 달에 걸치거나 자료가 창보다 늦게 시작하면 값을 내지 않는다
+    for what, have in (("덜 찬 달을 두고", pc.Cover("202507", "202512", {})), ("없는 달을 두고", pc.Cover("202508", "202601", {}))):
+        if "why" not in pc.border_price(deals, *sides, "202510", 3, have):
+            out.append(f"{what} 값을 냈다")
+    # 신고가 다 들어온 달 — 끝의 두 달을 뺀다. 한 구가 먼저 끊기면 그 구에 맞추고 이름을 댄다
+    run = lambda first, n, *gone: {m: 5 for m in pc.span(first, n) if m not in gone}
+    for what, count, want in (
+            ("고르게", {SUJI: run("202410", 27), OSAN: run("202411", 26)}, pc.Cover("202411", "202610", {})),
+            ("한 구가 멈춤", {SUJI: run("202410", 27), OSAN: run("202410", 23)}, pc.Cover("202410", "202606", {OSAN: "202608"})),
+            ("가운데가 빔", {SUJI: run("202410", 27, "202605"), OSAN: run("202410", 27)},
+             pc.Cover("202410", "202602", {SUJI: "202604"}))):
+        if pc.cover(count, count) != want:
+            out.append(f"신고가 다 들어온 달({what}): {pc.cover(count, count)}")
+    if "why" not in pc.border_price(deals, sides[0][:-1], sides[1], "202510", 3, full):
         out.append("단지가 모자란데 값을 냈다")
     # 비싼 단지가 더 오르고(가격 두 배에 +5%), 묶인 쪽에 비싼 단지가 많다. 묶인 몫은 +2% 뿐이다
     deals = []
@@ -318,12 +361,12 @@ def border_faults(half: int | None = None) -> list[str]:
         up = 1.05 ** math.log2(unit / 500) * (1.02 if cid < half else 1)
         for k in (1, 2):
             deals += [(cid, 60.0, "202507", unit * 60)] * k + [(cid, 60.0, "202601", unit * 60 * up)] * k
-    r = pc.border_price(deals, *sides, "202510", 3, "202601")
+    r = pc.border_price(deals, *sides, "202510", 3, full)
     if abs(r["leveled"]["value"] - 2) > 1e-6 or r["raw"]["value"] < 5:
         out.append(f"가격대를 못 맞췄다: {r['raw']['value']:.2f} → {r['leveled']['value']:.2f}")
     # 95% 범위 — 단지마다 다르게 움직이고(4%) 거래마다 흔들릴 때(5%) 참값 +3% 를 덮는 비율. 큰 단지는 거래가 여덟 배다
     for name, sizes in (("고르게", (1, 2, 3, 4)), ("큰 단지가 섞여", (1, 1, 2, 3, 8))):
-        hit, runs = 0, 200
+        hit, runs = {"raw": 0, "leveled": 0}, 200
         for seed in range(runs):
             rng = random.Random(seed)
             deals = []
@@ -333,10 +376,12 @@ def border_faults(half: int | None = None) -> list[str]:
                     for m, up in (("202507", 0.0), ("202601", move)):
                         deals += [(cid, area, m, price * math.exp(up + rng.gauss(0, 0.05)))
                                   for _ in range(sizes[cid % len(sizes)])]
-            r = pc.border_price(deals, *sides, "202510", 3, "202601")["raw"]
-            hit += r["low"] <= 3 <= r["high"]
-        if not 0.89 <= hit / runs <= 0.985:
-            out.append(f"95% 범위가 참값을 덮는 비율({name}) {hit / runs:.1%}")
+            r = pc.border_price(deals, *sides, "202510", 3, full)
+            for k in hit:
+                hit[k] += r[k]["low"] <= 3 <= r[k]["high"]
+        for k, v in hit.items():
+            if not 0.89 <= v / runs <= 0.985:
+                out.append(f"95% 범위가 참값을 덮는 비율({name}, {k}) {v / runs:.1%}")
     return out
 
 
@@ -382,6 +427,9 @@ def broken() -> None:
         check(bool(faults(history)), f"걸린다 — {name}")
 
     span, quiet, survey = pc.span, pc._quiet, pc.survey_before
+    late = lambda series, t, c, ym, n: pc._sums(series, t, c, span(pc.add(ym, 1), n), span(pc.add(ym, -10), n))
+    year = lambda fn: {**pc.VOLUME, "year": (fn, *pc.VOLUME["year"][1:])}
+    whole = lambda series, t, c, ym, n: pc._sums(series, t, c, span(pc.add(ym, 1), n), span(pc.add(ym, -11), n))
     codes = (
         ("창 안에서 또 바뀐 구를 안 뺌", "_quiet", lambda *a, **k: True, group_faults),
         ("규제가 바뀐 달을 견줄 폭에 넣음", "_changes",
@@ -399,7 +447,19 @@ def broken() -> None:
         ("가격대를 안 맞춤", "_side", lambda homes, level, f=pc._side: f(homes, False), border_faults),
         ("끝 달을 다 찬 달로", "settled", lambda last: last, border_faults),
         ("단지 수 하한을 없앰", "MIN_HOMES", 2, lambda: border_faults(30)),
-        ("몰림을 안 가림", "SURGED", -1.0, designation_faults),
+        ("신고 덜 된 달을 한 달만 뺌", "settled", lambda last: pc.add(last, -1), border_faults),
+        ("맞춘 값의 오차를 셋으로 나눔", "_side",
+         lambda homes, level, f=pc._side: (lambda d, se: (d, se / 3 if level else se))(*f(homes, level)), border_faults),
+        ("몰림을 안 가림", "EDGE", 0.5, designation_faults),
+        ("벌어진 쪽을 뒤집음", "after_similar",
+         lambda a, b, seen, side, f=pc.after_similar: f(a, b, seen, -side), designation_faults),
+        ("몇 달로도 폭을 냄", "MIN_BASE", 1, designation_faults),
+        ("전년 창을 한 달 밂", "VOLUME", year(late), planted_faults),
+        ("전년 창에 지정된 달을 넣음", "VOLUME", year(whole), planted_faults),
+        ("자료가 언제 시작하는지 안 봄", "Cover", type("Cover", (pc.Cover,), {
+            "lacks": lambda self, first, last, f=pc.Cover.lacks: f(self, self.first, last)}), border_faults),
+        ("한 구가 멈춘 것을 안 봄", "cover",
+         lambda count, sggs, f=pc.cover: f({"x": {m: 1 for s in sggs for m in count[s]}}, ["x"]), border_faults),
         ("면적을 안 가름", "round", lambda x: 0, border_faults),
     )
     for name, attr, fake, faults in codes:

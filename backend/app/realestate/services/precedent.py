@@ -40,8 +40,9 @@ EPISODE_GAP = 12  # 이만큼 안에 이어지는 지정은 한 시기다
 FEW = 2           # 시기가 이만큼뿐이면 '사례 적음'
 MIN_BASE = 24     # 규제가 안 바뀐 달이 이보다 적으면 견줄 폭을 내지 않는다 — 2년은 있어야 계절이 두 번 돈다
 MIN_YEARS = 3     # 자료가 이보다 짧은 구는 뺀다. 전년 같은 달과 흔한 폭을 함께 낼 수 없다(분구된 화성의 네 구)
-MIN_HOMES = 30    # 앞뒤로 다 팔린 단지가 이보다 적으면 95% 범위가 참값을 90% 도 못 덮는다(합성 자료로 쟀다)
-SURGED = 0.75     # '지정 전에 이미 벌어져 있었다' — 규제가 안 바뀐 달들의 위쪽 1/4 에 들 때
+MIN_HOMES = 30    # 앞뒤로 다 팔린 단지. 합성 자료로 재니 95% 범위가 열 곳에서 86~91%, 서른 곳에서 93~95% 를 덮는다
+EDGE = 0.25       # '지정 전에 이미 벌어져 있었다' — 규제가 안 바뀐 달들의 위나 아래 1/4 에 들 때
+WITH_PERMIT = 31  # 지정일 앞뒤 이만큼(일) 안에 걸린 허가구역은 같은 지정이다. 2025-10 과 2026-07 은 나흘 뒤였다
 # 월간 지수의 조사기준일은 15일이 든 주의 월요일이고 그날부터 한 주 조사한다(국토교통부 정책 Q&A 873). 15일 뒤에
 # 묶였으면 그 달 지수를 '묶이기 전' 으로 쓴다. 조사하는 주 안에 묶이면(2025-10-16) 뒤의 며칠이 섞일 수 있다.
 SURVEY_DAY = 15
@@ -69,7 +70,8 @@ class Designation:
     ym: str
     day: str
     treated: tuple[str, ...]  # 새로 묶인 구
-    permit: str = ""          # 허가구역도 같이 걸렸으면 그 달. 대출·청약만 걸린 때와 다른 규제다
+    permit: tuple[str, ...] = ()   # 그 가운데 허가구역도 걸린 구. 대출·청약만 걸린 때와 다른 규제다
+    months: tuple[str, ...] = ()   # 이 지정으로 규제가 걸린 달 — `ym` 과, 달을 넘겨 따라온 허가구역의 달
 
 
 def _regulated(sgg: str, ym: str, history: tuple[Change, ...]) -> str:
@@ -96,11 +98,14 @@ def designations(sggs: Iterable[str], first: str, last: str,
             if len(days) > 1:
                 raise ValueError(f"{ym}: 한 달에 지정일이 둘이다({sorted(days)}) — 나눠 세는 법을 정해야 한다")
             day = days.pop()
-            permits = {c.day for c in history if c.on and c.zone == zh.PERMIT and c.sggs
-                       and all(c.sggs & set(zh.codes(s)) for s in treated)
-                       and 0 <= (dt.date.fromisoformat(c.day) - dt.date.fromisoformat(day)).days <= 31}
-            permit = min(permits, default="")
-            out.append(Designation(ym, day, treated, permit[:4] + permit[5:7]))
+            # 허가구역은 구마다 본다. 한 줄이 묶인 구를 다 담는지로 봤더니, 같은 공고를 두 줄에 나눠 적으면 '허가구역
+            # 없음' 이 됐다.
+            when = dt.date.fromisoformat(day)
+            until = (when + dt.timedelta(WITH_PERMIT)).isoformat()
+            permit = tuple(s for s in treated if zh.status(s, until, zh.PERMIT, history) == "on")
+            also = {c.day[:4] + c.day[5:7] for s in permit for c in history if c.on and c.zone == zh.PERMIT
+                    and c.sggs & set(zh.codes(s)) and abs((dt.date.fromisoformat(c.day) - when).days) <= WITH_PERMIT}
+            out.append(Designation(ym, day, treated, permit, tuple(sorted({ym, *also}))))
     return out
 
 
@@ -121,15 +126,15 @@ def _changes(sggs: Iterable[str], history: tuple[Change, ...]) -> set[str]:
 
 
 def _quiet(sgg: str, first: str, last: str, history: tuple[Change, ...], but: tuple[str, ...] = ()) -> bool:
-    """그 사이에 규제가 안 바뀌었나. `but` 은 세지 않을 달(지정된 그 달과, 뒤따른 허가구역의 달)."""
-    return not any(first <= m <= last and m not in but for m in _changes([sgg], history))
+    """그 사이에 규제가 안 바뀌었나. `but` 은 새로 걸린 것을 세지 않을 달(`Designation.months`). 풀린 것은 센다."""
+    return not any(not (c.on and c.day[:4] + c.day[5:7] in but) for c in zh.changed_in(sgg, first, last, history))
 
 
 def groups(d: Designation, sggs: Iterable[str], first: str, last: str,
            history: tuple[Change, ...] = HISTORY) -> tuple[list[str], list[str]]:
     """(지정된 쪽, 견줄 쪽). first~last 는 재는 데 쓰는 달 전부다."""
     sggs = sorted(sggs)
-    treated = [s for s in d.treated if s in sggs and _quiet(s, first, last, history, but=(d.ym, d.permit))]
+    treated = [s for s in d.treated if s in sggs and _quiet(s, first, last, history, but=d.months or (d.ym,))]
     control = [s for s in sggs if s not in d.treated and _quiet(s, first, last, history)
                and set(zh.state(s, last_day(d.ym), history)) == {"off"}]
     return treated, control
@@ -164,7 +169,12 @@ def volume_after(series: Series, t: list[str], c: list[str], ym: str, n: int) ->
 
 
 def volume_year(series: Series, t: list[str], c: list[str], ym: str, n: int) -> Pair | None:
-    """전년 같은 달 대비 뒤 n달. 직전의 몰림과 계절이 들어가지 않는다."""
+    """전년 같은 달 대비 뒤 n달. 계절이 들어가지 않고, 여섯 달까지는 직전의 몰림도 안 들어간다.
+
+    열두 달이면 **열한 달**을 견준다. 열두째 달의 전년 짝이 지정된 그 달이다 — 넣었더니 몰린 달이 기준에 들어가
+    2025-10 이 −31% 대신 −35% 로 나왔다.
+    """
+    n = min(n, 11)
     return _sums(series, t, c, span(add(ym, 1), n), span(add(ym, 1 - 12), n))
 
 
@@ -250,16 +260,26 @@ def place(value: float, dist: Mapping[str, float], width: int) -> dict | None:
     if len(xs) < MIN_BASE:
         return None
     least = min(dist, key=dist.get)
-    return {"months": len(xs), "apart": len(xs) // width, "least": (least, dist[least]), "median": quantile(xs, 0.5), "low": quantile(xs, 0.1), "high": quantile(xs, 0.9),
+    return {"months": len(xs), "apart": len(xs) // width, "least": (least, dist[least]),
+            "median": quantile(xs, 0.5), "low": quantile(xs, 0.1), "high": quantile(xs, 0.9),
             "below": sum(x <= value for x in xs)}
 
 
-def after_similar(dist_after: Mapping[str, float], dist_before: Mapping[str, float], seen: float) -> dict | None:
-    """지정 전만큼 이미 벌어져 있던 달들의 그 뒤. 몰린 뒤에는 규제가 없어도 되돌아온다 — 그 몫을 가른다."""
-    got = {m: dist_after[m] for m, v in dist_before.items() if m in dist_after and v >= seen}
-    if not got:
+def leaning(b: dict | None) -> int:
+    """그 값이 견줄 폭의 위쪽 끝(1)인가 아래쪽 끝(−1)인가, 어느 쪽도 아닌가(0)."""
+    if not b:
+        return 0
+    at = b["below"] / b["months"]
+    return 1 if at >= 1 - EDGE else -1 if at <= EDGE else 0
+
+
+def after_similar(dist_after: Mapping[str, float], dist_before: Mapping[str, float], seen: float,
+                  side: int) -> dict | None:
+    """지정 전만큼 이미 벌어져 있던 달들의 그 뒤. 몰린(처진) 뒤에는 규제가 없어도 되돌아온다 — 그 몫을 가른다."""
+    got = {m: dist_after[m] for m, v in dist_before.items() if m in dist_after and (v - seen) * side >= 0}
+    if not side or not got:
         return None
-    return {"months": len(got), "episodes": len(episodes(got)), "median": quantile(list(got.values()), 0.5),
+    return {"at": sorted(got), "months": len(got), "episodes": len(episodes(got)), "median": quantile(list(got.values()), 0.5),
             "min": min(got.values()), "max": max(got.values())}
 
 
@@ -272,7 +292,8 @@ def measure(kind: str, series: Series, sggs: Iterable[str], d: Designation, n: i
     have = [s for s in sggs if len(series.get(s, ())) >= MIN_YEARS * 12]
     first, last = add(at, min(lo(n) for _, lo, _ in how.values())), add(at, max(hi(n) for _, _, hi in how.values()))
     have = [s for s in have if all(m in series[s] for m in span(first, gap(first, last) + 1))]
-    # 묶음은 지정 앞뒤 n달만 깨끗하면 된다. 전년 같은 달까지 요구하면 넉 달 새 두 번 묶인 2018년이 통째로 빠진다.
+    # 묶음은 지정 앞뒤 n달만 깨끗하면 된다. 전년 같은 달까지 요구하면 2018-12 가 빠진다 — 그 세 구는
+    # 넉 달 전에 광교지구가 묶였다.
     t, c = groups(d, have, add(at, -n), add(at, n), history)
     out = {"ym": d.ym, "n": n, "treated": t, "control": c, "permit": d.permit,
            "dropped": sorted(set(d.treated) - set(t))}
@@ -289,14 +310,12 @@ def measure(kind: str, series: Series, sggs: Iterable[str], d: Designation, n: i
         dists[name] = base(series, t, c, how[name], n, months, history)
         value = pct(x - y)
         out[name] = {"value": value, "each": (pct(x), pct(y)), "base": place(value, dists[name], hi(n) - lo(n) + 1)}
-    # 지정 전에 벌어져 있지 않았으면 되돌아올 것도 없다. 그런데도 '그만큼 벌어져 있던 달' 을 모으면 평범한 달의 절반이
-    # 들어온다(2025-10 은 지정 전 차이가 0% 라 117달 가운데 61달이 뽑혔다).
-    b = out["before"]["base"]
-    out["surged"] = bool(b) and out["before"]["value"] > 0 and b["below"] / b["months"] >= SURGED
+    # 지정 전 차이가 흔한 크기였으면 되돌아올 것도 없다. 그런데도 '그만큼 벌어져 있던 달' 을 모으면 평범한 달의 절반이
+    # 들어온다(2025-10 은 지정 전 차이가 0% 라 117달 가운데 61달이 뽑혔다). 처져 있던 때(2018-08)는 처져 있던 달과 견준다.
+    out["leaning"] = leaning(out["before"]["base"])
     for name in how:
         if name != "before":
-            out[name]["similar"] = (after_similar(dists[name], dists["before"], out["before"]["value"])
-                                    if out["surged"] else None)
+            out[name]["similar"] = after_similar(dists[name], dists["before"], out["before"]["value"], out["leaning"])
     return out
 
 
@@ -326,6 +345,41 @@ def border(points: Mapping[int, tuple[str, float, float]], treated: Iterable[str
 def settled(last: str) -> str:
     """신고가 다 들어온 마지막 계약월. 신고 기한이 30일이고 달 중간에 적재하므로, 자료의 끝 두 달은 덜 찼을 수 있다."""
     return add(last, -2)
+
+
+@dataclass(frozen=True)
+class Cover:
+    """그 구들의 실거래가 다 있는 기간. `stopped` 는 남들보다 먼저 끊긴 구와 끊긴 달."""
+
+    first: str
+    done: str
+    stopped: dict[str, str]
+
+    def lacks(self, first: str, last: str) -> str:
+        if first < self.first:
+            return f"자료가 {self.first[:4]}-{self.first[4:]} 부터다"
+        if last > self.done:
+            return f"신고가 다 들어온 것이 {self.done[:4]}-{self.done[4:]} 까지다"
+        return ""
+
+
+def cover(count: Mapping[str, Mapping[str, int]], sggs: Iterable[str]) -> Cover:
+    """구마다 거래가 **끊기지 않고** 이어진 끝을 보고 가장 이른 것을 쓴다.
+
+    모든 구를 합친 마지막 달로 보면, 한 구의 적재만 멈췄을 때 그 구의 빈 달이 거래 0건으로 세어진다. 병점의
+    2026-09 뒤를 지워 보니 경고 없이 −72% 가 −29% 가 됐다. 구 전체의 거래가 한 달 0건인 일은 이 지역에 없었다.
+    """
+    ends, firsts = {}, []
+    for s in sorted(sggs):
+        have = {m for m, k in count.get(s, {}).items() if k > 0}
+        if not have:
+            raise LookupError(f"{s} 의 실거래가 없다")
+        m = min(have)
+        firsts.append(m)
+        while add(m, 1) in have:
+            m = add(m, 1)
+        ends[s] = m
+    return Cover(max(firsts), settled(min(ends.values())), {s: m for s, m in ends.items() if m < max(ends.values())})
 
 
 @dataclass(frozen=True)
@@ -400,15 +454,15 @@ def _side(homes: Iterable[tuple[int, float, list[Cell]]], level: bool) -> tuple[
 
 
 def border_price(deals: list[tuple[int, float, str, float]], t: list[int], c: list[int], ym: str, n: int,
-                 done: str) -> dict:
+                 have: Cover) -> dict:
     """같은 집 값의 변화 — 묶인 쪽 − 맞닿은 쪽(%), 95% 범위. `leveled` 는 두 쪽의 가격대를 맞춘 값.
 
-    창이 자료 밖이거나 신고가 덜 된 달(`done` 뒤)에 걸치면 재지 않는다. '그 달 거래가 하나라도 있나' 로 보면 새 달의
+    창이 자료 밖이거나 신고가 덜 된 달(`have.done` 뒤)에 걸치면 재지 않는다. '그 달 거래가 하나라도 있나' 로 보면 새 달의
     첫 거래가 적재되는 순간 '뒤 여섯 달' 이라고 적힌 다섯 달 값이 나온다.
     """
-    first = min((m for _, _, m, _ in deals), default="999912")
-    if first > add(ym, -n) or done < add(ym, n):
-        return {"why": f"앞뒤 {n}달의 신고가 다 들어오지 않았다", "homes": (0, 0)}
+    why = have.lacks(add(ym, -n), add(ym, n))
+    if why:
+        return {"why": why, "homes": (0, 0)}
     a, b = same_home_change(deals, t, ym, n), same_home_change(deals, c, ym, n)
     out = {"homes": (len(a), len(b))}
     if min(len(a), len(b)) < MIN_HOMES:

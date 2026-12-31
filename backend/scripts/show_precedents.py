@@ -60,6 +60,12 @@ def line(label: str, r: dict) -> str:
     return text
 
 
+def permit(d: pc.Designation) -> str:
+    if not d.permit:
+        return ""
+    return "  + 토지거래허가구역" + ("" if d.permit == d.treated else f"({names(d.permit)}만)")
+
+
 def few(yms: list[str]) -> str:
     k = len(pc.episodes(yms))
     return f"{len(yms)}번, {k}시기" + (" — 사례 적음" if k <= pc.FEW else "")
@@ -70,15 +76,18 @@ def published(db, n: int, without: list[str]) -> None:
     sggs = [s for s in DISTRICTS if s not in without]
     found = pc.designations(sggs, "200401", max(ym for s in data["price"].values() for ym in s))
     got = {(d.ym, kind): pc.measure(kind, data[kind], sggs, d, n) for d in found for kind in data}
+    if without:
+        print(f"뺀 구: {names(without)}")
     print(f"새로 묶인 것 {len(found)}번({len(pc.episodes(d.ym for d in found))}시기 — 12개월 안에 이어지면 한 시기)")
     for kind, title in TITLE.items():
         # 지정된 수가 아니라 **이 창으로 잰 수**로 센다. 창을 늘리면 대부분 못 재는데 '4시기' 라고 찍고 있었다.
         done = [d for d in found if "why" not in got[d.ym, kind]]
         print(f"  {title}, 앞뒤 {n}달로 잰 것 {few([d.ym for d in done])}"
               f" / 허가구역이 같이 걸린 것 {few([d.ym for d in done if d.permit])}")
-    print("아래는 묶인 쪽의 변화 ÷ 안 묶인 쪽의 변화 − 1. 지정된 달은 뺐다.\n")
+    print("아래는 묶인 쪽의 변화 ÷ 안 묶인 쪽의 변화 − 1. 지정된 달은 뺐다."
+          + (" 전년 같은 달 대비는 열한 달끼리다 — 열두째 달의 짝이 지정된 달이다." if n == 12 else "") + "\n")
     for d in found:
-        print(f"{d.day}  {names(d.treated)}{'  + 토지거래허가구역' if d.permit else ''}")
+        print(f"{d.day}  {names(d.treated)}{permit(d)}")
         for kind, title in TITLE.items():
             r = got[d.ym, kind]
             if "why" in r:
@@ -88,14 +97,15 @@ def published(db, n: int, without: list[str]) -> None:
             print(f"  {title}: {names(r['treated'])} ↔ {names(r['control'])}{gone}")
             for key, label in LABEL[kind].items():
                 print(line(label, r[key]))
-            if not r["surged"]:
-                print(f"{'':19}지정 전에 벌어져 있지 않아 '되돌아온 몫' 은 견줄 것이 없다")
+            if not r["leaning"]:
+                print(f"{'':19}지정 전 차이가 흔한 폭의 위·아래 1/4 에 안 들어 '그만큼 벌어져 있던 달' 을 따로 안 본다")
         print()
 
 
 def border(db, within: float, n: int, without: list[str]) -> None:
-    points = {i: (s, la, ln) for i, s, la, ln in
-              db.execute(select(Complex.id, Complex.sgg_cd, Complex.lat, Complex.lng).where(Complex.lat.is_not(None)))}
+    home = dict(db.execute(select(Complex.id, Complex.sgg_cd)).all())
+    points = {i: (home[i], la, ln) for i, la, ln in
+              db.execute(select(Complex.id, Complex.lat, Complex.lng).where(Complex.lat.is_not(None)))}
     # 직거래는 뺀다. 증여성 거래가 섞여 같은 집도 싸게 찍힌다(`Trade.deal_type` 주석의 실측).
     deals = [(c, a, m.replace("-", ""), p) for c, a, m, p in
              db.execute(select(Trade.complex_id, Trade.exclusive_area, Trade.deal_ym, Trade.deal_amount)
@@ -103,10 +113,14 @@ def border(db, within: float, n: int, without: list[str]) -> None:
     if not deals:
         raise SystemExit("실거래가 비어 있습니다 — python -m scripts.ingest_trades 를 먼저 돌리십시오")
     first, last = min(x[2] for x in deals), max(x[2] for x in deals)
-    done = pc.settled(last)
     count = collections.Counter((x[0], x[2]) for x in deals)
+    by_sgg: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for x in deals:
+        by_sgg[home[x[0]]][x[2]] += 1
     sggs = [s for s in DISTRICTS if s not in without]
-    print(f"경계 {within}km 안 단지의 중개거래, 계약월. 자료 {first}~{last}, 신고가 다 들어온 것은 {done} 까지")
+    if without:
+        print(f"뺀 구: {names(without)}")
+    print(f"경계 {within}km 안 단지의 중개거래, 계약월. 자료 {first}~{last}")
     for d in pc.designations(sggs, pc.add(first, n), last):
         t, c = pc.groups(d, sggs, pc.add(d.ym, -n), pc.add(d.ym, n))
         a, b = pc.border(points, t, c, within)
@@ -115,7 +129,14 @@ def border(db, within: float, n: int, without: list[str]) -> None:
             by = collections.Counter(points[i][0] for i in ids)
             return f"{len(ids)}곳(" + ", ".join(f"{names([s])} {k}" for s, k in by.most_common()) + ")"
 
-        print(f"\n{d.day}  묶인 쪽 {where(a)} ↔ 안 묶인 쪽 {where(b)}")
+        print(f"\n{d.day}{permit(d)}  묶인 쪽 {where(a)} ↔ 안 묶인 쪽 {where(b)}")
+        if not a or not b:
+            print("    못 잰다 — 경계 안에 견줄 단지가 없다")
+            continue
+        have = pc.cover(by_sgg, {points[i][0] for i in (*a, *b)})
+        done = have.done
+        for s, m in have.stopped.items():
+            print(f"    {names([s])}: {m[:4]}-{m[4:]} 뒤로 거래가 끊겼다. 적재를 본다 — 신고가 다 들어온 것을 {done} 까지로 줄였다")
         far = [s for s in t if s not in {points[i][0] for i in a}]
         if far:
             print(f"    경계 안에 견줄 단지가 없는 구: {names(far)}")
@@ -125,15 +146,16 @@ def border(db, within: float, n: int, without: list[str]) -> None:
             if -6 <= pc.gap(d.ym, m) <= 14:
                 mark = "  ← 지정" if m == d.ym else "  (신고 덜 됨)" if m > done else ""
                 print(f"    {m[:4]}-{m[4:]} {total['t'][m]:>5} {total['c'][m]:>5}{mark}")
-        full = {side: {m: v for m, v in x.items() if m <= done} for side, x in total.items()}
-        for label, fn in (("앞 대비", pc.volume_after), ("전년 같은 달 대비", pc.volume_year)):
-            x = fn(full, ["t"], ["c"], d.ym, n)
-            print(f"    거래량 {label}: " + ("신고가 다 들어온 달이 모자란다" if x is None else
+        for label, key in (("앞 대비", "after"), ("전년 같은 달 대비", "year")):
+            fn, lo, hi = pc.VOLUME[key]
+            why = have.lacks(pc.add(d.ym, lo(n)), pc.add(d.ym, hi(n)))
+            x = None if why else fn(total, ["t"], ["c"], d.ym, n)
+            print(f"    거래량 {label}: " + (f"못 잰다 — {why or '거래가 한 건도 없는 쪽이 있다'}" if x is None else
                   f"{pc.pct(x[0] - x[1]):+.1f}% (묶인 쪽 {pc.pct(x[0]):+.1f}, 안 묶인 쪽 {pc.pct(x[1]):+.1f})"))
         # 지정 전 — 지정 직전 n달을 그 앞 n달과(사이에 한 달을 비워 지정 앞뒤와 간격을 맞춘다). 전부터 벌어지고 있었으면
         # 뒤의 차이를 지정 탓으로 못 돌린다.
         for label, at in (("지정 앞뒤", d.ym), ("지정 전", pc.add(d.ym, -n - 1))):
-            r = pc.border_price(deals, a, b, at, n, done)
+            r = pc.border_price(deals, a, b, at, n, have)
             if "why" in r:
                 print(f"    같은 단지·같은 면적의 가격, {label}: 못 잰다 — {r['why']}")
                 continue
@@ -146,7 +168,7 @@ def border(db, within: float, n: int, without: list[str]) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description="규제지역 지정 전례")
     ap.add_argument("--months", type=int, default=3, choices=(3, 6, 12), help="앞뒤로 볼 달 수")
-    ap.add_argument("--without", type=district, nargs="*", default=[], help="빼고 볼 구")
+    ap.add_argument("--without", type=district, nargs="+", action="extend", default=[], help="빼고 볼 구")
     ap.add_argument("--border", action="store_true", help="최근 지정의 경계 단지를 실거래로")
     ap.add_argument("--within", type=float, default=1.5, help="경계에서 몇 km")
     args = ap.parse_args()
