@@ -26,6 +26,7 @@ from __future__ import annotations
 
 NEEDS_DB = False  # 실패 모양을 메모리에서 만든다 — checkup --no-db(CI)가 이것으로 거른다
 
+import datetime as dt
 import sys
 from pathlib import Path
 
@@ -46,7 +47,9 @@ from app.realestate.services import hedonic  # noqa: E402
 if not sdsc.settings.molit_service_key:
     sdsc.settings.molit_service_key = "verify-guard-dummy"
 
+import checkup  # noqa: E402
 import ingest_amenity  # noqa: E402
+import probe_site  # noqa: E402
 import verify_absorb as V  # noqa: E402
 
 
@@ -262,6 +265,102 @@ def fatal_cases() -> list[Case]:
     ]
 
 
+def closing_cases() -> list[Case]:
+    """검진이 **안 돌린 것을 말하나.** `--fast` 가 싱크 검사를 빼고 '이상 없음' 으로 끝나,
+    그 말을 믿고 푸시한 PR 넷이 CI 에서 실패했다(checkup.Report.closing).
+    """
+    class Told(RuntimeError):
+        pass
+
+    def told(skipped=(), partial=(), rows=()):
+        def f():
+            rep = checkup.Report()
+            rep.skipped += skipped
+            rep.partial += partial
+            rep.rows += rows
+            last = rep.closing()
+            if not last or "\n" in last:
+                raise AssertionError("한 줄이 아니다 — 마지막 줄만 읽으면 놓친다")
+            # 이름까지 말해야 말한 것이다. 멀쩡하다는 말로 시작해도 안 된다.
+            if all(n in last for n in (*skipped, *partial)) and not last.startswith("이상 없음"):
+                raise Told(last)
+        return f
+
+    def left_out(name, slow, db, fast, no_db):
+        def f():
+            if checkup.suite_args(name, slow, db, fast, no_db) is None:
+                raise Told(f"{name} 안 돌림")
+        return f
+
+    def says_partial(text):
+        def f():
+            if checkup.LEFT_OUT.search(text):
+                raise Told("일부")
+        return f
+
+    return [
+        Case("통째로 뺀 검사가 있으면 → 이름을 말해야", told(skipped=["verify_absorb"]), True, Told),
+        Case("일부만 돌았으면 → 이름을 말해야", told(partial=["verify_sync"]), True, Told),
+        Case("실패가 있어도 → 뺀 것을 말해야",
+             told(skipped=["verify_absorb"], rows=[("X", "정합성", "실패")]), True, Told),
+        Case("다 돌았으면 → '이상 없음' 그대로", told(), False, Told),
+        Case("--fast 의 싱크 검사 → 돌아야", left_out("verify_sync", True, False, True, False),
+             False, Told),
+        Case("--fast 의 전수 대조 → 빠진다", left_out("verify_name_match", True, True, True, False),
+             True, Told),
+        Case("--no-db 의 DB 검사 → 빠진다", left_out("verify_tenure", False, True, False, True),
+             True, Told),
+        Case("전체 검진 → 안 빠진다", left_out("verify_name_match", True, True, False, False),
+             False, Told),
+        # 이름에 그 말을 그대로 적으면 이 시험의 출력이 걸려 검진이 verify_guard 를 '일부' 로 센다(겪었다).
+        Case("검사가 '[--]' 줄을 찍으면 → 일부", says_partial("1. 통과\n  [--] stock.db 가 없어 건너뜀(CI)"),
+             True, Told),
+        Case("그런 줄이 없으면 → 전부", says_partial("1. 통과\n전부 통과 — 12개"), False, Told),
+    ]
+
+
+def site_cases() -> list[Case]:
+    """공개 사이트가 묵은 것을 잡나 — 실제로 겪은 세 모양과, 멀쩡한 하루."""
+    class Stale(RuntimeError):
+        pass
+
+    now = dt.datetime(2026, 12, 31, 0, 17, tzinfo=dt.timezone.utc)
+
+    def ago(h):
+        return now - dt.timedelta(hours=h)
+
+    def chk(meta, waiting):
+        def f():
+            bad = probe_site.judge(meta, waiting, now)
+            if bad:
+                raise Stale(" / ".join(bad))
+        return f
+
+    def meta(h):
+        return {"generated_at": ago(h).isoformat(), "git_head": "113f9086"}
+
+    def unknown(head):
+        def f():
+            if probe_site.waiting_since(head, "HEAD") is None:
+                raise Stale(f"{head!r} 는 main 에 없다")
+        return f
+
+    return [
+        Case("컴퓨터가 꺼져 스냅샷이 묵음", chk(meta(44), []), True, Stale),
+        Case("main 이 들어갔는데 미룸이 길어짐", chk(meta(20), [ago(2), ago(19)]), True, Stale),
+        Case("만들다 만 브랜치가 올라감", chk(meta(1), None), True, Stale),
+        Case("generated_at 이 없음", chk({"git_head": "113f9086"}, []), True, Stale),
+        Case("시간대 없는 generated_at", chk({"generated_at": "2026-12-31T06:33:00"}, []), True, Stale),
+        Case("아침에 올린 평소 → 안 울려야", chk(meta(3), []), False, Stale),
+        Case("하루 빠져 26시간 규칙이 메우는 중 → 안 울려야", chk(meta(27), []), False, Stale),
+        Case("방금 머지해 아직 안 나감 → 안 울려야", chk(meta(3), [ago(1)]), False, Stale),
+        # git 이 받아 주는 이름이어야 시험이 된다. 처음에는 '--upload-pack=x' 를 넣었는데, 확인을
+        # 빼도 git 이 거절해 통과했다. 'HEAD' 는 확인이 없으면 '밀린 것 0건' 이 된다.
+        Case("해시가 아닌 git_head(HEAD) → 모르는 소스", unknown("HEAD"), True, Stale),
+        Case("git_head 가 비어 있음", unknown(None), True, Stale),
+    ]
+
+
 def main() -> int:
     groups = [
         ("verify_absorb — 더미 풀이가 실제로 풀렸나", absorb_cases()),
@@ -269,6 +368,8 @@ def main() -> int:
         ("입지 적재 — 좌표 범위", coord_cases()),
         ("입지 적재 — 멈출 오류와 넘길 오류", fatal_cases()),
         ("요인 유의성 — '검출 안 됨' 경로", joint_cases()),
+        ("검진 — 안 돌린 것을 말하나", closing_cases()),
+        ("공개 사이트 — 묵은 것을 잡나", site_cases()),
     ]
     ok = True
     for title, cases in groups:
