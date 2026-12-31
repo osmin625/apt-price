@@ -277,7 +277,7 @@ def check_fresh(rep: Report, today: dt.date) -> None:
     from sqlalchemy import func, select
 
     from app.core.db import SessionLocal
-    from app.realestate.models import BldRun, ComplexAmenity, KaptRun, RebStat, Trade
+    from app.realestate.models import BldRecap, BldRun, Complex, ComplexAmenity, KaptRun, RebStat, Trade
 
     with SessionLocal() as db:
         last_trade = db.scalar(select(func.max(Trade.deal_date)))
@@ -413,6 +413,45 @@ def check_fresh(rep: Report, today: dt.date) -> None:
         if runs < 2:
             print(f"      스냅샷이 {runs}개뿐이라 멸실은 아직 셀 수 없습니다 "
                   f"(두 번째부터 나옵니다)")
+
+    # 단지 대장(세대수의 출처). **날짜로 보지 않는다** — 대장의 세대수·대지면적은 사용승인 뒤로
+    # 안 바뀐다. 썩는 것은 범위다: 실거래 적재가 새 단지를 만들면 그 단지는 대장을 안 물은 채로
+    # 남고, 세대수가 빈 채 결측 표시자로 들어간다. 그래서 '안 물은 단지 수' 를 센다. 총괄표제부는
+    # 받았는데 동별 표제부가 비어 온 단지도 덜 물은 것이다 — 견줄 동이 없어 세대수를 안 쓴다.
+    # 테이블이 없는 옛 DB 에서는 조회가 실패한다 — 그때는 만들라고만 한다.
+    cmd = "python -m scripts.ingest_bld_recap"
+    try:
+        asked = db.scalar(select(func.count(BldRecap.id))) or 0
+        unasked = db.scalar(select(func.count(Complex.id)).where(
+            Complex.id.notin_(select(BldRecap.complex_id)))) or 0
+        half = db.scalar(select(func.count(BldRecap.id)).where(
+            BldRecap.kind == "recap", BldRecap.title_json.in_(("", "[]")))) or 0
+        none = db.scalar(select(func.count(BldRecap.id)).where(BldRecap.skip == "none")) or 0
+        odd = db.scalar(select(func.count(BldRecap.id)).where(BldRecap.skip == "odd")) or 0
+    except Exception:
+        asked = unasked = half = none = odd = None
+    if asked is None:
+        print(f"  {'단지 대장':<16} 테이블 없음")
+        rep.add("!", "신선도", f"단지 대장 테이블이 없습니다 — python -m scripts.migrate 뒤 {cmd}")
+    elif not asked:
+        print(f"  {'단지 대장':<16} 없음")
+        rep.add("!", "신선도", f"단지 대장이 아직 없습니다(세대수가 K-apt 단지만 있다) — {cmd}")
+    else:
+        # '물었나' 만 세면 물어 놓고 안 채운 것이 안 보인다. 채우기는 대조가 실패하면 통째로
+        # 건너뛰고(종료 코드 1), 그 뒤로 아무도 다시 안 돌리면 세대수는 빈 채로 남는다.
+        from scripts import ingest_bld_recap as ing
+        add, drop = ing.pending(db)
+        print(f"  {'단지 대장':<16} {asked:,}곳 받음 · 안 물은 단지 {unasked:,}곳 · 동별 표제부가 빈 단지 {half:,}곳 · '0건' {none:,}곳 · 건너뛴 단지 {odd:,}곳"
+              f" · 채울 곳 {add:,} · 비울 곳 {drop:,}")
+        if unasked:
+            rep.add("!", "신선도", f"단지 대장을 안 물은 단지가 {unasked:,}곳입니다 — {cmd}")
+        if half:
+            rep.add("!", "신선도", f"총괄표제부만 있고 동별 표제부가 빈 단지가 {half:,}곳입니다(세대수를 안 쓴다) — {cmd}")
+        if odd:
+            rep.add("!", "신선도", f"응답의 앞뒤가 안 맞아 건너뛴 단지가 {odd:,}곳입니다 — {cmd}")
+        if add or drop:
+            rep.add("!", "신선도", f"대장으로 세대수를 채울 단지 {add:,}곳·도로 비울 단지 {drop:,}곳이 "
+                                 f"밀려 있습니다 — {cmd} --check")
 
 
 def check_digest(rep: Report, today: dt.date) -> None:

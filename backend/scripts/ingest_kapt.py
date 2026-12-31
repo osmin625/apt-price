@@ -28,13 +28,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import inspect, select, update  # noqa: E402
 
 from app.realestate import pricing  # noqa: E402
 from app.realestate.clients.kapt import KaptError, KaptNotSubscribed, basis_info, list_complexes  # noqa: E402
 from app.realestate.clients.molit import DISTRICTS  # noqa: E402
 from app.core.db import SessionLocal  # noqa: E402
-from app.realestate.models import Complex  # noqa: E402
+from app.realestate.models import BldRecap, Complex  # noqa: E402
 
 
 def check() -> int:
@@ -85,6 +85,18 @@ def year_ok(a: int | None, b: int | None) -> bool:
     return abs(a - b) <= 1
 
 
+def _release(db, ids: list[int]) -> None:
+    """K-apt 가 세대수를 쓴 단지는 이제 K-apt 것이다 — '대장이 채운 값' 표시를 지운다.
+
+    `ingest_bld_recap` 은 '지금 값이 내가 채운 값과 같은가' 로 제 것을 알아보는데, K-apt 와
+    대장은 대부분 같은 수다(견줄 수 있는 단지의 92%). 표시를 안 지우면 K-apt 가 쓴 값이
+    대장 것으로 남고, 대장을 못 믿게 되는 날 그 값이 비워진다.
+    """
+    if ids and inspect(db.get_bind()).has_table(BldRecap.__tablename__):
+        db.execute(update(BldRecap).where(BldRecap.complex_id.in_(ids)).values(filled_hh=0))
+    ids.clear()
+
+
 def run(districts: list[str], sleep: float) -> int:
     with SessionLocal() as db:
         by_key: dict[tuple[str, str], Complex] = {}
@@ -95,6 +107,7 @@ def run(districts: list[str], sleep: float) -> int:
                 suffix_index.setdefault(cx.sgg_cd, []).append(cx)
 
         matched = missed = 0
+        wrote: list[int] = []  # 이번 쪽에서 K-apt 세대수를 쓴 단지
         unmatched_names: list[str] = []
         rejected: list[tuple] = []
 
@@ -155,13 +168,19 @@ def run(districts: list[str], sleep: float) -> int:
                         )
                         continue
                     cx.kapt_code = info.kapt_code
-                    cx.household_count = info.household_count
+                    # K-apt 가 단지는 찾고 세대수는 안 주는 곳이 있다(수원역푸르지오자이 4,086세대
+                    # 등 스무 곳 남짓 — 전수 스냅샷에도 세대수만 비어 있다). 그 빈 값으로 덮으면
+                    # 건축물대장으로 메운 세대수가 지워진다. 값이 있을 때만 쓴다.
+                    if info.household_count:
+                        cx.household_count = info.household_count
+                        wrote.append(cx.id)
                     cx.dong_count = info.dong_count
                     cx.apt_type = info.apt_type
                     if info.build_year and not cx.build_year:
                         cx.build_year = info.build_year
                     matched += 1
 
+                _release(db, wrote)
                 db.commit()
                 print(f"  [{DISTRICTS.get(sgg, sgg)} p{page}] {len(items)}곳 처리 "
                       f"(누적 매칭 {matched})")

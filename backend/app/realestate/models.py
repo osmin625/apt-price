@@ -41,6 +41,9 @@ class Complex(Base):
     max_floor: Mapped[int | None] = mapped_column(Integer)  # 관측된 최고 거래층 = 최고층 추정
 
     # 단지 규모. 국토부 실거래가 API 에는 없어서 K-apt(공동주택관리정보시스템)에서 받는다.
+    # K-apt 로 못 채운 단지(의무관리대상이 아니거나 이름이 안 붙은 곳)는 건축물대장 세대수로 메운다 — 어느 값이
+    # 대장에서 왔는지는 `BldRecap.filled_hh` 가 안다(`scripts/ingest_bld_recap.py`). 대장 값은
+    # 법정동 전수 표제부·실거래의 동·K-apt 전수와 어긋나면 들어오지 않고 빈 채로 둔다.
     # 대단지 프리미엄은 한국 아파트 가격의 큰 설명변수다 — 커뮤니티 시설, 관리비 규모의
     # 경제, 거래 유동성, 학군 형성까지 세대수에 딸려 온다.
     household_count: Mapped[int | None] = mapped_column(Integer)
@@ -487,6 +490,50 @@ class BldRun(Base):
     taken_on: Mapped[str] = mapped_column(String(8), index=True)
     expected: Mapped[int] = mapped_column(Integer, default=0)
     fetched: Mapped[int] = mapped_column(Integer, default=0)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class BldRecap(Base):
+    """단지 하나의 건축물대장 — 총괄표제부, 한 동짜리는 표제부.
+
+    `BldUnit` 은 법정동 전수(멸실을 세려고)이고 이것은 **단지의 속성**(세대수·용적률·
+    대지면적)을 읽으려고 단지 지번으로 한 필지씩 물은 것이다. K-apt 는 의무관리대상 단지만
+    주고 그것도 이름이 맞아야 붙어서, 우리 단지의 3분의 2 가 세대수 없이 비어 있었다.
+
+    ## 받은 줄을 그대로 둔다
+
+    `recap_json`·`title_json` 에 대장 줄을 JSON 으로 둔다. 값을 뽑아 컬럼으로 두지 않은
+    까닭은 **뽑는 규칙이 두 번 바뀌었기 때문**이다 — 대지면적이 1/1000 로 적힌 대장,
+    건폐율이 796% 인 대장을 본 뒤에야 거르는 규칙이 생겼다. 규칙은
+    `realestate/services/bld_recap.py` 에 있고, 줄이 남아 있으면 다시 받지 않고 다시 뽑는다.
+
+    총괄표제부를 받은 단지도 `title_json` 에 그 필지의 동별 표제부를 둔다 — 동 이름과 층수를
+    실거래와 견주려는 것이다. 빈 글은 '아직 안 물었다', `'[]'` 는 '물었는데 비어 왔다' 다. 둘 다
+    다음 실행에서 다시 묻는다 — 총괄표제부가 있는 필지에 동이 없을 수는 없어서 빈 응답으로 본다.
+
+    ## `filled_hh` — 이 적재가 채운 세대수
+
+    `Complex.household_count` 가 비어 있을 때만 대장 세대수로 채우고, 채운 값을 여기 남긴다.
+    그래야 다음 실행이 '내가 채운 값' 과 'K-apt 가 준 값' 을 가른다 — K-apt 값은 덮지 않는다.
+    """
+
+    __tablename__ = "bld_recaps"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    complex_id: Mapped[int] = mapped_column(ForeignKey("complexes.id"), unique=True, index=True)
+    sigungu_cd: Mapped[str] = mapped_column(String(5), default="")
+    bjdong_cd: Mapped[str] = mapped_column(String(5), default="")
+    plat_gb: Mapped[str] = mapped_column(String(1), default="0")  # 0 대지, 1 산
+    bun: Mapped[str] = mapped_column(String(4), default="")
+    ji: Mapped[str] = mapped_column(String(4), default="")
+    # 'recap' 총괄표제부 · 'title' 표제부 · '' 못 받음(왜인지는 `skip`)
+    kind: Mapped[str] = mapped_column(String(8), default="", index=True)
+    # 못 물은 까닭 — 'lot'(지번이 숫자 모양이 아님) · 'dong'(법정동 코드를 못 찾음) · 'none'(대장 0건) ·
+    # 'odd'(응답의 앞뒤가 안 맞아 건너뜀 — 받아 둔 대장이 있으면 `kind` 와 줄은 그대로다). 있으면 다시 묻는다
+    skip: Mapped[str] = mapped_column(String(8), default="")
+    recap_json: Mapped[str] = mapped_column(Text, default="")
+    title_json: Mapped[str] = mapped_column(Text, default="")
+    filled_hh: Mapped[int] = mapped_column(Integer, default=0)
     fetched_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

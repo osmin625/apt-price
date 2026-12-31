@@ -85,7 +85,14 @@ def _columns(np, table, ids, cols: list[str]):
         for j, c in enumerate(cols):
             if c not in row:
                 raise SystemExit(f"후보 표에 열이 없습니다: {c}")
-            M[i, j] = float(row[c] or 0)
+            # 빈 칸을 0 으로 읽지 않는다. 눈으로 보려고 둔 원값 열(용적률 `far` 같은 것)은 없는
+            # 단지가 빈 칸이라, 요인으로 주면 '용적률 0%' 인 단지가 수백 곳 생긴 채로 돈다.
+            # 없는 값은 표를 만드는 쪽이 0 과 결측 더미로 적는다.
+            try:
+                M[i, j] = float(row[c])
+            except (TypeError, ValueError):  # 칸이 모자란 줄은 None 으로 온다
+                raise SystemExit(f"후보 표의 {c} 열이 숫자가 아닙니다(단지 {cid}: {row[c]!r}) — "
+                                 "빈 칸은 0 으로 읽지 않는다. 없는 값은 0 과 결측 더미로 적는다") from None
     return M, missing
 
 
