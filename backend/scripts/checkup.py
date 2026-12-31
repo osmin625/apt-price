@@ -302,7 +302,10 @@ def run_suites(rep: Report, fast: bool, no_db: bool = False) -> None:
             # `verify_absorb` 가 `[FAIL]` 을 찍었을 때도 '실패 — 0건' 만 남았다. 고른 줄이
             # 없으면 stderr·stdout 의 끝을 보여 준다 — 왜 실패했는지가 검진에 남아야 한다.
             lines = out.splitlines()
-            tail = [l for l in lines if l.lstrip().startswith(("[X]", "[!]", "[FAIL]"))]
+            # 실패 줄을 알림보다 먼저 고른다 — 요약에는 마지막 한 줄만 실려서, 끝에 `[!]` 를 찍는 검사가 실패하면
+            # 실패 까닭 대신 그 알림이 실렸다.
+            tail = ([l for l in lines if l.lstrip().startswith(("[X]", "[FAIL]"))]
+                    or [l for l in lines if l.lstrip().startswith("[!]")])
             if not tail:
                 err = p.stderr.decode("utf-8", "replace").strip().splitlines()
                 tail = (err or lines)[-3:]

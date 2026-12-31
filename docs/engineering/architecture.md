@@ -173,7 +173,7 @@ frontend/
                             카드를 여럿 그리는 큰 화면은 폴더로 나눈다. 시군구 가격은 카드 창을 Modals.jsx 에 따로 둔다.
   src/realestate/guide/catalog.js           집 구하기 탭 — 트리 셋을 모으고 갈림 질문의 답으로 칸을 거른다
   src/realestate/guide/trees/*.json         거래 유형마다의 결정 트리 — 단계, 칸(이름·주체·갈림·이럴 땐 이렇게·따져 볼 것·서류·자료)
-  src/realestate/guide/firstHome.js         생애최초 취득세 감면 판정 — 탭에서 정책 숫자를 두는 유일한 곳(조문·확인한 날·기한)
+  src/realestate/guide/firstHome.js         생애최초 취득세 감면 판정 — 탭에서 정책 숫자를 두는 유일한 곳(조문·근거·확인한 날·적용 시작·기한)
   src/realestate/components/ScatterFit.jsx   산점도 + 적합 곡선 + 신뢰밴드 + 시드 참값 점선
   src/realestate/components/KakaoMap.jsx     카카오맵 래퍼 (CustomOverlay 마커 → 다크모드 자동)
   src/realestate/components/ModelFormula.jsx 분해 모델 맨 위 수식 — 항을 누르면 그 항의 계수·추정 방법
