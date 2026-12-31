@@ -20,7 +20,8 @@
    까닭·https·날짜 꼴), '이 앱에서' 가 정적 사이트에도 있는 탭인지, 블로그 글 주소.
 5. **숫자를 적지 않았나** — '70%', '2억', '200만원', '30일 안에', '2년 안에', '14일까지' 꼴이 없다. 대출 한도·세율·신고 기한은 정책으로 바뀐다
    (catalog.js 머리 주석). 자료 제목은 원문 그대로라 보지 않는다. 생애최초 판정의 선은 `guide/firstHome.js` 한 곳에만
-   둔다 — 거기에 조문·확인한 날·기한이 있는지 본다.
+   둔다 — 거기에 조문·근거·확인한 날·적용 시작·기한이 있는지 본다. 공포 전 원문으로 맞춘 선이면 `[!]` 로 알린다 — 틀린
+   것은 아니지만 공포된 글과 다시 대조해야 닫힌다.
 6. **매매의 옛 id** — 결정 열다섯의 id 가 그대로 있다(나간 링크와 저장된 체크). 생애최초 판정이 매달리는 `cost` 칸,
    재건축·재개발·리모델링 칸이 그 매물 유형에 매여 있는지, 살 기간 물음(`stay`)의 선택지가 화면 코드가 읽는 셋인지.
 7. **걸리는 것까지** — 틀린 트리를 넣으면 **그 까닭으로** 걸리고(건수가 아니라 문구로 본다 — 다른 까닭으로 걸린 것을
@@ -57,6 +58,9 @@ fails: list[str] = []
 
 # 정책으로 바뀌는 숫자의 꼴 — 퍼센트·억·만 원·원·배, 그리고 기한의 일 수. '두세 곳' 같은 말과 '3~5개' 같은 셈은 안 걸린다.
 NUMBER = re.compile(r"\d[\d,.]*\s*(%|퍼센트|억|만\s*원|천만|원|배|㎡|제곱미터)|\d+\s*(일|주|개월|달|년)\s*(안|이내|내|까지|전|이전|미만|이하)")
+# 생애최초 파일에서만 더 넓게 — 거기서는 나이·해 수·날짜도 정책의 선이다. '1세대' 의 세는 아니다. 트리에 쓰면 '3~9년' 같은
+# 선택지가 걸린다.
+FH_NUMBER = re.compile(NUMBER.pattern + r"|\d+\s*(세(?!대)|년|개월)|\d{4}-\d{2}-\d{2}")
 
 NODE_KEYS = {"id", "stage", "who", "by", "label", "one", "doc", "when", "tag", "ask", "guide", "checks", "docs", "links", "see", "post"}
 LABEL_MAX, ONE_MAX, BY_MAX, TAG_MAX = 16, 110, 12, 14
@@ -67,6 +71,42 @@ BRANCH_MAX = 4  # 선택지 하나의 가지에 매달 칸 수. 고른 뒤에 �
 BUY_KEPT = ("afford", "loan", "cost", "new-old", "rebuild", "redevelop", "remodel", "location", "unit", "when", "price",
             "precheck", "tenant", "closing", "move")
 WAITING = ("rebuild", "redevelop", "remodel")
+
+
+def first_home(src: str) -> tuple[list[str], list[str], str]:
+    """생애최초 판정 파일에서 (틀린 것, 사람이 볼 것, 한 줄 요약).
+
+    선을 한 곳에 두는 까닭은 화면이 '무슨 조문을, 무엇으로, 언제 확인했나' 를 같이 보이기 위해서다 — 그것들이 빠지면
+    숫자만 남는다. `promulgated` 가 비어 있으면 국회를 통과했으나 공포 전인 글로 맞춘 것이다(2026-12-31 에 그랬다 —
+    시행일 하루 전인데 관보에 없었다). 그 상태는 틀린 것이 아니라 열린 것이라 `[!]` 다. 번호만 채우고 근거는 개정안
+    그대로 두면 `[X]` 다 — 알림만 끄고 공포된 글과는 대조하지 않은 꼴이다.
+
+    줄 머리에서만 읽는다 — 옛 줄을 주석으로 남겨 두면 그 값을 읽을 뻔했다.
+    """
+    one = lambda k: (re.search(rf"^\s*{k}: '([^']*)'", src, re.M) or [None, None])[1]
+    date = lambda k: (re.search(rf"^\s*{k}: '(\d{{4}}-\d{{2}}-\d{{2}})'", src, re.M) or [None, None])[1]
+    law, basis, promulgated = one("law"), one("basis"), one("promulgated")
+    checked, start, until = date("checked"), date("from"), date("until")
+    out = [f"생애최초: {name} 이 없다" for name, v in
+           (("조문(law)", law), ("근거(basis)", basis), ("확인한 날(checked)", checked),
+            ("적용 시작(from)", start), ("기한(until)", until)) if not v]
+    if promulgated is None:
+        out.append("생애최초: 공포 번호 칸(promulgated)이 없다 — 공포 전이면 빈 글자로 둔다")
+    if start and until and not start <= until:
+        out.append(f"생애최초: 적용 시작 {start} 가 기한 {until} 보다 뒤다")
+    if checked and until and not checked < until:
+        out.append(f"생애최초: 확인한 날 {checked} 가 기한 {until} 뒤다")
+    if promulgated and re.search("개정안|의안", basis or ""):
+        out.append("생애최초: 공포 번호를 채웠는데 근거(basis)가 아직 개정안이다 — 공포된 글과 다시 대조하고 basis·checked 를 고친다")
+    # 선은 FIRST_HOME 안에만. 화면 글자에 숫자를 박으면 법이 바뀔 때 거기만 남는다. `${FH.x}` 로 들어온 것만 뺀다 — `${…}` 를
+    # 통째로 빼면 그 안의 조건식에 적은 글자까지 같이 빠진다.
+    body = re.sub(r"/\*.*?\*/|(?<!:)//[^\n]*|export const FIRST_HOME = \{.*?\n\}|\$\{FH\.[\w\[\]]+\}", "", src, flags=re.S)
+    if m := FH_NUMBER.search(body):
+        out.append(f"생애최초: 정책 숫자 '{m.group(0)}' 가 FIRST_HOME 밖 글자에 있다")
+    notes = [] if promulgated or promulgated is None else [
+        "생애최초 판정의 선이 공포 전 원문(국회 의결안)으로 맞춘 것이다 — 관보·법제처에서 법률 번호를 확인하고 조문을 다시 "
+        "대조해 firstHome.js 의 promulgated·basis·checked 를 채운다(공포가 from 보다 늦었으면 from 도)"]
+    return out, notes, f"{law} · {checked} 확인 · {start} ~ {until} 취득분 · {promulgated or '공포 전'}"
 
 
 def check(ok: bool, what: str) -> None:
@@ -368,11 +408,8 @@ def main() -> int:
     p = problems(trees, tabs)
     check(not p, f"세 트리가 온전하다 ({len(p)}건) {p[:6]}")
     fh = FIRST_HOME.read_text(encoding="utf-8")
-    law = re.search(r"law: '([^']+)'", fh)
-    dates = {k: re.search(rf"{k}: '(\d{{4}}-\d{{2}}-\d{{2}})'", fh) for k in ("checked", "until")}
-    check(bool(law and all(dates.values())) and dates["checked"].group(1) < dates["until"].group(1),
-          f"생애최초 판정에 조문·확인한 날·기한 — {law and law.group(1)} · "
-          f"{dates['checked'] and dates['checked'].group(1)} 확인 · {dates['until'] and dates['until'].group(1)} 까지")
+    fp, notes, said = first_home(fh)
+    check(not fp, f"생애최초 판정에 조문·근거·확인한 날·적용 시작·기한 — {said} {fp[:3] if fp else ''}")
 
     print("7. 걸리는 것까지")
     if not all(d in trees for d in DEALS):
@@ -438,6 +475,35 @@ def main() -> int:
     broken("rent.contract · me: 칸이", lambda b: put(b, "r-owner", LANE_MAX, stage="contract"))
     broken("를 가리키는 칸이 없는데 '혼자만'(only)이 아니다", lambda b: next(
         n for n in b["buy"]["nodes"] if n.get("ask", {}).get("key") == "loan")["ask"]["options"][-1].pop("only"))
+
+    # 생애최초 판정 파일 — 공포 전 꼴과 공포 뒤 꼴을 지금 글에서 만들어, 어느 쪽이 실려 있든 같은 것을 깨뜨려 본다.
+    def fh_with(src: str, **kv) -> str:
+        for k, v in kv.items():
+            src, n = re.subn(rf"^(\s*){k}: '[^']*'", lambda m: f"{m.group(1)}{k}: '{v}'", src, count=1, flags=re.M)
+            assert n == 1, k
+        return src
+
+    def fh_broken(why: str, bad: str) -> None:
+        got = first_home(bad)[0]
+        check(any(why in m for m in got), f"{why} — {got[:1]}")
+
+    before = fh_with(fh, promulgated="", basis="국회를 통과한 개정안 원문으로")
+    after = fh_with(fh, promulgated="법률 제1호", basis="법제처 원문으로")
+    for k, name in (("law", "조문(law)"), ("basis", "근거(basis)"), ("checked", "확인한 날(checked)"),
+                    ("from", "적용 시작(from)"), ("until", "기한(until)")):
+        fh_broken(f"{name} 이 없다", re.sub(rf"^\s*{k}: '[^']*',", "", after, count=1, flags=re.M))
+    fh_broken("공포 번호 칸(promulgated)이 없다", re.sub(r"^\s*promulgated: '[^']*',", "", after, count=1, flags=re.M))
+    fh_broken("적용 시작 2999-01-01 가 기한", fh_with(after, **{"from": "2999-01-01"}))
+    fh_broken("확인한 날 2999-01-01 가 기한", fh_with(after, checked="2999-01-01"))
+    fh_broken("근거(basis)가 아직 개정안이다", fh_with(before, promulgated="법률 제1호"))
+    fh_broken("정책 숫자 '500만 원' 가 FIRST_HOME 밖", after + "\nexport const X = '취득세에서 500만 원까지 뺀다'\n")
+    fh_broken("정책 숫자 '45세' 가 FIRST_HOME 밖", after + "\nexport const X = '45세 미만이면 더 뺀다'\n")
+    fh_broken("정책 숫자 '700만 원' 가 FIRST_HOME 밖", after + "\nexport const X = `${FH.promulgated ? '700만 원까지' : '덜'} 뺀다`\n")
+    check(not first_home(after + "\nexport const X = '1세대 1주택이면 덜 낸다'\n")[0], "'1세대' 는 나이로 읽지 않는다")
+    old_line = re.sub(r"^(\s*)(from: '[^']*')", r"\1// from: '1999-01-01',\n\1\2", after, count=1, flags=re.M)
+    check(first_home(old_line)[2] == first_home(after)[2], "주석으로 남긴 옛 줄의 값은 읽지 않는다")
+    check(first_home(after)[:2] == ([], []) and first_home(before)[0] == [] and len(first_home(before)[1]) == 1,
+          "공포 번호를 채우면 조용하고 비우면 알린다")
     broken("true 로 둔다", lambda b: next(
         n for n in b["rent"]["nodes"] if n.get("ask", {}).get("key") == "fund")["ask"]["options"][-1].update(only=False))
     broken("when 이 빈 것이거나 객체가 아니다", lambda b: next(n for n in b["rent"]["nodes"] if n["id"] == "r-renew").update(when=["end"]))
@@ -454,6 +520,9 @@ def main() -> int:
     put(ok, "r-end", 3)
     check(problems(ok, tabs) == p, f"가지에 칸 {BRANCH_MAX}개까지는 안 걸린다")
 
+    # 줄 머리의 `[!]` 는 검진(checkup)이 '사람이 볼 것' 으로 올린다 — 통과해도 묻히지 않게 맨 끝에 찍는다.
+    for t in notes:
+        print(f"[!] {t}")
     print(f"\n{'FAIL ' + str(len(fails)) if fails else '모두 통과'}")
     return 1 if fails else 0
 

@@ -2,7 +2,8 @@
 #
 # 적재에 몇 시간 걸린 apt.db 는 저장소에 없다(gitignore). 그래서 여기서는
 # `checkup --no-db` 로 DB 가 필요 없는 검사만 돈다 — 각 verify_* 가 `NEEDS_DB` 로 선언한다.
-# DB 가 있어야 하는 검사는 머지 직전 로컬 훅(backend/scripts/merge_gate.py)이 돈다.
+# DB 가 있어야 하는 검사는 머지 직전 로컬 훅(backend/scripts/merge_gate.py)이 돈다. 적합·전수
+# 대조를 하는 느린 것은 거기서도 빠지고 전체 검진(`checkup`)에서만 돈다.
 # 훅은 이 CI 가 그 PR 에서 통과했는지도 본다 — 둘이 한 관문이다.
 name: check
 
