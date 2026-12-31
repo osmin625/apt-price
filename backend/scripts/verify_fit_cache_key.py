@@ -72,6 +72,9 @@ STEPS = [
         ComplexAmenity(complex_id=2, elem_dist_m=300, mid_dist_m=700, academy_500=5, adult_500=0))),
     ("동 도보시간을 채움", lambda db: db.execute(
         update(ComplexDong).values(walk_seconds=420))),
+    # 대장은 거래·입지보다 늦게 온다. 채워도 키가 같으면 두 요인이 빠진 옛 적합이 나간다.
+    ("용적률을 채움", lambda db: db.execute(update(Complex).where(Complex.id == 1).values(far_pct=210.5))),
+    ("세대당 대지를 채움", lambda db: db.execute(update(Complex).where(Complex.id == 1).values(land_hh_m2=48.2))),
     ("역의 강남 접근을 고침", lambda db: db.execute(
         update(Station).values(minutes_to_gangnam=35))),
 ]

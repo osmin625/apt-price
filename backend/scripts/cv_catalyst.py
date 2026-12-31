@@ -41,6 +41,12 @@
 `--base 열1,열2` 는 그 열을 **기준과 후보 양쪽에** 넣는다. 준공 구간 더미를 넣고도 후보가
 남으면 모양 탓이 아니다.
 
+## 모델에 이미 든 요인은 후보가 못 된다
+
+기준은 늘 **지금 모델**이다. 여기서 재고 넣은 요인(용적률·세대당 대지)은 기준에 이미 들어 있어
+같은 표로 다시 못 잰다 — '겹쳐 잴 수 없다' 가 나오거나, 표의 반올림 오차만 남아 계수가 터무니없이
+커진다. 넣은 요인은 `cv_model --ablate` 로 본다.
+
 ## 읽는 법
 
 변화율이 음수면 후보를 넣은 쪽이 낫다. 해당 단지가 수십 곳뿐인 후보(선도지구)는 교차검증이
@@ -96,17 +102,6 @@ def _columns(np, table, ids, cols: list[str]):
     return M, missing
 
 
-def _knots(alpha):
-    nk = hedonic.knots_for(len(alpha))
-    knots = {}
-    for var in cv_model.ABLATABLE:
-        if var in alpha.columns and alpha[var].notna().any():
-            k = hedonic._knots(alpha[var].dropna().astype(float).to_numpy(), nk)
-            if k:
-                knots[var] = k
-    return knots
-
-
 def _cv(np, sm, X, F, y, w, folds: int, reps: int):
     """기준(X)과 후보를 더한 쪽([X F])의 겹별 가중 RMSE. 첫 회는 cv_model 의 그 겹이다."""
     XF = np.hstack([X, F])
@@ -145,7 +140,8 @@ def _report(np, sm, label: str, X, y, w, factors, table, ids, folds: int, reps: 
         # 기준과 같은데 '+56% (95% +45 ~ +68)' 가 찍혔다. 기준 설계는 상수 열이 둘이라
         # (cv_model._design) 늘 rank 가 하나 모자라므로, 후보가 rank 를 올리는지로 본다.
         if np.linalg.matrix_rank(np.hstack([X, F])) - np.linalg.matrix_rank(X) < F.shape[1]:
-            print(f"   [{name}] 기준 설계(고정효과)와 겹쳐 잴 수 없다 — 경계만 남겨(--subset) 묶음 고정효과(--fe)로 잰다")
+            print(f"   [{name}] 기준 설계(고정효과)와 겹쳐 잴 수 없다 — 경계만 남겨(--subset) 묶음 고정효과(--fe)로 잰다. "
+                  "이미 모델에 든 요인이면 cv_model --ablate 로 본다")
             continue
         base, plus = _cv(np, sm, X, F, y, w, folds, reps)
         if not base_printed:
@@ -173,7 +169,7 @@ def run_level(rows, months_label: str, key: str, factors, table, folds: int, rep
 
     fit = hedonic.fit(rows, spec=key)
     alpha = fit["alpha"].reset_index(drop=True)
-    X = cv_model._design(hedonic, alpha, hedonic.SPECS[key], _knots(alpha)).to_numpy()
+    X = cv_model._design(hedonic, alpha, hedonic.SPECS[key], hedonic.stage2_knots(alpha)).to_numpy()
     y = alpha["alpha"].astype(float).to_numpy()
     w = 1.0 / (alpha["se_alpha"].astype(float).to_numpy() ** 2 + float(fit["tau"]) ** 2)
     print(f"== 수준 · {months_label} · {key} · 단지 {len(alpha):,}곳 · 열 {X.shape[1]}")
@@ -218,7 +214,7 @@ def run_change(rows, start: str, cut: str, end: str, factors, table, folds: int,
     if fe:
         # 구 FE 를 빼고 표의 묶음 열로 바꾼다 — 경계마다 따로 견주려고.
         spec = dataclasses.replace(spec, use_sgg_fe=False, use_umd_fe=False)
-    X = cv_model._design(hedonic, m, spec, _knots(m))
+    X = cv_model._design(hedonic, m, spec, hedonic.stage2_knots(m))
     if fe:
         lab = pd.Series([table.get(int(c), {}).get(fe, "") for c in m["complex_id"]])
         d = pd.get_dummies(lab, prefix="fe", dtype=float, drop_first=True)

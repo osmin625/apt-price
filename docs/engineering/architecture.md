@@ -107,7 +107,8 @@ backend/
     verify_tenure.py        매매·전세·월세의 이어 붙인 가격 수준에 표본 개편 튐이 없는지
     verify_macro_store.py   macro.db 가 없을 때 빈 파일을 만들지 않고 시끄럽게 실패하는지 · 쓴 값 그대로 읽는지
     verify_apt_db.py        apt.db 도 같은지 — 없으면 AptDbMissing, 만드는 것은 allow_create() 를 부른 적재 스크립트만
-    verify_bld_recap.py     단지 대장을 받고·읽고·세대수를 메우는 규칙이 겪은 실패를 막는지(무르게 하면 걸리는지까지)
+    verify_bld_recap.py     단지 대장을 받고·읽고·세대수와 밀도를 채우는 규칙이 겪은 실패를 막는지(무르게 하면 걸리는지까지)
+    verify_stage2_factors.py 단지 요인이 적합·카드·매물 분해·계수표까지 빠짐없이 이어지는지, 자료가 비어도 서는지(합성 거래)
     probe_policy.py         정책 연표의 원문 링크(정책브리핑 보도자료)가 아직 그 부처·제목·날짜인지(네트워크)
     model_status.py         지금 모델·데이터 상태 (문서에 숫자를 박지 않기 위해)
     verify_guard.py         넣어 둔 검사가 실제로 걸리는지 시험
@@ -127,7 +128,7 @@ backend/
     ingest_kapt_all.py      K-apt 시군구 전수 — 붙이지 않고 담는다(경기 남부 공급)
     ingest_gg_housing.py    경기도기본통계 CSV — 시군구 가구수·주택수(손으로 받음)
     ingest_bldrgst.py       건축물대장 법정동 전수 — 멸실을 직접 관측하려고(단지 대장의 세대수도 이것과 대조한다)
-    ingest_bld_recap.py     단지 지번의 총괄표제부 — 전수 표제부·실거래의 동·K-apt 전수와 맞는 세대수로 빈 곳을 메운다(K-apt 값은 안 덮는다)
+    ingest_bld_recap.py     단지 지번의 총괄표제부 — 전수 표제부·실거래의 동·K-apt 전수와 맞는 세대수로 빈 곳을 메우고(K-apt 값은 안 덮는다) 용적률·세대당 대지를 적는다
     ingest_stock.py         주식 지수 일봉(stock.db)·FRED 금리(macro.db) — 받을 때마다 종가·하루 변화 검사
     probe_stock_crosscheck.py  지수 종가를 비공식(야후)과 맞춰 본다(네트워크 — 검진 밖)
     verify_lookahead.py     지수 예측이 기점 뒤 값을 바꿔도 그대로인지(미래를 보지 않는지)

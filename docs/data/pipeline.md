@@ -61,7 +61,7 @@ python -m scripts.seed_stations --force       # 역 좌표 채우기
 python -m scripts.route_walk                  # 도보 경로 (TMap 키 있으면 실거리)
 python -m scripts.geocode_dongs               # 동별 좌표 + 동별 역거리
 python -m scripts.ingest_kapt --check         # 세대수 (K-apt 활용신청 필요)
-python -m scripts.ingest_bld_recap            # K-apt 로 못 채운 단지의 세대수 (건축물대장)
+python -m scripts.ingest_bld_recap            # K-apt 로 못 채운 단지의 세대수 · 용적률·세대당 대지 (건축물대장)
 ```
 
 **스키마를 바꿨을 때**는 `--recreate-schema` 로 통째로 다시 만드는 대신
@@ -105,7 +105,7 @@ K-apt 는 의무관리대상만 주고 그것도 이름이 맞아야 붙어서 �
 그 필지 합·실거래에 나온 동·K-apt 전수(`kapt_units`)의 그 지번 단지와 어긋나면 안 쓴다** — 총괄표제부가
 옆 단지까지 세거나, 한 동만 읽히는 일이 있다. 견줄 동이 없는 한 동짜리는 대장대로 쓴다. 그래서 `scripts/ingest_bldrgst.py` 가 먼저 돌아 있어야 한다.
 접속 오류·이어지는 '0건'·K-apt 와 어긋난 구는 매 실행 검사한다(`scripts/ingest_bld_recap.py` 머리말).
-메우기 전후의 표본 밖 오차는 [density.md](../model/density.md#세대수를-대장으로-메운-뒤) 에 있다.
+같은 대장에서 용적률·세대당 대지(모델 요인)도 적는다. 전후의 표본 밖 오차는 [density.md](../model/density.md) 에 있다.
 
 ### 단지를 늘리기 (카카오 키만 있으면 국토부 키 없이도 가능)
 

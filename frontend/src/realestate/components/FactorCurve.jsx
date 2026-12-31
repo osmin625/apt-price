@@ -2,6 +2,10 @@ import { useMemo } from 'react'
 
 import { fmt, niceTicks, useMeasure, useTooltip } from '../../shared/Charts'
 
+// 세로축이 적어도 이만큼(%p)은 덮는다. 자료에만 맞추면 전체가 0.3% 인 요인도 그림을 꽉 채워
+// 가파르게 보이고, 눈금은 '0%' 만 두 번 찍힌다.
+const MIN_SPAN = 6
+
 /**
  * 요인 하나의 비선형 효과 곡선.
  *
@@ -39,7 +43,7 @@ export default function FactorCurve({
     if (linearCurve?.pct) all.push(...linearCurve.pct)
     let yMin = Math.min(...all)
     let yMax = Math.max(...all)
-    const pad = (yMax - yMin || 1) * 0.12
+    const pad = Math.max((yMax - yMin) * 0.12, (MIN_SPAN - (yMax - yMin)) / 2)
     yMin -= pad
     yMax += pad
 

@@ -10,9 +10,11 @@
    이름만 같은 남의 동 때문에 멀쩡한 값을 버리지 않는지도
 3. 받기 — 총괄표제부가 한 번 0 으로 와도 다시 묻는지, 접속 오류·한도 초과·잘린 응답을 '대장 없음'
    으로 적지 않는지(용인 세 구 351곳이 그렇게 비었다), 오류 글에 요청 주소(키)가 안 실리는지
-4. 채우기 — K-apt 값을 덮지 않는지, 두 번 돌려도 같은지, 못 믿게 된 제 값을 도로 비우는지.
+4. 채우기 — K-apt 값을 덮지 않는지, 두 번 돌려도 같은지, 못 믿게 된 제 값을 도로 비우는지. 용적률·
+   세대당 대지를 대장의 세대수로 나눠 적는지, 못 믿으면 비우는지.
    대조의 근거가 **DB 에서 규칙까지 실제로 이어지는지**(규칙만 시험하면 배선을 끊어도 통과한다)
-5. 매 실행 검사 — 한 구에 '0건' 이 몰리면, K-apt 와 안 맞으면(크게 틀려도, 한 구만 틀려도) 걸리는지
+5. 매 실행 검사 — 한 구에 '0건' 이 몰리면, K-apt 와 안 맞으면(크게 틀려도, 한 구만 틀려도), 용적률
+   칸만 비어 와도 걸리는지
 6. 적재 전체 — 중간에 끊기면 채우지 않고 이어 받는지, '0건' 이 이어지면 멈추는지, 받아 둔 줄을
    빈 응답으로 덮지 않는지
 
@@ -45,7 +47,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import httpx  # noqa: E402
-from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
@@ -114,6 +116,14 @@ def read_cases() -> dict[str, bool]:
 
     a = R([recap(vlRat=87.41, vlRatEstmTotArea=13111.5, bcRat=796)], [], build_year=2005)
     out["건폐율이 말이 안 되면 밀도를 버린다"] = a.far_why == "건폐율과 안 맞음" and a.hh_ok == 300
+
+    # 한양백두: 동별 산정 연면적이 연면적보다 크게 적혔고 총괄이 그것을 더했다. 용적률과 연면적÷대지는
+    # 서로 맞지만, 건축면적 2,700㎡ x 15층으로는 270% 를 넘을 수 없다.
+    a = R([recap(vlRat=794, vlRatEstmTotArea=119100)], dongs(["101", "102", "103"]), build_year=2005)
+    out["산정 연면적 칸이 틀린 총괄은 밀도를 버린다"] = a.far_why == "용적률이 건축면적×층수를 넘음" and a.hh_ok == 300
+    # 성원2차이화: 총괄의 건축면적이 작게 적혔다. 동별 건축면적의 합으로는 넘지 않는다.
+    a = R([recap(vlRat=258, vlRatEstmTotArea=38700, bcRat=12)], dongs(["101", "102", "103"], archArea=900), build_year=2005)
+    out["총괄의 건축면적만 틀렸으면 밀도를 안 버린다"] = a.far == 258.0
 
     a = R([], [title(), title(hhldCnt=0, mainPurpsCdNm="제1종근린생활시설", platArea=5000),
                title(hhldCnt=99, mainAtchGbCdNm="부속건축물")], build_year=2012)
@@ -214,13 +224,21 @@ def census_cases() -> dict[str, bool]:
     a = R([recap(hhldCnt=611)], lot_dongs, build_year=2005,
           evidence=E(611, 1217, frozenset(str(n) for n in range(501, 519))))
     out["단지가 다른 필지까지 걸쳐 있으면 안 쓴다"] = a.hh_ok == 0 and a.hh_why == "같은 이름의 동이 다른 필지에도 있음"
+    # 합치면 598% 다. 그 대지는 이 필지의 동만의 것이다.
+    out["제 필지의 대지면 일부 동만 읽혀도 용적률은 쓴다"] = a.far == 200.0 and a.land_hh > 0
+    # 권선3지구주공1단지: 세 동만 읽혔는데 대지는 일곱 동의 것이다. 합쳐야 205% 다.
+    a = R([recap(hhldCnt=156, platArea=20027, vlRatEstmTotArea=16100, vlRat=80.39, bcRat=8.39)], dongs((125, 126, 127), hh=52),
+          build_year=2005, evidence=E(156, 241, frozenset(str(n) for n in range(121, 128))))
+    out["대지가 단지 전체의 것일 수 있으면 용적률도 안 쓴다"] = a.far == 0 and a.far_why == "단지의 일부 동만 읽힘"
     # 휴먼시아물푸레마을3단지: 같은 이름의 임대 단지가 옆에 있다(거래가 없어 DB 에 없다). 거래에
     # 나온 동은 전부 이 필지의 동이다.
     a = R([recap(hhldCnt=611)], lot_dongs, build_year=2005,
           evidence=E(611, 2667, frozenset({"501", "503", "506"})))
     out["이름만 같은 남의 동 때문에 멀쩡한 값을 버리지 않는다"] = a.hh_ok == 611
-    a = R([recap(hhldCnt=611)], [], build_year=2005, evidence=E(611, 2667, frozenset({"501"})))
+    a = R([recap(hhldCnt=611)], [], build_year=2005, evidence=E(611, 250, frozenset({"501"})))
     out["남인지 가를 동 이름이 없으면 버린다"] = a.hh_ok == 0
+    # 합쳐도 282% 라 대지가 전체의 것일 수 있는 크기다. 그래도 동을 못 견주면 버릴 근거가 없다.
+    out["일부만 읽혔다는 근거가 없으면 용적률은 쓴다"] = a.far == 200.0 and a.land_hh > 0
 
     # 용인보정대림(1차): 그 지번에는 101동 18세대뿐이고 단지는 13필지 13동 232세대다.
     one = [title(hhldCnt=18, dongNm="101동", grndFlrCnt=4)]
@@ -234,6 +252,15 @@ def census_cases() -> dict[str, bool]:
     sh = [title(hhldCnt=47, dongNm="102동", grndFlrCnt=11)]
     a = R([], sh, build_year=2012, evidence=E(47, 0, frozenset({"101", "102"})))
     out["거래에 나온 동이 대장에 없으면 안 쓴다"] = a.hh_ok == 0 and a.hh_why == "거래에 나온 동이 대장에 없음"
+    out["나머지 동의 크기를 모르고 용적률이 낮으면 안 쓴다"] = a.far == 0
+    # 한솔아파트(107동): 한 필지 한 동 35세대인데 거래의 동 칸에 '1' 이 적혔다. 한 세대만 더해도 302% 다.
+    a = R([], [title(hhldCnt=35, dongNm="107동", grndFlrCnt=10, platArea=1419.6, vlRatEstmTotArea=4167.3, vlRat=293.56,
+                     bcRat=43.72, archArea=620.6)], build_year=2012, evidence=E(35, 0, frozenset({"1"})))
+    out["읽힌 동만으로 법정 상한에 닿으면 동 이름이 어긋나도 용적률은 쓴다"] = round(a.far, 1) == 293.6 and a.land_hh > 0
+    # 망포역아이파크: 512세대가 읽혔고 옆 필지에 109동 42세대가 더 있다. 누구 대지든 8% 차이다.
+    a = R([recap(hhldCnt=512)], dongs(range(101, 109), hh=64), build_year=2005,
+          evidence=E(512, 42, frozenset({"101", "109"})))
+    out["빠진 동이 몇 세대 안 되면 용적률을 쓴다"] = a.far == 200.0 and a.land_hh > 0
     a = R([], sh, build_year=2012, evidence=E(47, 0, frozenset(), 15))
     out["거래 층이 대장 층수보다 높으면 안 쓴다"] = a.hh_ok == 0 and a.hh_why == "거래 층이 대장 층수보다 높음"
     # 휴먼시아물푸레마을3단지: 거래에 나온 동이 전부 대장에 있는데 대장 층수가 낮게 적혔다.
@@ -256,6 +283,13 @@ def census_cases() -> dict[str, bool]:
     # 927세대와 1,191세대 두 단지를 둔다.
     a = R([recap(hhldCnt=2118)], [], build_year=2005, evidence=E(2118, kapt_lot=(927, 1191)))
     out["한 지번의 두 단지를 합친 대장은 안 쓴다"] = a.hh_ok == 0 and a.hh_why == rule.KAPT_LOT_WHY
+    out["대지와 세대수를 함께 센 대장의 비는 쓴다"] = a.land_hh == round(15000 / 2118, 2)
+    # 엘지빌리지4: 대지는 네 차수의 것인데 세대수는 한 차수다. 용적률은 세대수와 무관해 맞는다.
+    a = R([recap(hhldCnt=100)], [], build_year=2005, evidence=E(100, kapt_lot=(324,)))
+    out["세대수를 일부만 센 대장은 용적률만 쓴다"] = a.far == 200.0 and a.land == 15000 and a.land_hh == 0
+    # 세대당 연면적이 300㎡ 여도 K-apt 와 맞으면 세대수가 맞는 것이다 — 큰 평형이거나 복합 단지다.
+    a = R([recap(hhldCnt=100)], [], build_year=2005, evidence=E(100))
+    out["세대수가 맞는 대장은 연면적이 커도 비를 쓴다"] = a.hh_ok == 100 and a.land_hh == 150.0
     a = R([recap(hhldCnt=927)], [], build_year=2005, evidence=E(927, kapt_lot=(1191, 930)))
     out["그 지번의 K-apt 단지 하나와 맞으면 쓴다"] = a.hh_ok == 927
     a = R([recap()], [], build_year=2005, evidence=E(300, wrong_lot=True))
@@ -558,7 +592,7 @@ def fill_cases() -> dict[str, bool]:
     out["빈 세대수를 대장 값으로 채운다"] = first[2] == 120 and first[6] == 26
     out["못 믿는 대장으로는 안 채운다"] = first[3] is None and first[4] is None and first[5] is None
     out["전수 표제부와 안 맞는 세대수로는 안 채운다"] = first[7] is None and first[8] is None
-    out["검진이 세는 '채울 곳' 이 실제로 채운 수와 같다"] = todo == (2, 0) and got["채움"] == 2 and ing.pending(db) == (0, 0)
+    out["검진이 세는 '채울 곳' 이 실제로 채운 수와 같다"] = todo[:2] == (2, 0) and got["채움"] == 2 and ing.pending(db)[:2] == (0, 0)
 
     got = ing.fill(db, ing.readings(db))
     out["두 번 돌려도 같다"] = _hh(db) == first and not got.get("채움")
@@ -573,7 +607,7 @@ def fill_cases() -> dict[str, bool]:
     db.commit()
     todo = ing.pending(db)
     got = ing.fill(db, ing.readings(db))
-    out["못 믿게 된 제 값은 도로 비운다"] = _hh(db)[6] is None and got.get("도로 비움") == 1 and todo == (0, 1)
+    out["못 믿게 된 제 값은 도로 비운다"] = _hh(db)[6] is None and got.get("도로 비움") == 1 and todo[:2] == (0, 1)
     db.close()
 
     # K-apt 와 대장은 대부분 같은 수다. K-apt 가 같은 수를 쓴 뒤 대장을 못 믿게 돼도 그 값은 남아야 한다.
@@ -595,6 +629,48 @@ def fill_cases() -> dict[str, bool]:
     db.commit()
     ing.fill(db, ing.readings(db))
     out["못 채운 단지의 옛 표시를 지운다"] = db.query(BldRecap).one().filled_hh == 0
+    db.close()
+    return out
+
+
+def density_cases() -> dict[str, bool]:
+    """용적률·세대당 대지. 출처가 대장 하나라 주인을 가르지 않는다 — 늘 규칙이 말하는 값이다."""
+    out = {}
+    db = _db()
+    _add(db, 1, hh=500, recap_rows=[recap(hhldCnt=600)], census=600)  # K-apt 500, 대장 600 · 대지 15,000㎡
+    _add(db, 2, recap_rows=[recap()])                                 # 300세대 · 용적률 200%
+    _add(db, 3, jibun="77", recap_rows=[recap()])                     # 한 지번에 둘 — 대장이 누구 것인지 모른다
+    _add(db, 4, jibun="77", recap_rows=[recap()])
+    _add(db, 5, skip="none")                                          # 대장 없음
+    _add(db, 6, recap_rows=[recap(hhldCnt=60)], census=300)           # 세대수 칸이 틀린 대장
+    _add(db, 7, recap_rows=[recap(platArea=15)])                      # 대지면적이 1/1000
+    db.add(Complex(id=8, name="단지8", name_key="k8", sgg_cd="41117", umd_nm="영통동", jibun="8", build_year=2005))  # 아직 안 물었다
+    db.commit()
+    dens = lambda: {c.id: (c.far_pct, c.land_hh_m2) for c in db.query(Complex)}  # noqa: E731
+
+    def fill() -> dict[str, int]:
+        ing.fill(db, ing.readings(db))
+        return ing.fill_density(db, ing.readings(db))
+
+    off = ing.pending(db)[2]
+    got, first = fill(), dens()
+    out["용적률과 세대당 대지를 적는다"] = first[2] == (200.0, 50.0)
+    out["K-apt 단지에도 적고, 세대당 대지는 대장의 세대수로 나눈다"] = first[1] == (200.0, 25.0)
+    out["못 믿는 대장의 밀도는 안 적는다"] = all(first[i] == (None, None) for i in (3, 4, 5, 7, 8))
+    out["세대수 칸이 틀린 대장은 용적률만 적는다"] = first[6] == (200.0, None)
+    out["검진이 세는 '밀도가 어긋난 곳' 이 실제로 바꾼 수와 같다"] = off == got["바꿈"] == 3 and ing.pending(db)[2] == 0
+    again = fill()
+    out["밀도도 두 번 돌리면 그대로다"] = dens() == first and not again.get("바꿈") and not again.get("비움")
+
+    db.get(Complex, 2).build_year = 1990                              # 이제 연도가 안 맞는다
+    db.commit()
+    off, got = ing.pending(db)[2], fill()
+    out["못 믿게 된 밀도는 비운다"] = dens()[2] == (None, None) and off == got.get("비움") == 1
+    # `scripts.migrate` 를 안 돌린 DB. 못 알아채면 검진이 역추적만 남기고 죽는다.
+    old = Session(create_engine("sqlite://", poolclass=StaticPool))
+    old.execute(text("create table complexes (id integer, far_pct float)"))
+    out["옛 DB 에 없는 컬럼을 이름으로 알린다"] = ing.missing_columns(old) == ["land_hh_m2"] and not ing.missing_columns(db)
+    old.close()
     db.close()
     return out
 
@@ -798,6 +874,15 @@ def audit_cases() -> dict[str, Callable[[], bool]]:
                                     household_count=kapt if off else 300, first_seen=SEEN, last_seen=SEEN))
         return build
 
+    def no_far(where: str, n: int):
+        """세대수는 멀쩡한데 용적률·대지면적 칸만 비어 온 대장. 큰 구 276곳과 작은 구(41461) 24곳."""
+        def build(db):
+            for i in range(1, 301):
+                sgg = "41117" if i <= 276 else "41461"
+                blank = i <= n if where == "큰 구" else i > 300 - n
+                _add(db, i, hh=300, sgg=sgg, recap_rows=[recap(platArea=0, vlRat=0) if blank else recap()])
+        return build
+
     def no_dong(db):
         for i in range(1, 81):
             _add(db, i, hh=300, **({"skip": "dong"} if i <= 12 else {"recap_rows": [recap()]}))
@@ -854,6 +939,12 @@ def audit_cases() -> dict[str, Callable[[], bool]]:
         "이름 쌍이 없는 구가 통째로 틀리면 지번 쌍으로 걸린다": lambda: one(problems(lots_with(520, 300, 60, 300))),
         # 전수와 달라 버린 12곳은 '그 지번의 K-apt 와 다르다' 가 아니다. 섞어 세면 멀쩡한 구가 막힌다.
         "다른 까닭으로 버린 단지는 그 비율에 안 센다": lambda: problems(lots_with(300, 240, 12, 300)) == [],
+        # 군포시·동안구의 실제 비율이 66%다. 전체 하한이 그보다 높으면 그 구만 받은 DB 에서 멀쩡한 대장이 막힌다.
+        "1기 신도시가 있는 구만 받아도 막지 않는다": lambda: problems(no_far("큰 구", 105)) == [],
+        # 세대수 검사는 하나도 안 걸린다. 그대로 채우면 두 요인이 오류 없이 모델에서 사라진다.
+        "용적률 칸만 비어 와도 걸린다": lambda: [("용적률을 읽은 단지가" in b and "전체" in b) for b in problems(no_far("큰 구", 140))] == [True],
+        "한 구의 용적률만 비어 와도 걸린다": lambda: [("용적률을 읽은 단지가" in b and "전체" not in b) for b in problems(no_far("작은 구", 24))] == [True],
+        "용적률이 없는 옛 단지가 좀 있다고 막지 않는다": lambda: problems(no_far("작은 구", 9)) == [],
         "법정동을 못 찾은 단지가 몰리면 걸린다": lambda: [("법정동을 목록에서" in b) for b in problems(no_dong)] == [True],
         "표제부를 못 받은 단지 수를 알린다": lambda: "동별 표제부를 못 받은 단지 1곳" in _problems(no_titles)[1],
         "견줄 단지가 적으면 채우지 않는다": lambda: any("견줄 단지가" in b for b in problems(town(n=30))),
@@ -914,6 +1005,10 @@ class World:
         with self.Sess() as db:
             return _hh(db)
 
+    def dens(self) -> dict[int, tuple[float | None, float | None]]:
+        with self.Sess() as db:
+            return {c.id: (c.far_pct, c.land_hh_m2) for c in db.query(Complex)}
+
     def recs(self) -> dict[int, BldRecap]:
         with self.Sess() as db:
             return {r.complex_id: r for r in db.query(BldRecap)}
@@ -965,6 +1060,7 @@ def run_whole() -> dict[str, bool]:
         code = w.run()
         hh, recs = w.hh(), w.recs()
         out["다 받으면 빈 세대수를 채우고 0 으로 끝난다"] = code == 0 and w.empty_ones() == [300] * 6
+        out["다 받으면 모든 단지에 밀도를 적는다"] = set(w.dens().values()) == {(200.0, 50.0)}
         out["총괄을 받은 단지는 동별 표제부도 받아 둔다"] = all(len(rule.rows_of(r.title_json)) == 3 for r in recs.values())
         asked = len(w.api.asked)
         out["다시 돌리면 아무것도 묻지 않고 그대로다"] = w.run() == 0 and len(w.api.asked) == asked and w.hh() == hh
@@ -1000,7 +1096,8 @@ def run_flags() -> dict[str, bool]:
         code = w.run("--district", "99999")
         out["모르는 구 코드를 받은 것처럼 끝내지 않는다"] = code == 1 and "우리가 모으는 구가 아닙니다" in w.said
         code = w.run("--no-fill")
-        out["--no-fill 은 받기만 한다"] = code == 0 and len(w.recs()) == 66 and w.empty_ones() == [None] * 6
+        out["--no-fill 은 받기만 한다"] = (
+            code == 0 and len(w.recs()) == 66 and w.empty_ones() == [None] * 6 and set(w.dens().values()) == {(None, None)})
         asked = len(w.api.asked)
         with w.Sess() as db:                               # 안 물은 단지가 있어도 --check 는 API 를 안 쓴다
             db.add(Complex(id=99, name="새단지", name_key="k99", sgg_cd="41117", umd_nm="영통동", jibun="99", build_year=2005))
@@ -1201,6 +1298,20 @@ def run_off() -> dict[str, bool]:
         return {"K-apt 와 안 맞으면 받기만 하고 채우지 않는다": code == 1 and w.empty_ones() == [None] * 6}
 
 
+def run_no_far() -> dict[str, bool]:
+    """다 채운 뒤 다시 받았는데 용적률·대지면적 칸만 비어 왔다."""
+    with world() as w:
+        w.run()
+        before = w.dens()
+        for rec, _tit in w.api.truth.values():
+            rec[0].update(platArea=0, vlRat=0, vlRatEstmTotArea=0)
+        for _rec, tit in w.api.truth.values():
+            for t in tit:
+                t.update(platArea=0, vlRat=0, vlRatEstmTotArea=0)
+        code = w.run("--refetch")
+        return {"용적률 칸이 비어 오면 적어 둔 밀도를 안 비운다": code == 1 and w.dens() == before and set(before.values()) == {(200.0, 50.0)}}
+
+
 def run_titles() -> dict[str, bool]:
     """예전 적재는 총괄에 빈 칸이 있을 때만 표제부를 받았다. 그렇게 받은 줄은 표제부만 더 묻는다."""
     out = {}
@@ -1338,6 +1449,26 @@ SABOTAGE = [
     ((ing, "DIST_PASS_MIN", 0.0), "한 구의 견주는 쪽만 망가져도 걸린다", audit_cases),
     ((ing, "KAPT_LOT_OFF_MAX", 9.0), "채울 단지가 그 지번의 K-apt 와 자주 다르면 걸린다", audit_cases),
     ((ing, "NONE_MAX", 1.0), "법정동을 못 찾은 단지가 몰리면 걸린다", audit_cases),
+    ((ing, "FAR_MIN", 0.0), "용적률 칸만 비어 와도 걸린다", audit_cases),
+    ((ing, "DIST_FAR_MIN", 0.0), "한 구의 용적률만 비어 와도 걸린다", audit_cases),
+    ((ing, "DIST_FAR_MIN", 0.9), "용적률이 없는 옛 단지가 좀 있다고 막지 않는다", audit_cases),
+    ((rule.Reading, "land_hh", property(lambda r: 0.0 if r.far_why else round(r.land / r.hh, 2))), "세대수 칸이 틀린 대장은 용적률만 적는다", density_cases),
+    ((rule, "_dongs_seen", lambda t, e: False), "일부만 읽혔다는 근거가 없으면 용적률은 쓴다", census_cases),
+    ((rule, "_whole_land", lambda f, t, e: rule._dongs_seen(t, e) is False and (
+        not (e.orphan_hh and e.lot_hh) or f * (e.lot_hh + e.orphan_hh) / e.lot_hh <= 300)),
+     "빠진 동이 몇 세대 안 되면 용적률을 쓴다", census_cases),
+    ((rule, "_whole_land", lambda f, t, e: rule._dongs_seen(t, e) is False), "읽힌 동만으로 법정 상한에 닿으면 동 이름이 어긋나도 용적률은 쓴다", census_cases),
+    ((rule, "_whole_land", lambda f, t, e: rule._dongs_seen(t, e) is False and bool(e.orphan_hh)), "나머지 동의 크기를 모르고 용적률이 낮으면 안 쓴다", census_cases),
+    ((rule.Reading, "land_hh", property(lambda r: 0.0 if r.far_why or not r.hh or r.far / 100 * r.land / r.hh > 200
+                                        else round(r.land / r.hh, 2))), "세대수가 맞는 대장은 연면적이 커도 비를 쓴다", census_cases),
+    ((rule, "FAR_CAP_TOL", 99.0), "산정 연면적 칸이 틀린 총괄은 밀도를 버린다", read_cases),
+    ((rule, "FLOOR_PER_HH_MAX", 1e9), "세대수를 일부만 센 대장은 용적률만 쓴다", census_cases),
+    ((rule, "PART_WHYS", ()), "대지가 단지 전체의 것일 수 있으면 용적률도 안 쓴다", census_cases),
+    ((rule, "WHOLE_FAR_MAX", 0.0), "대지가 단지 전체의 것일 수 있으면 용적률도 안 쓴다", census_cases),
+    ((rule, "WHOLE_FAR_MAX", 1e9), "제 필지의 대지면 일부 동만 읽혀도 용적률은 쓴다", census_cases),
+    ((ing, "FAR_MIN", 0.7), "1기 신도시가 있는 구만 받아도 막지 않는다", audit_cases),
+    ((ing, "fill_density", lambda db, read: {}), "다 받으면 모든 단지에 밀도를 적는다", run_whole),
+    ((ing, "audit", lambda db, ev=None: []), "용적률 칸이 비어 오면 적어 둔 밀도를 안 비운다", run_no_far),
     ((ing, "MATCH_MIN_N", 0), "견줄 단지가 적으면 채우지 않는다", audit_cases),
     ((ing, "NONE_RUN_MAX", 10**9), "'0건' 이 이어지면 멈추고 채우지 않는다", run_empty),
     ((ing, "NONE_RUN_MAX", 10**9), "표제부의 빈 응답이 이어져도 멈춘다", run_titles),
@@ -1349,8 +1480,8 @@ SABOTAGE = [
 
 SUITES = [
     ("읽기", (read_cases,)), ("대조", (census_cases,)), ("받기", (fetch_cases,)),
-    ("채우기", (fill_cases, wiring_cases, kapt_cases, census_run_cases)), ("매 실행 검사", (audit_cases,)),
-    ("적재 전체", (run_whole, run_flags, run_cut, run_empty, run_absent, run_odd, run_quota, run_off, run_titles)),
+    ("채우기", (fill_cases, density_cases, wiring_cases, kapt_cases, census_run_cases)), ("매 실행 검사", (audit_cases,)),
+    ("적재 전체", (run_whole, run_flags, run_cut, run_empty, run_absent, run_odd, run_quota, run_off, run_no_far, run_titles)),
 ]
 
 

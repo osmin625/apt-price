@@ -73,12 +73,21 @@ def anchor_of(title: str) -> str:
     return re.sub(r"\s", "-", t)
 
 
-def anchors_of(path: Path) -> set[str]:
-    out: set[str] = set()
-    for line in path.read_text(encoding="utf-8").splitlines():
-        m = HEADING.match(line)
-        if m:
-            out.add(anchor_of(m.group(1)))
+def anchors_of(path: Path) -> dict[str, int]:
+    """앵커 → 그 제목이 나온 횟수. 둘째부터는 GitHub 이 `-1`·`-2` 를 붙인다.
+
+    횟수를 세는 까닭: 같은 제목이 둘이면 링크는 **첫 절로 간다.** '요인을 하나씩 빼면' 이 두 번
+    나온 문서에서, 유흥주점을 빼는 근거를 가리킨 링크가 '뺄 것은 없다' 고 적은 절로 가고 있었다."""
+    return count_anchors([m.group(1) for line in path.read_text(encoding="utf-8").splitlines()
+                          if (m := HEADING.match(line))])
+
+
+def count_anchors(titles: list[str]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for a in map(anchor_of, titles):
+        if a in out:
+            out[f"{a}-{out[a]}"] = 1
+        out[a] = out.get(a, 0) + 1
     return out
 
 
@@ -141,7 +150,9 @@ def self_test() -> bool:
         ("f", "docs/a/x.md 의 '스케줄러가 죽는다' 참조"),
         ("f", "(docs/a/x.md — 설명)"),
     ], heads) == []
-    return caught and clean and ref_caught and ref_clean
+    # 같은 제목이 둘이면 둘째는 `-1` 이고, 붙이지 않은 앵커는 어느 절인지 모호하다
+    twice = count_anchors(["빼면", "넣으면", "빼면"]) == {"빼면": 2, "넣으면": 1, "빼면-1": 1}
+    return caught and clean and ref_caught and ref_clean and twice
 
 
 def main() -> int:
@@ -173,6 +184,8 @@ def main() -> int:
                         anchors[tgt] = have
                     if frag.lower() not in have:
                         bad.append(f"{rel}:{line_no}  앵커 없음 → {href}")
+                    elif have[frag.lower()] > 1:
+                        bad.append(f"{rel}:{line_no}  같은 제목이 {have[frag.lower()]}개라 첫 절로 갑니다 → {href}")
 
     print(f"링크 {n_links}개 검사 · 문서 {len(targets)}개")
     for b in bad:
