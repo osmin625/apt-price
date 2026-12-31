@@ -26,8 +26,12 @@ from __future__ import annotations
 
 NEEDS_DB = False  # 실패 모양을 메모리에서 만든다 — checkup --no-db(CI)가 이것으로 거른다
 
+import contextlib
 import datetime as dt
+import http.client
+import io
 import sys
+from types import SimpleNamespace
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -292,6 +296,35 @@ def closing_cases() -> list[Case]:
                 raise Told(f"{name} 안 돌림")
         return f
 
+    def run_with(outputs, want_skipped, want_partial, **kw):
+        """run_suites 를 가짜 검사로 돌려 목록이 맞게 차나. 위의 것들은 목록을 손으로 채우므로,
+        채우는 줄이 지워져도 모른다. 출력은 삼킨다 — '건너뜀' 이 새면 검진이 이 시험을 '일부' 로 센다.
+        """
+        def f():
+            rep = checkup.Report()
+            keep = checkup.suites, checkup.needs_db, checkup.subprocess
+            checkup.suites = lambda: [(f"scripts.{n}", n, slow) for n, (slow, _, _) in outputs.items()]
+            checkup.needs_db = lambda n: outputs[n][1]
+            checkup.subprocess = SimpleNamespace(run=lambda cmd, **_: SimpleNamespace(
+                returncode=0, stderr=b"", stdout=outputs[cmd[2].split(".")[-1]][2].encode("utf-8")))
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    checkup.run_suites(rep, **kw)
+            finally:
+                checkup.suites, checkup.needs_db, checkup.subprocess = keep
+            if (rep.skipped, [p.split("(")[0] for p in rep.partial]) != (want_skipped, want_partial):
+                raise Told(f"안 돌림 {rep.skipped} · 일부 {rep.partial}")
+            if "verify_sync" in want_partial and "응답 키" not in rep.closing():
+                raise Told(f"무엇이 빠졌는지 안 말함: {rep.closing()}")
+        return f
+
+    # {이름: (느린가, DB 가 필요한가, 출력)}
+    fake = {"verify_sync": (True, False, "싱크 어긋남 없음"),
+            "verify_name_match": (True, True, "통과"),
+            "verify_charts": (False, False, "2~4. node 가 없어 건너뜀"),
+            "verify_spline": (False, False, "전부 통과"),
+            "verify_tenure": (False, True, "전부 통과")}
+
     def says_partial(text):
         def f():
             if checkup.LEFT_OUT.search(text):
@@ -313,8 +346,16 @@ def closing_cases() -> list[Case]:
         Case("전체 검진 → 안 빠진다", left_out("verify_name_match", True, True, False, False),
              False, Told),
         # 이름에 그 말을 그대로 적으면 이 시험의 출력이 걸려 검진이 verify_guard 를 '일부' 로 센다(겪었다).
-        Case("검사가 '[--]' 줄을 찍으면 → 일부", says_partial("1. 통과\n  [--] stock.db 가 없어 건너뜀(CI)"),
+        # 두 모양은 따로 넣는다 — 한 줄에 다 있으면 정규식의 어느 한쪽이 지워져도 통과한다.
+        Case("검사가 [--] 줄만 찍으면 → 일부", says_partial("1. 통과\n  [--] 재무가 아직 적재되지 않았다"),
              True, Told),
+        Case("검사가 말로만 적으면 → 일부", says_partial("2~4. node 가 없어 건너뜀(CI 백엔드 칸)"),
+             True, Told),
+        Case("--fast 로 돌리면 목록이 맞게 차나",
+             run_with(fake, ["verify_name_match"], ["verify_sync", "verify_charts"], fast=True), False, Told),
+        Case("--no-db 로 돌리면 목록이 맞게 차나",
+             run_with(fake, ["verify_name_match", "verify_tenure"], ["verify_charts"], fast=False, no_db=True),
+             False, Told),
         Case("그런 줄이 없으면 → 전부", says_partial("1. 통과\n전부 통과 — 12개"), False, Told),
     ]
 
@@ -345,7 +386,44 @@ def site_cases() -> list[Case]:
                 raise Stale(f"{head!r} 는 main 에 없다")
         return f
 
+    def fetch(*steps):
+        """urlopen 을 바꿔 끼운다 — 단계마다 오류를 던지거나 본문을 준다."""
+        class Body(io.BytesIO):
+            def read(self, *a):
+                if isinstance(self.fail, Exception):
+                    raise self.fail
+                return super().read(*a)
+
+        def f():
+            left = list(steps)
+
+            def urlopen(req, timeout):
+                s = left.pop(0)
+                if isinstance(s, http.client.RemoteDisconnected):
+                    raise s
+                b = Body(b"" if isinstance(s, Exception) else s)
+                b.fail = s
+                return b
+            keep = probe_site.urllib.request.urlopen
+            probe_site.urllib.request.urlopen = urlopen
+            try:
+                got = probe_site.fetch_meta(tries=3, pause=0)
+            except probe_site.FETCH_ERRORS as exc:
+                raise Stale(f"{type(exc).__name__} — {len(steps) - len(left)}번 해 봄") from exc
+            finally:
+                probe_site.urllib.request.urlopen = keep
+            if got != {"git_head": "113f9086"} or left:
+                raise AssertionError(f"엉뚱한 값 {got} · 남은 단계 {len(left)}")
+        return f
+
+    ok = b'{"git_head": "113f9086"}'
+    gone = http.client.RemoteDisconnected("closed")
+    cut = http.client.IncompleteRead(b"{")
+
     return [
+        Case("한 번 끊기고 그다음 받음 → 안 울려야", fetch(gone, ok), False, Stale),
+        Case("받다가 끊기고 그다음 받음 → 안 울려야", fetch(cut, ok), False, Stale),
+        Case("세 번 다 못 받음", fetch(gone, cut, b"<html>"), True, Stale),
         Case("컴퓨터가 꺼져 스냅샷이 묵음", chk(meta(44), []), True, Stale),
         Case("main 이 들어갔는데 미룸이 길어짐", chk(meta(20), [ago(2), ago(19)]), True, Stale),
         Case("만들다 만 브랜치가 올라감", chk(meta(1), None), True, Stale),

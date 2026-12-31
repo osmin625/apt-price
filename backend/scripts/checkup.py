@@ -172,6 +172,8 @@ class Report:
         몇 줄만 읽으므로 위쪽의 '건너뜀' 은 안 보이고, 그 '이상 없음' 을 믿고 푸시한 PR 넷
         (#112·#115·#116·#121)이 CI 의 verify_sync 에서 실패했다. #112 때는 까닭을 '새 파일이
         아직 git 에 없어서' 로 잘못 짚어 같은 일이 되풀이됐다.
+
+        `--only` 로 고른 절 밖의 것은 말하지 않는다 — 부른 사람이 직접 골랐다.
         """
         left = [f"{what} {len(names)}개: {', '.join(names)}"
                 for what, names in (("안 돌린 검사", self.skipped), ("일부만 돈 검사", self.partial))
@@ -208,10 +210,13 @@ SUITE_META = {
     "verify_fit_orphan": ("부모가 죽으면 적합 워커도", False),
 }
 
-# 느리지만 `--fast` 에서도 가벼운 판으로 도는 검사 — {이름: 인자}. 싱크 검사는 느린 것이
-# 적합을 돌리는 계약 절 하나뿐인데 통째로 빠져 있었다. 이름·문서·CSS 를 보는 나머지는 31초다
-# (2026-12-31). 계약 절이 빠졌다는 것은 '일부만 돈 검사' 로 말한다.
-FAST_ARGS: dict[str, list[str]] = {"verify_sync": ["--no-model"]}
+# 느리지만 `--fast` 에서도 가벼운 판으로 도는 검사 — {이름: (인자, 빠지는 것)}. 싱크 검사는
+# 느린 것이 적합을 돌리는 계약 절 하나뿐인데 통째로 빠져 있었다. 나머지는 31초다(2026-12-31) —
+# 이름·문서·CSS, 그리고 DB 가 있으면 새 단지의 좌표·도보경로·입지가 비었는지. 빠지는 것을 같이
+# 적는 이유: '일부' 라고만 하면 하필 계약 절이 빠진 것을 출력에서 알 길이 없다.
+FAST_ARGS: dict[str, tuple[list[str], str]] = {
+    "verify_sync": (["--no-model"], "백엔드↔프론트 응답 키 빠짐"),
+}
 
 # 통과한 검사의 출력에서 '안에서 건너뛴 절이 있다' 를 알아보는 말. 검사들이 이미 이렇게 찍는다.
 LEFT_OUT = re.compile(r"건너뜀|^\s*\[--\]", re.M)
@@ -256,7 +261,7 @@ def suite_args(name: str, slow: bool, db: bool, fast: bool, no_db: bool) -> list
     if no_db and db:
         return None
     if fast and slow:
-        return FAST_ARGS.get(name)
+        return FAST_ARGS[name][0] if name in FAST_ARGS else None
     return []
 
 
@@ -284,7 +289,7 @@ def run_suites(rep: Report, fast: bool, no_db: bool = False) -> None:
         # 가벼운 판으로 돌렸으면 출력이 뭐라 하든 일부다.
         part = bool(args) or LEFT_OUT.search(out) is not None
         if part:
-            rep.partial.append(name)
+            rep.partial.append(f"{name}({FAST_ARGS[name][1]})" if args else name)
         if p.returncode == 0:
             print(f"  {what:<28} 통과{' (일부)' if part else ''}")
             # 통과했어도 `[!]` 는 올린다. 알려진 결함처럼 '사람이 정할 것' 을
@@ -716,7 +721,8 @@ def main() -> int:
     if "신선도" in want:
         if args.no_db:
             print("\n== 신선도 ==\n  건너뜀 (--no-db) — 적재일은 DB 에 있다")
-            rep.skipped.append("신선도")
+            # 아래 보고서 종합은 CI 에서도 돈다 — '안 돌린 검사' 로 세면 거짓이다.
+            rep.partial.append("신선도(적재일 빠짐)")
         else:
             check_fresh(rep, today)
         check_digest(rep, today)
