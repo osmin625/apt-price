@@ -5,7 +5,7 @@ import ChartLink, { chartDomId } from '../../shared/ChartLink'
 import Hint from '../../shared/Hint'
 import Modal from '../../shared/Modal'
 import { BLOG, KINDS, TREES, WHO, answered, effective, hungOf, listOf, treeOf, visible, withShown } from '../guide/catalog'
-import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, firstHomeBasis, firstHomePerks, firstHomeVerdict } from '../guide/firstHome'
+import { FH_DEFAULT, FH_QUESTIONS, firstHomeBasis, firstHomePerks, firstHomeVerdict } from '../guide/firstHome'
 
 /**
  * 집 구하기 — 거래 유형(월세·전세·매매)을 고르면 세 갈래(나 · 중개사 · 은행·기관)의 결정 트리가 나온다. 칸에는 짧은 이름만
@@ -120,8 +120,9 @@ function FirstHome({ fh, setFh, horizon }) {
     const o = q.options.find((x) => x.v === a[q.k])
     return o ? o.said || o.label : q.unset
   }).join(' · ')
-  // 기본값이 없는 물음(집값·나이)은 고를 때까지 접힌 채로도 보인다 — 집값은 판정을, 나이는 한도를 가른다.
-  const unset = FH_QUESTIONS.filter((q) => q.unset && !a[q.k])
+  // 기본값이 없는 물음(집값·나이)은 고를 때까지 접힌 채로도 보인다 — 집값은 판정을, 나이는 한도를 가른다. 이미 대상이
+  // 아니면 더 물어도 바뀌는 것이 없다.
+  const unset = v.state === 'no' ? [] : FH_QUESTIONS.filter((q) => q.unset && !a[q.k])
   return (
     <div className="gd-fh">
       <div className="gd-fh-head">
@@ -129,7 +130,7 @@ function FirstHome({ fh, setFh, horizon }) {
         <span className={`badge gd-verdict ${VERDICT[v.state][1]}`}>{VERDICT[v.state][0]}</span>
         <Hint notes={[
           `${firstHomeBasis()} 한도·집값 상한은 법이 바뀌면 달라지니 위택스에서 다시 보세요.`,
-          '실거주·첫 집을 기본으로 두었어요. 아니면 펼쳐서 바꾸세요.',
+          '본인이 대한민국 국민인 성년일 때의 판정입니다. 실거주이고 집도 오피스텔도 가진 적 없는 것을 기본으로 두었어요. 아니면 펼쳐서 바꾸세요.',
         ]} />
       </div>
       <div className="gd-fh-said small">
@@ -146,12 +147,12 @@ function FirstHome({ fh, setFh, horizon }) {
               <div className="gd-chips">
                 {q.options.map((o) => (
                   <button key={o.v} type="button" className={`chip${a[q.k] === o.v ? ' on' : ''}`}
-                          aria-pressed={a[q.k] === o.v} title={o.sub}
+                          aria-pressed={a[q.k] === o.v}
                           onClick={() => setFh({ ...fh, [q.k]: o.v })}>
                     {o.label}
                   </button>
                 ))}
-                {q.k === 'first' && <Hint notes={['아래에 드는 것뿐이면 집을 가진 적 없는 것으로 봅니다.', ...FH_SMALL]} />}
+                {q.notes && <Hint notes={q.notes} />}
               </div>
             </div>
           ))}
