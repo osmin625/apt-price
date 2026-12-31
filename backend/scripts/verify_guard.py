@@ -30,6 +30,8 @@ import contextlib
 import datetime as dt
 import http.client
 import io
+import re
+import subprocess
 import sys
 from types import SimpleNamespace
 from pathlib import Path
@@ -416,11 +418,26 @@ def site_cases() -> list[Case]:
                 raise AssertionError(f"엉뚱한 값 {got} · 남은 단계 {len(left)}")
         return f
 
+    def bare():
+        """site.yml 에 적힌 그대로, 라이브러리 없이(-S) 불러 본다. 네트워크는 안 탄다 — 이름을 바꿔
+        부르므로 main() 앞에서 멈춘다. '표준 라이브러리만 쓴다' 고 적어 놓고 첫 실행이
+        `scripts/__init__.py` 의 라이브러리 검사에 걸려 실패했다(2026-12-31).
+        """
+        yml = (probe_site.ROOT / ".github/workflows/site.yml").read_text(encoding="utf-8")
+        cmd = re.search(r"^\s*run: python (.+)$", yml, re.M).group(1).split()
+        load = ("import runpy, sys; a = sys.argv[1:]; "
+                "runpy.run_module(a[1], run_name='x') if a[0] == '-m' else runpy.run_path(a[0], run_name='x')")
+        p = subprocess.run([sys.executable, "-S", "-c", load, *cmd], cwd=probe_site.ROOT / "backend",
+                           capture_output=True)
+        if p.returncode:
+            raise Stale(" ".join(p.stderr.decode("utf-8", "replace").split())[:80])
+
     ok = b'{"git_head": "113f9086"}'
     gone = http.client.RemoteDisconnected("closed")
     cut = http.client.IncompleteRead(b"{")
 
     return [
+        Case("Actions 처럼 라이브러리 없이 → 불러져야", bare, False, Stale),
         Case("한 번 끊기고 그다음 받음 → 안 울려야", fetch(gone, ok), False, Stale),
         Case("받다가 끊기고 그다음 받음 → 안 울려야", fetch(cut, ok), False, Stale),
         Case("세 번 다 못 받음", fetch(gone, cut, b"<html>"), True, Stale),

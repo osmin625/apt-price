@@ -22,7 +22,9 @@ GitHub Actions 가 하루 두 번 부른다(`.github/workflows/site.yml`). 실�
 검진(`checkup`)에 넣지 않은 것은 네트워크에 기대서다(다른 `probe_*` 와 같다). 게다가 검진은
 사람이 부를 때만 돌고, 컴퓨터가 꺼져 있으면 못 돈다.
 
-표준 라이브러리만 쓴다 — Actions 에서 아무것도 설치하지 않고 돈다.
+표준 라이브러리만 쓴다 — Actions 에서 아무것도 설치하지 않고 돈다. 그래서 거기서는 `-m` 이 아니라
+**파일로** 부른다(`python scripts/probe_site.py`). `-m` 이면 `scripts/__init__.py` 의 라이브러리
+검사가 먼저 걸린다. `verify_guard` 가 site.yml 에 적힌 그대로 라이브러리 없이 불러 본다.
 """
 
 from __future__ import annotations
