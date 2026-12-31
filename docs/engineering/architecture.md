@@ -13,6 +13,7 @@ backend/
   app/                      자산(asset)마다 패키지 하나 — 자산끼리는 서로 import 하지 않는다
     main.py                 FastAPI 앱 — 자산 라우터 등록, 적합 예열(FIT_WARM), /api/health
     core/config.py          설정(.env) — DATABASE_URL 로 DB 사본을 걸 수 있다
+    core/scrub.py           예외 글에서 API 키를 지운다 — 서버 문구는 scrub(), 요청은 scrub_errors() 로 감싼다(키를 보내는 client 전부)
     core/db.py              엔진·세션 — make_engine 은 DB 파일마다(apt.db·macro.db·stock.db) 같은 설정을 건다
     core/dbfile.py          apt.db 옆 DB 파일 하나 — 없으면 빈 파일을 만들지 않고 DbMissing(macro·stock 이 같이 쓴다)
 
@@ -112,6 +113,7 @@ backend/
     verify_apt_db.py        apt.db 도 같은지 — 없으면 AptDbMissing, 만드는 것은 allow_create() 를 부른 적재 스크립트만
     verify_bld_recap.py     단지 대장을 받고·읽고·세대수와 밀도를 채우는 규칙이 겪은 실패를 막는지(무르게 하면 걸리는지까지)
     verify_stage2_factors.py 단지 요인이 적합·카드·매물 분해·계수표까지 빠짐없이 이어지는지, 자료가 비어도 서는지(합성 거래)
+    verify_scrub.py         client 를 찾아 가짜 키로 실패시켜 보고, 예외 글에 키가 안 실리는지(가리는 것을 걷으면 걸리는지까지)
     probe_policy.py         정책 연표의 원문 링크(정책브리핑 보도자료)가 아직 그 부처·제목·날짜인지(네트워크)
     model_status.py         지금 모델·데이터 상태 (문서에 숫자를 박지 않기 위해)
     show_funding.py         집 하나·사람 하나의 자금 조달을 글로 찍는다(화면은 아직 없다)
@@ -177,7 +179,7 @@ frontend/
                             카드를 여럿 그리는 큰 화면은 폴더로 나눈다. 시군구 가격은 카드 창을 Modals.jsx 에 따로 둔다.
   src/realestate/guide/catalog.js           집 구하기 탭 — 트리 셋을 모으고 갈림 질문의 답으로 칸을 거른다
   src/realestate/guide/trees/*.json         거래 유형마다의 결정 트리 — 단계, 칸(이름·주체·갈림·이럴 땐 이렇게·따져 볼 것·서류·자료)
-  src/realestate/guide/firstHome.js         생애최초 취득세 감면 판정 — 탭에서 정책 숫자를 두는 유일한 곳(조문·확인한 날·기한)
+  src/realestate/guide/firstHome.js         생애최초 취득세 감면 판정 — 탭에서 정책 숫자를 두는 유일한 곳(조문·근거·확인한 날·적용 시작·기한)
   src/realestate/components/ScatterFit.jsx   산점도 + 적합 곡선 + 신뢰밴드 + 시드 참값 점선
   src/realestate/components/KakaoMap.jsx     카카오맵 래퍼 (CustomOverlay 마커 → 다크모드 자동)
   src/realestate/components/ModelFormula.jsx 분해 모델 맨 위 수식 — 항을 누르면 그 항의 계수·추정 방법

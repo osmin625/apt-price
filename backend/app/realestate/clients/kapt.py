@@ -33,6 +33,7 @@ from dataclasses import dataclass
 import httpx
 
 from ...core.config import settings
+from ...core.scrub import scrub_errors
 
 BASE = "https://apis.data.go.kr/1613000"
 LIST_SERVICE = "AptListService4"
@@ -105,18 +106,19 @@ def _get(url: str, params: dict) -> dict:
     last: Exception | None = None
     for attempt in range(_RETRIES):
         try:
-            resp = httpx.get(
-                url,
-                params={
-                    "serviceKey": settings.molit_service_key,
-                    "_type": "json",
-                    **params,
-                },
-                timeout=20.0,
-            )
-            _check(resp.text)
-            resp.raise_for_status()
-            return resp.json()
+            with scrub_errors():
+                resp = httpx.get(
+                    url,
+                    params={
+                        "serviceKey": settings.molit_service_key,
+                        "_type": "json",
+                        **params,
+                    },
+                    timeout=20.0,
+                )
+                _check(resp.text)
+                resp.raise_for_status()
+                return resp.json()
         except (KaptTransient, httpx.TransportError) as exc:
             last = exc
             if attempt < _RETRIES - 1:

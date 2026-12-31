@@ -26,7 +26,8 @@
 | `realestate` | 부동산 자산 — 경기 남부 아파트 |
 | `stock` | 주식 자산. 주택 재고가 아니다 |
 | `macro` (패키지) | 자산을 건너 쓰는 거시 계열(`app/macro`, `macro.db`). 부동산 탭 id `macro`('시군구 가격')와 다르다 |
-| `core` | 자산이 같이 쓰는 설정·DB 엔진·DB 파일(`core/config.py`, `core/db.py`, `core/dbfile.py`) |
+| `core` | 자산이 같이 쓰는 설정·DB 엔진·DB 파일·키 가리기(`core/config.py`, `core/db.py`, `core/dbfile.py`, `core/scrub.py`) |
+| `scrub` | 예외 글에서 API 키 값을 `***` 로 바꾸는 것(`core/scrub.py`) |
 | `shared` | 자산과 무관한 화면 부품(`src/shared/`). 자산 폴더를 모른다 |
 | 정적 사이트 · 스냅샷 | 응답을 미리 JSON 파일로 내보낸 공개 사이트(`export_static.py`). 서버 없이 뜬다 |
 | `static` (탭) | 그 탭이 정적 사이트에 실리는가 — `src/realestate/tabs.jsx` |

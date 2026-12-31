@@ -39,6 +39,7 @@ import urllib.request
 from dataclasses import dataclass
 
 from ...core.config import settings
+from ...core.scrub import scrub, scrub_errors
 
 BASE = "https://ecos.bok.or.kr/api"
 
@@ -103,13 +104,14 @@ def available() -> bool:
 def _get(path: str) -> dict:
     url = f"{BASE}/{path}"
     try:
-        with urllib.request.urlopen(url, timeout=30) as r:
+        # 키가 주소의 **경로**에 있다. 주소에 못 쓸 글자가 섞이면 http.client 가 경로째 예외에 적는다.
+        with scrub_errors(), urllib.request.urlopen(url, timeout=30) as r:
             data = json.loads(r.read().decode("utf-8"))
     except urllib.error.URLError as exc:
         raise EcosError(f"ECOS 연결 실패: {exc}") from exc
     if "RESULT" in data:
         res = data["RESULT"]
-        raise EcosError(f"ECOS {res.get('CODE')}: {res.get('MESSAGE', '')[:120]}")
+        raise EcosError(f"ECOS {scrub(res.get('CODE'))}: {scrub(res.get('MESSAGE'), 120)}")
     return data
 
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * 값에 붙는 주석 — 호버(또는 포커스)했을 때만 펼친다.
@@ -41,6 +41,17 @@ export default function Hint({ notes, children, tone = 'info', label, wide, pill
         : { left, top: r.bottom + 6, width: w },
     )
   }
+
+  // 높이는 열어 봐야 안다 — 그린 뒤 재서 화면 밖으로 나간 만큼 안으로 민다. 위의 180px 는 짧은 주석의 어림이라, 열 줄짜리는
+  // 뒤쪽이 화면 아래로 잘렸다. 팝업 안에서 스크롤하게 하지 않는다: 손가락은 팝업을 누르는 순간 닫히고(toggle), 마우스는 ⓘ 와
+  // 팝업 사이 틈에서 닫힌다(onMouseLeave). 위 여백 48px 는 위에 붙은 탭 줄(.lnb) 몫이다.
+  const popRef = useRef(null)
+  useLayoutEffect(() => {
+    const r = popRef.current?.getBoundingClientRect()
+    if (!pos || !r) return
+    const top = Math.max(48, Math.min(r.top, window.innerHeight - r.height - 10))
+    if (top !== pos.top && Math.abs(top - r.top) > 1) setPos({ left: pos.left, top, width: pos.width })
+  }, [pos])
 
   const close = () => setPos(null)
 
@@ -94,7 +105,7 @@ export default function Hint({ notes, children, tone = 'info', label, wide, pill
         {label ?? (tone === 'warn' ? '!' : 'i')}
       </span>
       {pos && (
-        <span className={`hint-pop${wide ? ' is-wide' : ''}`} style={pos}>
+        <span className={`hint-pop${wide ? ' is-wide' : ''}`} style={pos} ref={popRef}>
           {children}
           {list.map((t, i) => (
             <span key={i} className="hint-line">

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import httpx
 
 from ...core.config import settings
+from ...core.scrub import scrub, scrub_errors
 
 # 대상 시군구 법정동 코드 → 표시명.
 #
@@ -157,19 +158,20 @@ def fetch_month(lawd_cd: str, deal_ymd: str, rows: int = 1000) -> list[RawTrade]
             "pageNo": page,
             "numOfRows": rows,
         }
-        resp = httpx.get(settings.molit_base_url + "/getRTMSDataSvcAptTradeDev",
-                         params=params, timeout=30.0)
-        resp.raise_for_status()
+        with scrub_errors():
+            resp = httpx.get(settings.molit_base_url + "/getRTMSDataSvcAptTradeDev",
+                             params=params, timeout=30.0)
+            resp.raise_for_status()
 
         try:
             root = ET.fromstring(resp.text)
         except ET.ParseError as exc:
-            raise MolitError(f"응답 파싱 실패: {resp.text[:200]}") from exc
+            raise MolitError(f"응답 파싱 실패: {scrub(resp.text, 200)}") from exc
 
         code = root.findtext(".//resultCode") or ""
         if code not in ("00", "000", ""):
             msg = root.findtext(".//resultMsg") or "알 수 없는 오류"
-            raise MolitError(f"API 오류 [{code}] {msg}")
+            raise MolitError(scrub(f"API 오류 [{code}] {msg}"))
 
         items = root.findall(".//item")
         for item in items:

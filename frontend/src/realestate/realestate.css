@@ -693,7 +693,7 @@ p.cx-rental { margin-top: 10px; }
   font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .gd-cta.is-done { background: none; color: var(--accent); }
 .gd-my-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 4px 0; }
-.gd-my-q { flex: 0 0 auto; min-width: 72px; padding-top: 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.gd-my-q { flex: 0 1 auto; min-width: 72px; padding-top: 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .gd-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .gd-links { list-style: none; margin: 0; padding: 0; }
 .gd-link { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border); }

@@ -38,4 +38,6 @@ jobs:
         working-directory: backend
         env:
           PYTHONIOENCODING: utf-8
-        run: python -m scripts.probe_site
+        # `-m scripts.…` 로 부르면 scripts/__init__.py 가 라이브러리부터 찾다가 끝낸다. 여기서는
+        # 아무것도 설치하지 않으므로 파일로 부른다(첫 실행이 그래서 실패했다, 2026-12-31).
+        run: python scripts/probe_site.py
