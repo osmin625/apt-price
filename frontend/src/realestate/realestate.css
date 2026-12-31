@@ -563,9 +563,10 @@ p.cx-rental { margin-top: 10px; }
    모양은 다른 탭과 같다 — 모서리 없이 선, 카드 바탕, 강조색 하나. 처음에는 이 탭만 둥근 모서리에 회색 판(토스 느낌)
    이었는데 다른 탭과 따로 놀아 걷었고, 글 목록 대신 노선도로 그린다(docs/screens/ui-log.md). */
 .gd-wrap {
-  /* 사이트 탭 줄(.lnb)이 위에 붙어 있다 — 그 아래에 붙여야 갈래 머리·패널 머리가 가려지지 않는다. */
-  --gd-top: 52px;
-  --gd-tint: color-mix(in srgb, var(--accent) 8%, var(--surface-1));
+  /* 사이트 탭 줄(.lnb)이 위에 붙어 있다 — 그 아래에 붙여야 갈래 머리·패널 머리가 가려지지 않는다. 가이드 묶음은 탭이 하나라
+     탭 줄이 한 줄이다(재 보니 42.5px). 52px 로 두었을 때는 그 사이 틈으로 지나가는 칸 이름이 잘린 채 비쳤다.
+     묶음에 탭이 늘어 탭 줄이 두 줄이 되면 다시 잰다. */
+  --gd-top: 42px;
 }
 .gd-ask-deal { margin-bottom: 8px; font-size: var(--fs-xs); color: var(--text-secondary); }
 /* 거래 유형 — 공통 `.seg` 와 같은 모양(고른 것은 aria-pressed). */
@@ -691,7 +692,6 @@ p.cx-rental { margin-top: 10px; }
 .gd-cta { width: 100%; margin-top: 18px; padding: 8px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--on-accent);
   font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .gd-cta.is-done { background: none; color: var(--accent); }
-.modal-body .gd-panel-body { --gd-tint: color-mix(in srgb, var(--accent) 8%, var(--surface-1)); }
 .gd-my-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 4px 0; }
 .gd-my-q { flex: 0 0 auto; min-width: 72px; padding-top: 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .gd-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

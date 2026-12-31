@@ -31,7 +31,7 @@ import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, first
  */
 const NOTES = [
   '월세·전세·매매 가운데 하나를 고르면, 집을 구하는 동안 나·중개사·은행·기관이 각각 무엇을 하는지가 위에서 아래로 나옵니다.',
-  '마름모는 갈림 질문입니다. 아래로 갈라진 가지 가운데 내 경우를 누르면 맞지 않는 칸이 사라집니다. 고르지 않으면 전부 보입니다.',
+  '마름모는 갈림 질문입니다. 아래로 갈라진 가지 가운데 내 경우를 누르면 그 가지에 딸린 칸이 나오고, 맞지 않는 칸은 사라집니다. 고르지 않으면 가지에 딸린 칸만 빼고 전부 보입니다.',
   "칸을 누르면 참고할 내용이 열립니다. 동그라미를 누르면 체크됩니다 — 중개사·은행 칸은 그쪽에서 해 주거나 서류를 받았을 때 체크하세요. 안 해 주면 요구하세요.",
   '체크와 답은 이 브라우저에만 저장됩니다.',
   '대출 한도·세율·신고 기한 같은 숫자는 정책으로 바뀌어 적지 않았습니다. 원문에서 보세요. 거래마다 순서와 서류가 조금씩 다르니 은행·법무사·중개사가 알려 주는 목록이 먼저입니다.',
@@ -191,6 +191,18 @@ const whoLabel = (tree, w) => (w.id === 'me' ? tree.me : w.label)
 function Ask({ n, value, sel, branches, draw, onAnswer, onOpen }) {
   const on = (v) => (n.ask.multi ? (value || []).includes(v) : value === v)
   const any = n.ask.multi ? (value || []).length > 0 : value != null
+  // 처음 고르거나 마지막 답을 풀면 가지의 모양이 바뀌어(나란한 가지 ↔ 한 줄기) 방금 누른 단추가 새로 만들어진다 — 포커스가
+  // body 로 떨어져 키보드로 이어 고를 수 없고 화면 낭독기가 자리를 놓친다. 같은 자리의 선택지로 돌려준다.
+  // 물음 안의 물음도 .gd-opt 를 가지므로 제 가지 바로 아래만 순번으로 찾는다. 다음 그림(requestAnimationFrame)이 아니라
+  // 타이머로 미룬다 — 그림은 가려진 창에서 아예 돌지 않는다(재 보니 45초 동안 한 번도). 타이머는 다시 그린 뒤에 돈다.
+  const pick = (i) => {
+    onAnswer(n.ask, n.ask.options[i].v)
+    window.setTimeout(() => {
+      if (document.activeElement !== document.body) return
+      document.getElementById(chartDomId(n.id))?.querySelector('.gd-fork')
+        ?.querySelectorAll(':scope > .gd-br > .gd-opt, :scope > .gd-br > .gd-picks > .gd-opt')[i]?.focus({ preventScroll: true })
+    }, 0)
+  }
   return (
     <div className={`gd-ask${sel ? ' is-sel' : ''}`} id={chartDomId(n.id)}>
       <button type="button" className="gd-ask-q" onClick={onOpen} aria-expanded={sel}>
@@ -204,9 +216,9 @@ function Ask({ n, value, sel, branches, draw, onAnswer, onOpen }) {
         <div className="gd-fork is-picked" role="group" aria-label={n.label}>
           <div className="gd-br on">
             <div className="gd-picks">
-              {n.ask.options.map((o) => (
+              {n.ask.options.map((o, i) => (
                 <button key={o.v} type="button" className={`gd-opt${on(o.v) ? ' on' : ' off'}`} aria-pressed={on(o.v)} title={o.hint}
-                        onClick={() => onAnswer(n.ask, o.v)}>{o.label}</button>
+                        onClick={() => pick(i)}>{o.label}</button>
               ))}
             </div>
             {n.ask.options.filter((o) => on(o.v)).flatMap((o) => branches[o.v] || []).map(draw)}
@@ -214,9 +226,9 @@ function Ask({ n, value, sel, branches, draw, onAnswer, onOpen }) {
         </div>
       ) : (
         <div className="gd-fork is-few" role="group" aria-label={n.label}>
-          {n.ask.options.map((o) => (
+          {n.ask.options.map((o, i) => (
             <div key={o.v} className="gd-br">
-              <button type="button" className="gd-opt" aria-pressed={false} title={o.hint} onClick={() => onAnswer(n.ask, o.v)}>
+              <button type="button" className="gd-opt" aria-pressed={false} title={o.hint} onClick={() => pick(i)}>
                 {o.label}
               </button>
             </div>

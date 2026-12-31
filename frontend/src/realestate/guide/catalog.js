@@ -24,7 +24,7 @@
  *   doc                   서류를 떼거나 받는 칸
  *   ask                   갈림 질문 `{ key, multi, options: [{ v, label, hint, only }] }`(only 는 여럿 고르는 물음에서 혼자만 서는 답) — 답이 아래 칸들의 `when` 을 가른다
  *   when · tag            `{ <ask.key>: [값…] }` 과 답하기 전에 가지에 붙는 꼬리표. **답하지 않은 물음은 아무것도 감추지
- *                         않는다** — 모르면 감추지 않는다. 그래서 꼬리표가 조건을 말로 알려 준다
+ *                         않는다** — 모르면 감추지 않는다(가지에 매달린 칸 `hungOf` 만 고른 뒤에 나온다). 꼬리표가 조건을 말한다
  *   guide                 '이럴 땐 이렇게' — [내 상황, 이렇게 한다]. 결정 칸과 갈림 질문에만
  *   checks                따져 볼 것. 문자열이거나 `{ t, when }`
  *   docs · links · see · post   서류(이름·어디서), 바깥 자료, 이 앱의 탭, 블로그 글 주소
@@ -87,7 +87,10 @@ export function effective(tree, ans) {
     const vs = n.ask.options.map((o) => o.v)
     const got = ans[n.ask.key]
     const ok = n.ask.multi ? listOf(got).filter((v) => vs.includes(v)) : (vs.includes(got) ? got : undefined)
-    eff[n.ask.key] = applies(n.when, eff) ? ok : RULED_OUT
+    // 앞 물음을 안 골랐으면(골랐다가 다시 눌러 푼 것도) 안쪽 답은 '안 고름' 이다 — 그리지 않는 물음의 저장된 답이 칸을 가르면
+    // 화면은 아무것도 안 고른 모양인데 칸이 말없이 사라지고, 그릴 곳 없는 칸이 진행 수에 들어 다 해도 수가 안 찬다.
+    // 저장된 답은 남는다 — 앞 물음을 다시 고르면 되살아난다.
+    eff[n.ask.key] = !applies(n.when, eff) ? RULED_OUT : answered(n.when, eff) ? ok : undefined
   }
   return eff
 }

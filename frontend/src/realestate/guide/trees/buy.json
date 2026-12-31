@@ -166,7 +166,7 @@
    "stage": "prep",
    "who": "me",
    "label": "대출을 쓰나요?",
-   "one": "조건이 맞으면 정책 대출(디딤돌·보금자리론)이 먼저고, 아니면 은행 주택담보대출이에요. 금리 방식과 갚는 방식도 이때 정해요. 회사 대출이 있으면 함께 골라요.",
+   "one": "조건이 맞으면 정책 대출(디딤돌·보금자리론)을 은행 주택담보대출과 금리로 견줘요. 금리 방식과 갚는 방식도 이때 정해요. 회사 대출이 있으면 함께 골라요.",
    "ask": {
     "key": "loan",
     "multi": true,
@@ -174,7 +174,7 @@
      {
       "v": "policy",
       "label": "정책 대출",
-      "hint": "싸지만 요건이 있어요"
+      "hint": "요건이 있어요"
      },
      {
       "v": "bank",
@@ -393,7 +393,7 @@
      "title": "생애최초 취득세 감면 — 오피스텔 먼저 사면 아파트는?",
      "by": "KB국민은행 · KB의 생각",
      "url": "https://kbthink.com/realestate/basics/first-home-acquisition-tax.html",
-     "why": "감면을 못 받게 되는 흔한 경우(먼저 산 오피스텔·분양권)."
+     "why": "오피스텔을 먼저 샀을 때 아파트 감면이 어떻게 되는지."
     },
     {
      "kind": "official",
@@ -623,6 +623,10 @@
     [
      "기다릴 수 있고 위험을 감당한다",
      "분양권·입주권은 단계부터 확인해요"
+    ],
+    [
+     "조합원 입주권을 산다",
+     "조합원 지위가 넘어오는지 조합·구청에 물어요"
     ]
    ],
    "tag": "신축"
@@ -1564,7 +1568,7 @@
      "kind": "official",
      "title": "주택임대차 — 찾기 쉬운 생활법령",
      "by": "법제처",
-     "url": "https://easylaw.go.kr/CSP/CsmMain.laf?csmSeq=629",
+     "url": "https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=629",
      "why": "대항력·갱신요구·임대인 지위 승계의 법 기준."
     },
     {
