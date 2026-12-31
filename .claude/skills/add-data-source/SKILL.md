@@ -18,6 +18,8 @@ description: 새 외부 데이터 출처(API·공표 통계·손으로 받는 CS
    - **0 건을 성공으로 받지 않는다**(`realestate/clients/bldrgst.py`). 빈 응답은 조용하다.
    - 키는 `backend/.env` 에서 `core/config.py` 로 읽고, 이름만 `backend/.env.example` 에
      더한다. 값은 출력하지도 커밋하지도 않는다.
+   - **요청은 `scrub_errors()` 로 감싸고, 서버 문구는 `scrub()` 을 거쳐 예외에 담는다**
+     (`core/scrub.py`). 둘 다 키가 섞여 온다. 빠뜨리면 `verify_scrub` 이 잡는다.
 3. **테이블** — 그 자산의 `models.py` 에 더하고 `python -m scripts.migrate` 를 돌린다.
    유니크 키 컬럼은 NULL 대신 `0`/`""`.
 4. **적재 스크립트** — `backend/scripts/ingest_<출처>.py`. 실험은 DB **사본**에

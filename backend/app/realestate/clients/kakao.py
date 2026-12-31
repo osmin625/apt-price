@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import httpx
 
 from ...core.config import settings
+from ...core.scrub import scrub_errors
 
 ADDRESS_URL = "https://dapi.kakao.com/v2/local/search/address.json"
 KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json"
@@ -52,9 +53,10 @@ def _session() -> httpx.Client:
 
 
 def _get(url: str, params: dict) -> dict:
-    resp = _session().get(url, params=params, headers=_headers())
-    resp.raise_for_status()
-    return resp.json()
+    with scrub_errors():  # 키가 헤더에 있지만, 못 쓸 글자가 섞이면 httpx 가 그 헤더 값을 예외에 적는다
+        resp = _session().get(url, params=params, headers=_headers())
+        resp.raise_for_status()
+        return resp.json()
 
 
 def geocode(address: str, fallback_keyword: str | None = None) -> tuple[float, float] | None:

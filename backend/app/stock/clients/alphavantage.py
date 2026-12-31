@@ -22,7 +22,8 @@
 ## 조용히 실패한다
 
 한도를 넘거나 키가 틀리거나 유료 기능을 부르면 오류 코드가 아니라 200 과 함께 `Information`·`Note` 한 줄이
-온다(초당 1번을 넘겼을 때도). 그래서 시계열 칸이 없으면 그 문구를 담아 실패로 던진다.
+온다(초당 1번을 넘겼을 때도). 그래서 시계열 칸이 없으면 그 문구를 담아 실패로 던진다. **한도 안내문에는
+우리 키가 그대로 적혀 온다** — 담기 전에 지운다(`core/scrub.py`).
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ import urllib.parse
 import urllib.request
 
 from ...core.config import settings
+from ...core.scrub import scrub, scrub_errors
 
 BASE = "https://www.alphavantage.co/query?"
 PAUSE = 1.2   # 초당 1번 — 2026-11-14 에 연달아 부르자 '1 request per second' 안내가 왔다
@@ -52,7 +54,7 @@ def _get(params: dict, key: str) -> dict:
         raise AlphaVantageError("ALPHAVANTAGE_API_KEY 가 없습니다 — backend/.env.example")
     q = urllib.parse.urlencode({**params, "apikey": settings.alphavantage_api_key.strip()})
     try:
-        with urllib.request.urlopen(BASE + q, timeout=60) as r:
+        with scrub_errors(), urllib.request.urlopen(BASE + q, timeout=60) as r:
             body = json.loads(r.read().decode("utf-8"))
     except (urllib.error.URLError, json.JSONDecodeError) as exc:
         raise AlphaVantageError(f"Alpha Vantage {params.get('symbol')}: {exc}") from exc
@@ -60,7 +62,7 @@ def _get(params: dict, key: str) -> dict:
         time.sleep(PAUSE)
     if key not in body:
         msg = body.get("Information") or body.get("Note") or body.get("Error Message") or "빈 응답"
-        raise AlphaVantageError(f"Alpha Vantage {params.get('symbol')}: {str(msg)[:140]}")
+        raise AlphaVantageError(f"Alpha Vantage {params.get('symbol')}: {scrub(msg, 140)}")
     return body[key]
 
 

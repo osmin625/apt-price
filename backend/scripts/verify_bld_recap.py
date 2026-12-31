@@ -439,15 +439,15 @@ def fetch_cases() -> dict[str, bool]:
 
     def http(status, text):
         req = httpx.Request("GET", url)
-        keep = br.httpx, br.time, br.settings
+        keep = br.httpx, br.time, br.settings.molit_service_key
         br.httpx = types.SimpleNamespace(get=lambda *a, **k: httpx.Response(status, text=text, request=req),
                                          HTTPError=httpx.HTTPError)
         br.time = types.SimpleNamespace(sleep=lambda s: None)
-        br.settings = types.SimpleNamespace(molit_service_key=KEY)
+        br.settings.molit_service_key = KEY  # 설정 객체째 바꾸면 `core/scrub.py` 가 이 키를 모른다
         try:
             return [_raises(lambda: fn(*lot)) for fn in (br.fetch_lot, br.fetch_lot_titles)]
         finally:
-            br.httpx, br.time, br.settings = keep
+            br.httpx, br.time, br.settings.molit_service_key = keep
 
     def reply(code="00", msg="NORMAL SERVICE.", body='{"totalCount": "0", "items": {}}'):
         return f'{{"response": {{"header": {{"resultCode": "{code}", "resultMsg": "{msg}"}}, "body": {body}}}}}'
