@@ -105,7 +105,7 @@ def main() -> int:
         return 1
 
     zone = {True: "토지거래허가구역", False: "허가구역 아님", None: "허가구역인지 모름"}[p["permit"]]
-    print(f"{p['home']['sgg_name']} · {won(a.price)} · 전용 {a.area:g}㎡ · {p['on']} 기준")
+    print(f"{p['home']['sgg_name']} · {won(a.price)}{f' (시세 {won(a.appraisal)})' if a.appraisal else ''} · 전용 {a.area:g}㎡ · {p['on']} 기준")
     print(f"{'규제지역' if p['regulated'] else '규제지역 아님'} · {zone} · 은행 금리 {rate:g}% ({rate_from})\n")
     for x in p["loans"]:
         ltv = f"{x['as']} {x['ltv']:.0%}" if x.get("as") and x["ltv"] else f"LTV {x['ltv']:.0%}" if x.get("ltv") else ""

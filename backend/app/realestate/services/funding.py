@@ -122,8 +122,9 @@ class Buyer:
             raise ValueError("다른 대출이 있으면 한 해 갚는 돈이 필요합니다")
         if self.other_annual and not self.other_debt:
             raise ValueError("한 해 갚는 돈이 있으면 그 대출의 잔액이 필요합니다")  # 총대출 1억원 문턱을 잔액으로 본다
-        if self.born:
-            dt.date.fromisoformat(self.born)
+        # 날짜는 문자열끼리 견준다. fromisoformat 은 '20260301' 도 받는데, 그대로 두면 열 달 된 아이가 안 태어난 아이가 된다
+        if self.born and dt.date.fromisoformat(self.born).isoformat() != self.born:
+            raise ValueError(f"낳은 날은 YYYY-MM-DD 로 적습니다: {self.born}")
 
     @property
     def homeless(self) -> bool:
@@ -293,11 +294,18 @@ def _tenant_gate(home: Home, buyer: Buyer, book: Book, why: list[str], need: lis
     if home.lease_months is None:
         need.append("세입자의 남은 임대차 기간")
         return
-    if zone is None and home.lease_months > book("permit.terms")["acquire_months"] \
-            and (buyer.homeless or home.lease_months <= months):
+    if zone is None and home.lease_months > book("permit.terms")["acquire_months"]:
         # 지정이 연장됐으면 허가가 막는다. 모르는 날을 '허가구역 아님' 으로 세면 전날 안 되던 집이 '된다' 가 된다
-        need.append("토지거래허가구역 지정이 연장됐는지")
-        return
+        if home.lease_months <= months:
+            need.append("토지거래허가구역 지정이 연장됐는지")
+            return
+        # 전입 기한보다도 길면 거꾸로다 — 지정이 끝났으면 전입 의무로 안 되고, 연장됐을 때만 미룰 길이 있다. 그 길도
+        # 없으면 어느 쪽이든 안 되므로 아래로 내려보낸다
+        d = book.maybe("permit.lease_defer")
+        if d and buyer.homeless and not (defer_id and book.maybe(defer_id)):
+            need.append(f"토지거래허가구역 지정이 연장됐고 실거주를 미룰 조건이 맞나 — {d['homeless_since']} 부터 계속 무주택이고 "
+                        f"{d['lease_on']} 에 이미 세 들어 있던 집. 지정이 끝났으면 {months}개월 안에 전입해야 해서 안 된다")
+            return
     if home.lease_months <= months:
         return
     if zone:
@@ -396,18 +404,27 @@ def bank_loan(home: Home, buyer: Buyer, terms: Terms, book: Book) -> dict:
 
     out["limits"] = limits(ltv, buyer.income)
     now = _binding(out["limits"])[0]
+    poor = first = 0  # 서민·실수요자면, 생애최초면 얼마까지 나오나
     if regulated(book, home.sgg) and not buyer.first_home and lowincome(book, home, buyer) is None:
         t, high = book("lowincome.terms"), book("ltv.regulated.lowincome")
         # 말하는 소득으로 정말 나오는 금액이어야 한다 — 소득을 모르면 그 조건의 가장 높은 소득으로 DSR 까지 잰다
-        more = _binding(limits(high, t["income"] if buyer.income is None else buyer.income))[0]
-        if more > now:
+        poor = _binding(limits(high, t["income"] if buyer.income is None else buyer.income))[0]
+        if poor > now:
             out["upside"].append(f"연소득 {_eok(t['income'])} 이하인 무주택 세대주(배우자 포함)면 LTV {high:.0%} 가 되어 "
-                                 f"{_eok(more)}까지")
+                                 f"{_eok(poor)}까지")
+    if buyer.homeless and buyer.first_home is None:
+        high = book("ltv.regulated.first" if regulated(book, home.sgg) else "ltv.metro.first")
+        first = _binding(limits(high, buyer.income))[0]
+        if first > now:
+            out["upside"].append(f"생애최초면 LTV {high:.0%} 가 되어 {_eok(first)}까지")
     # 총대출이 1억원 이하면 소득이 얼마든 답이 같으므로 묻지 않는다
-    if buyer.income is None and (now + debts > dsr["floor"] or not now and out["upside"]):
+    most = now or first
+    if buyer.income is None and (most and most + debts > dsr["floor"] or not now and poor):
         out["need"].append("연소득")
-    if not now and out["upside"] and buyer.householder is None and not buyer.householder_spouse:
+    if not now and poor and buyer.householder is None and not buyer.householder_spouse:
         out["need"].append("신청인이 세대주인가")
+    if not now and first:
+        out["need"].append("생애최초인가")
     out = _settle({**out, "test_rate": round(test_rate, 4)}, home)
     # 이 대출을 다 받는 데 필요한 연소득. 총대출 1억원 이하면 소득을 따지지 않고, 빌릴 수 없으면 물을 것이 없다.
     if out["max"] and out["max"] + debts > dsr["floor"]:
@@ -470,6 +487,11 @@ def _dti_cap(buyer: Buyer, dti: float, rate: float | None, years: int) -> dict:
                   principal_for(max(0.0, buyer.income * dti - _dti_other(buyer)) / 12, rate, years))
 
 
+def _which(price_too: bool) -> str:
+    """시세로 판정한 것을 '집값' 이라고 적으면 4억 8,000만원짜리 집에 '집값이 5억원을 넘는다' 고 말하게 된다."""
+    return "집값이" if price_too else "시세가"
+
+
 def _over(what: str, value: float | None, cap: int, out: dict, name: str) -> None:
     if value is None:
         out["need"].append(name)
@@ -477,25 +499,51 @@ def _over(what: str, value: float | None, cap: int, out: dict, name: str) -> Non
         out["why"].append(f"{what} {_eok(cap)}을 넘는다")
 
 
-def _single_earner(book: Book, pid: str, out: dict) -> bool:
-    """신혼의 합산 소득이 기준을 넘었을 때 — 신청인 한 사람의 소득으로 볼 수 있는 날인가."""
+def _single_earner(book: Book, pid: str, buyer: Buyer, cap: int) -> int | None:
+    """신혼의 합산 소득이 기준(`cap`)을 넘어도 신청인 한 사람의 소득으로 볼 수 있으면 그 상한. 소득을 몰라도 낸다."""
+    if not buyer.newlywed or buyer.income is not None and buyer.income <= cap:
+        return None
     t = book.maybe("single_earner")
-    if t is None:
-        return False
-    out["need"].append(f"신청인 한 사람의 연소득({_eok(t[pid])} 이하면 신혼 특례)")
-    return True
+    return t[pid] if t else None
+
+
+def _spouse_debt(out: dict, buyer: Buyer, one: int | None, measure) -> None:
+    """그 특례는 **빚도** 신청인 것만 센다. 우리는 부부 빚을 합쳐 받으므로, 배우자 것이면 얼마까지인지를 말한다."""
+    if one is None or not (buyer.credit or buyer.other_debt):
+        return
+    more = _binding(measure(replace(buyer, credit=0, credit_rate=None, other_debt=0, other_annual=0)))[0]
+    if more > _binding(out["limits"])[0]:
+        out["upside"].append(f"신청인 한 사람의 연소득이 {_eok(one)} 이하인 신혼 특례이고 다른 빚이 배우자 것이면 "
+                             f"{_eok(more)}까지")
+
+
+def _either_first(fn, home: Home, buyer: Buyer, book: Book, years: int) -> dict:
+    """정책대출을 센다. 생애최초인지 모르면 아닌 것으로 세고, 생애최초면 얼마까지인지를 옆에 말한다.
+
+    아니면 안 되고 생애최초면 되는 대출은 되는 쪽으로 세고 묻는다 — 디딤돌은 생애최초의 소득 기준이 1,000만원 높아서,
+    아닌 것으로만 세면 되는 사람이 '소득이 넘는다' 는 말을 듣고 만다.
+    """
+    out = fn(home, buyer, book, years)
+    if buyer.first_home is not None or not buyer.homeless:
+        return out
+    first = fn(home, replace(buyer, first_home=True), book, years)
+    if out["state"] == "no" and first["state"] != "no":
+        return {**first, "state": "unknown", "need": [*first["need"], "생애최초인가(아니면 안 된다)"]}
+    if first["max"] > out["max"]:
+        out["upside"].append(f"생애최초면 {_eok(first['max'])}까지")
+    return out
 
 
 def _fund_common(home: Home, buyer: Buyer, book: Book, out: dict, price: int, area: int) -> None:
     """디딤돌 계열(주택도시기금)에 같이 걸리는 조건."""
     if not buyer.homeless:
         out["why"].append("무주택 세대만 된다")
-    if buyer.householder is None:
+    if buyer.householder is None and not buyer.householder_spouse:  # 배우자라고 했으면 세대주가 아니라고 답한 것이다
         out["need"].append("신청인이 세대주인가")
     elif not buyer.householder:
         out["why"].append("세대주만 된다")
     if home.value > price:
-        out["why"].append(f"집값이 {_eok(price)}을 넘는다")
+        out["why"].append(f"{_which(home.price > price)} {_eok(price)}을 넘는다")
     if home.area > area:
         out["why"].append(f"전용면적이 {area}㎡를 넘는다")
     _over("순자산이", buyer.assets, book("fund.asset"), out, "순자산")
@@ -513,33 +561,49 @@ def didimdol(home: Home, buyer: Buyer, book: Book, years: int = 30) -> dict:
     family = buyer.newlywed or buyer.kids >= 2
     price, area = (t["price_family"] if family else t["price"]), t["area"]
     limit = t["limit_family"] if family else t["limit_first"] if buyer.first_home else t["limit"]
+    wed = None  # 혼인 여부를 몰라 단독세대의 한도로 셌을 때, 결혼했으면 되는 한도
     # 미혼 단독세대주는 조건이 따로다. 자녀가 있으면 단독세대가 아니다.
     if not family and not buyer.kids and buyer.married is not True:
         s = t["single"]
+        alone = s["limit_first"] if buyer.first_home else s["limit"]
+        too_young = buyer.age is not None and buyer.age < s["age"]
         if buyer.married is None:
             out["need"].append("혼인 여부")
-        elif buyer.age is not None and buyer.age < s["age"]:
+            if home.value <= s["price"] and home.area <= s["area"] and not too_young:
+                wed, limit = limit, alone
+        elif too_young:
             out["why"].append(f"만 {s['age']}세가 안 된 미혼 단독세대주는 원칙적으로 안 된다")
         else:
             # 나이를 몰라도 단독세대주의 조건으로 센다 — 되는 나이라면 이것이고, 일반 조건이 맞는 나이는 없다
             if buyer.age is None:
                 out["need"].append("나이")
-            price, area = s["price"], s["area"]
-            limit = s["limit_first"] if buyer.first_home else s["limit"]
+            price, area, limit = s["price"], s["area"], alone
     _fund_common(home, buyer, book, out, price, area)
 
     cap = (t["income_newlywed"] if buyer.newlywed
            else t["income_first"] if buyer.first_home or buyer.kids >= 2 else t["income"])
-    special = (buyer.newlywed and buyer.income is not None and buyer.income > cap
-               and _single_earner(book, "didimdol", out))
     table = book("newlywed.rate" if buyer.newlywed and buyer.first_home else "didimdol.rate")
-    if not special:
+    one = _single_earner(book, "didimdol", buyer, cap)
+    special = one is not None and buyer.income is not None
+    if special:
+        out["need"].append(f"신청인 한 사람의 연소득({_eok(one)} 이하면 신혼 특례)")
+    else:
         _over("부부합산 연소득이", buyer.income, cap, out, "연소득")
         out["rate"] = _rate_of(table, buyer.income, years, t["years"])
-    out["limits"] = [_limit("ltv", "집값 대비(LTV)", round(home.ltv_base * t["ltv"], 6) - _secured(book, home, False)),
-                     _limit("cap", "상품 한도", limit),
-                     _dti_top(buyer, t["dti"], _tops(table, cap, years, t["years"]), years) if buyer.income is None
-                     else _dti_cap(buyer, t["dti"], out["rate"], years)]
+
+    def limits(who: Buyer, product: int, top: int) -> list[dict]:
+        return [_limit("ltv", "집값 대비(LTV)", round(home.ltv_base * t["ltv"], 6) - _secured(book, home, False)),
+                _limit("cap", "상품 한도", product),
+                _dti_top(who, t["dti"], _tops(table, top, years, t["years"]), years) if special or who.income is None
+                else _dti_cap(who, t["dti"], out["rate"], years)]
+
+    top = one if special else cap
+    out["limits"] = limits(buyer, limit, top)
+    if wed:
+        more = _binding(limits(buyer, wed, top))[0]
+        if more > _binding(out["limits"])[0]:
+            out["upside"].append(f"결혼했으면 상품 한도가 {_eok(wed)}이 되어 {_eok(more)}까지")
+    _spouse_debt(out, buyer, one, lambda who: limits(who, limit, one))
     return _settle(out, home)
 
 
@@ -571,7 +635,7 @@ def bogeumjari(home: Home, buyer: Buyer, book: Book, years: int = 30) -> dict:
         out["why"].append("무주택이거나 지금 집을 팔 1주택만 된다")
     # 시세·매매가 가운데 하나라도 넘으면 안 된다
     if max(home.value, home.price) > t["price"]:
-        out["why"].append(f"집값이 {_eok(t['price'])}을 넘는다")
+        out["why"].append(f"{_which(home.price > t['price'])} {_eok(t['price'])}을 넘는다")
     _tenant_gate(home, buyer, book, out["why"], out["need"], None)
 
     caps = [t["income"]]
@@ -579,9 +643,11 @@ def bogeumjari(home: Home, buyer: Buyer, book: Book, years: int = 30) -> dict:
         caps.append(t["income_newlywed"])
     if buyer.kids:
         caps.append(t["income_one"] if buyer.kids == 1 else t["income_two"])
-    special = (buyer.newlywed and buyer.income is not None and buyer.income > max(caps)
-               and _single_earner(book, "bogeumjari", out))
-    if not special:
+    one = _single_earner(book, "bogeumjari", buyer, max(caps))
+    special = one is not None and buyer.income is not None
+    if special:
+        out["need"].append(f"신청인 한 사람의 연소득({_eok(one)} 이하면 신혼 특례)")
+    else:
         _over("부부합산 연소득이", buyer.income, max(caps), out, "연소득")
 
     # 생애최초 보금자리론은 대출받는 날 임대차가 있으면 안 된다(업무처리기준 제11장) — 그때는 일반으로 센다.
@@ -595,22 +661,23 @@ def bogeumjari(home: Home, buyer: Buyer, book: Book, years: int = 30) -> dict:
         out["rate"] = round(out["rate"] + book("bogeumjari.rate_regulated"), 4)
 
     # 아파트는 방공제가 없다. 세입자가 있으면 그 보증금만 뺀다. 집값은 시세와 매매가 중 낮은 금액이다.
-    def limits(ratio: float, dti_ratio: float, top: int) -> list[dict]:
+    def limits(who: Buyer, ratio: float, dti_ratio: float, top: int) -> list[dict]:
         return [_limit("ltv", "집값 대비(LTV)", round(home.ltv_base * ratio, 6) - home.deposit),
                 _limit("cap", "상품 한도", limit),
-                _limit("dti", "소득 대비(DTI)", None) if special
-                else _dti_top(buyer, dti_ratio, [(top, out["rate"])], years) if buyer.income is None
-                else _dti_cap(buyer, dti_ratio, out["rate"], years)]
+                _dti_top(who, dti_ratio, [(top, out["rate"])], years) if special or who.income is None
+                else _dti_cap(who, dti_ratio, out["rate"], years)]
 
-    top = max(caps)  # 자격이 되는 가장 높은 소득
+    # 자격이 되는 가장 높은 소득. 특례에서 DTI 를 비워 두던 때는 10년 만기에 누구도 못 받는 4억 2,000만원을 말했다
+    top = one if special else max(caps)
     if regulated(book, home.sgg) and not first \
             and not (buyer.homeless and (top if buyer.income is None else buyer.income) <= t["exempt_income"]):
         ltv, dti = t["ltv_regulated"], t["dti_regulated"]
-    out["ltv"], out["limits"] = ltv, limits(ltv, dti, top)
+    out["ltv"], out["limits"] = ltv, limits(buyer, ltv, dti, top)
     if ltv < t["ltv"] and buyer.homeless and buyer.income is None:
-        more = _binding(limits(t["ltv"], t["dti"], t["exempt_income"]))[0]
+        more = _binding(limits(buyer, t["ltv"], t["dti"], t["exempt_income"]))[0]
         if more > _binding(out["limits"])[0]:
             out["upside"].append(f"연소득 {_eok(t['exempt_income'])} 이하면 LTV {t['ltv']:.0%} 가 되어 {_eok(more)}까지")
+    _spouse_debt(out, buyer, one, lambda who: limits(who, ltv, dti, one))
     out = _settle(out, home)
     if out["max"] and not special:
         yearly = monthly_payment(out["max"], out["rate"], years) * 12 + _dti_other(buyer)
@@ -703,7 +770,7 @@ def _relief(home: Home, buyer: Buyer, book: Book, tax: int, notes: list[str]) ->
         start = "세입자의 임대차가 끝난 날" if home.deposit else "산 날"
         notes.append(f"{name} 감면은 {start}부터 {keep}년 안에 팔거나 세를 놓으면 도로 낸다")
         notes.append("감면을 받을 때 지방교육세가 같이 주는지는 자료가 갈린다. 줄지 않는 쪽으로 셌고, "
-                     f"준다면 {best // 10 / WON:g}만원까지 덜 든다")
+                     f"준다면 {float(best * Fraction(str(book('edu.standard')))) / WON:g}만원까지 덜 든다")
     return best, name
 
 
@@ -821,9 +888,9 @@ def notices(home: Home, buyer: Buyer, usable: set[str], book: Book) -> list[dict
         t = book("lowincome.terms")
         if (buyer.homeless and not buyer.first_home and (buyer.householder_spouse or buyer.householder is not False)
                 and (buyer.income is None or buyer.income <= t["income"]) and t["price"] < home.value <= t["price_law"]):
-            say("lowincome_gap", f"집값이 {_eok(t['price'])}과 {_eok(t['price_law'])} 사이다. 연소득 {_eok(t['income'])} 이하인 "
-                                 "무주택 세대주(배우자 포함)면 은행에 따라 서민·실수요자 한도를 줄 수도 있으니 물어본다. "
-                                 "여기서는 세지 않았다.")
+            say("lowincome_gap", f"{_which(t['price'] < home.price <= t['price_law'])} {_eok(t['price'])}과 "
+                                 f"{_eok(t['price_law'])} 사이다. 연소득 {_eok(t['income'])} 이하인 무주택 세대주(배우자 포함)면 "
+                                 "은행에 따라 서민·실수요자 한도를 줄 수도 있으니 물어본다. 여기서는 세지 않았다.")
         c = book("credit.no_buy")
         if buyer.credit > c["over"]:
             say("credit", f"신용대출이 {_eok(c['over'])}을 넘으면 그 대출을 받은 날부터 {c['years']}년 동안 규제지역 집을 "
@@ -854,8 +921,8 @@ def _tenant_text(book: Book, home: Home, buyer: Buyer, p: dict) -> str:
 # ──────────────────────────────────────────────────────────
 # 합치기
 # ──────────────────────────────────────────────────────────
-def _assumed(home: Home, buyer: Buyer, terms: Terms, book: Book) -> list[str]:
-    """안 준 것을 어느 쪽으로 놓고 셌나."""
+def _assumed(home: Home, buyer: Buyer, said: Buyer, terms: Terms, loans: list[dict], book: Book) -> list[str]:
+    """안 준 것을 어느 쪽으로 놓고 셌나. `said` 는 낳은 날로 채우기 전, 받은 그대로의 사람이다."""
     out = []
     if home.appraisal is None:
         out.append("은행은 매매가가 아니라 시세로 한도를 정한다. 시세를 몰라 매매가로 셌다")
@@ -863,26 +930,36 @@ def _assumed(home: Home, buyer: Buyer, terms: Terms, book: Book) -> list[str]:
         out.append("매매가가 시세보다 낮아 집값 대비 한도는 매매가로 셌다. 은행이 시세로 보면 더 나올 수 있다")
     kind = {"variable": "변동형", "mixed": f"{terms.fixed_years}년 고정 뒤 변동형",
             "periodic": f"{terms.fixed_years}년 주기형", "fixed": "만기까지 고정형"}[terms.kind]
-    out.append(f"은행 금리는 {kind}으로 봤다" + ("" if terms.kind == "variable" else ". 변동형이면 소득 한도가 더 작다"))
-    if _secured(book, home, terms.insured) > home.deposit:
-        out.append("모기지보험 없이 방 하나 몫의 보증금을 담보에서 뺐다")
+    more = "" if terms.kind == "variable" else ". 변동형이면 소득 한도가 더 작다"
+    if terms.kind in ("mixed", "periodic") and "test_rate" in loans[0] \
+            and terms.fixed_years < book("stress.share")["min_fixed_years"]:
+        more = ". 그 기간이 짧아 소득 한도는 변동형과 같게 셌다"
+    out.append(f"은행 금리는 {kind}으로 봤다{more}")
+    # 디딤돌 계열은 모기지보험이 있어도 빼고, 보금자리론은 안 뺀다 — 어느 대출에서 뺐는지까지 말한다
+    cut = [x["label"] for x in loans if x["limits"] and x["id"] != "bogeumjari"
+           and _secured(book, home, terms.insured and x["id"] == "bank") > home.deposit]
+    if cut:
+        out.append(f"{'·'.join(cut)}은 방 하나 몫의 보증금을 담보에서 뺐다")
     out.append("은행이 스스로 더 낮게 두는 한도는 세지 않았다")
     if buyer.homeless and buyer.first_home is None:
-        out.append("생애최초가 아닌 것으로 셌다")
+        out.append("생애최초가 아닌 것으로 셌다. 생애최초면 대출 한도와 취득세 감면이 늘 수 있다")
     if buyer.one_home_after:
-        # 소득 기준을 바꾸는 것들 — 빠뜨리면 되는 대출을 '소득이 넘는다' 고 듣고 만다
+        # 정책대출의 소득·집값 기준과 한도를 바꾸는 것들 — 빠뜨리면 되는 대출을 '소득이 넘는다' 고 듣고 만다
         unsaid = [text for hit, text in (
             (not buyer.newlywed and buyer.married is not False, "신혼(혼인 7년 안)이 아닌 것"),
-            (not buyer.kids, "아이가 없는 것"), (buyer.newborn and not buyer.dual_income, "외벌이인 것")) if hit]
+            (not buyer.kids, "아이가 없는 것"), (buyer.kids == 1 and not said.children, "아이가 하나인 것"),
+            (buyer.newborn and buyer.homeless and buyer.married is not False and not buyer.dual_income, "외벌이인 것"),
+        ) if hit]
         if unsaid:
-            out.append(f"{'·'.join(unsaid)}으로 셌다. 다르면 정책대출의 소득 기준이 올라간다")
+            out.append(f"{'·'.join(unsaid)}으로 셌다. 다르면 정책대출의 소득·집값 기준과 한도가 올라갈 수 있다")
     if buyer.credit:
         out.append("정책대출은 신용대출의 이자를 실제 금리가 아니라 평균 가계대출금리에 1%p 를 더해 센다. 여기서는 준 금리로 "
                    "셌으니, 그보다 낮은 금리면 한도가 더 작다")
     if buyer.other_debt:
         out.append("정책대출은 다른 빚의 이자만 세는데 여기서는 한 해 원리금을 통째로 뺐다. 한도가 더 클 수 있다")
-    if not (buyer.credit or buyer.other_debt):
-        out.append("다른 빚이 없는 것으로 셌다" + ("(지금 집의 주담대도 빚이다)" if buyer.homes else ""))
+    else:
+        out.append(("신용대출 말고 다른 빚은 없는" if buyer.credit else "다른 빚이 없는") + " 것으로 셌다"
+                   + ("(지금 집의 주담대도 빚이다)" if buyer.homes else ""))
     if buyer.income is not None:
         r = book("dsr.income_average")
         out.append(f"소득은 준 값 그대로 썼다. 최근 {r['years']}년 소득이 {r['over']}% 넘게 차이 나면 은행은 평균으로 본다")
@@ -903,12 +980,12 @@ def _with_child(buyer: Buyer, book: Book) -> Buyer:
 def plan(home: Home, buyer: Buyer, terms: Terms, on: str, bond_discount: float | None = None) -> dict:
     """대출 넷을 나란히. 서로 합치지 않는다 — 정책대출과 은행 대출을 한 집에 함께 받을 수 있는지는 확인하지 못했다."""
     book = Book(on)
-    buyer = _with_child(buyer, book)
+    said, buyer = buyer, _with_child(buyer, book)
     loans = [bank_loan(home, buyer, terms, book)]
     for fn, pid, label in ((didimdol, "didimdol", "디딤돌대출"), (newborn, "newborn", "신생아 특례 디딤돌대출"),
                            (bogeumjari, "bogeumjari", "보금자리론")):
         try:
-            loans.append(fn(home, buyer, book, terms.years))
+            loans.append(_either_first(fn, home, buyer, book, terms.years))
         except RuleGap as gap:
             # 정책대출 하나의 규칙이 끝났다고 은행 대출 계산까지 멈추지는 않는다. 은행 쪽 규칙이 없으면 위에서 멈춘다.
             loans.append(_blank(pid, label, state="unknown", max=None, monthly=None,
@@ -923,7 +1000,8 @@ def plan(home: Home, buyer: Buyer, terms: Terms, on: str, bond_discount: float |
     usable = {x["id"] for x in loans if x["state"] != "no" and (x["max"] or x["upside"])}
     cash = costs(home, buyer, 0, book, bond_discount)
     return {
-        "on": on, "grade": "산수", "home": {"sgg": home.sgg, "sgg_name": DISTRICTS[home.sgg], "price": home.price},
+        "on": on, "grade": "산수", "home": {"sgg": home.sgg, "sgg_name": DISTRICTS[home.sgg], "price": home.price,
+                                              "appraisal": home.appraisal},
         "regulated": regulated(book, home.sgg), "permit": permit(book, home.sgg),
         "loans": loans,
         # 대출 없이 살 때 드는 돈 — 필요한 내 돈의 위쪽 끝
@@ -931,5 +1009,5 @@ def plan(home: Home, buyer: Buyer, terms: Terms, on: str, bond_discount: float |
         # 필요한 내 돈에 안 들어 있는, 나중에 돌려줄 돈
         "deposit_due": {"amount": home.deposit, "months": home.lease_months} if home.deposit else None,
         "costs": cash, "notices": notices(home, buyer, usable, book),
-        "assumed": _assumed(home, buyer, terms, book), "rules": book.used(), "checked": policy_rules.CHECKED,
+        "assumed": _assumed(home, buyer, said, terms, loans, book), "rules": book.used(), "checked": policy_rules.CHECKED,
     }

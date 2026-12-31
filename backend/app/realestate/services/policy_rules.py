@@ -401,7 +401,8 @@ def versions(rule_id: str) -> list[Rule]:
 
 def get(rule_id: str, on: str) -> Rule:
     """`on`(YYYY-MM-DD) 에 유효한 규칙. 없으면 `RuleGap`."""
-    dt.date.fromisoformat(on)
+    if dt.date.fromisoformat(on).isoformat() != on:  # '20261231' 도 받는데, 문자열로 견주면 어느 날보다도 앞이거나 뒤다
+        raise ValueError(f"날짜는 YYYY-MM-DD 로 적습니다: {on}")
     live = [r for r in versions(rule_id)
             if r.since <= on and (r.until is None or on <= _add(r.until, r.grace))]
     if not live:

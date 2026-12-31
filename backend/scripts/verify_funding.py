@@ -12,7 +12,7 @@
 3. **손으로 푼 예** — 규칙에서 종이로 계산한 값. 식을 옆에 적는다.
 4. **다른 길로 센 값** — 월 상환액은 다달이 이자를 붙이고 갚아 나가 만기에 0 이 되는지로, 최대 대출은
    만원 더 빌리면 규제에 걸리는지로 센다. 닫힌 식을 두 번 쓰면 같은 실수를 두 번 한다. 규제지역·LTV·스트레스는
-   이 파일에 **따로 적은 표**로 본다 — 계산이 낸 LTV 를 받아 쓰던 때는 규제지역 셋을 빠뜨려도 통과했다.
+   이 파일에 **따로 적은 표**로 본다 — 계산이 낸 LTV 를 받아 쓰던 때는 규제지역 몇 곳을 빠뜨려도 통과했다.
 5. **은행 대출에 DTI 를 안 재는 까닭** — DSR 을 지킨 대출이 DTI 도 지키는지 수천 가지로 본다.
 6. **모르는 날과 알림** — 규칙이 끝난 뒤를 물으면 모른다고 하는가, 끝나기 전에 검진이 알리는가.
 7. **화면과** — 집 구하기 탭의 생애최초 숫자(`guide/firstHome.js`)와 같은가.
@@ -118,7 +118,7 @@ def table_faults(rules: tuple[Rule, ...], sources: dict, pending: tuple) -> list
 OPEN_END = {"didimdol.rate", "newlywed.rate", "newborn.rate"}
 
 
-# 기금 상품 안내 페이지가 적은 '최저~최고' — 칸 하나하나는 은행 공시에서 왔다
+# 기금 상품 안내 페이지가 적은 '최저~최고'. 신혼 생애최초 표의 칸은 은행 공시에서, 나머지 둘은 마이홈포털에서 왔다
 RATE_ENDS = {"didimdol.rate": (2.85, 4.15), "newlywed.rate": (2.55, 3.85), "newborn.rate": (1.80, 4.50)}
 
 
@@ -236,17 +236,33 @@ CASES: dict[str, tuple[Callable[[], object], object]] = {
             {"householder": False}, {"householder": False, "householder_spouse": True},
             {"householder": True, "homes": 1, "dispose": True}, {})], [0.4, 0.6, 0.4, 0.4]),
     "소득이나 세대주를 모르면 40% 로 세고 60% 면 얼마인지 말한다": (
-        lambda: [(lambda x: [x["max"], [digits(t) for t in x["upside"]]])(loan(Home(SUJI, 80000, 84), Buyer(**b)))
+        lambda: [(lambda x: [x["max"], [digits(t) for t in x["upside"]]])(loan(Home(SUJI, 80000, 84), Buyer(first_home=False, **b)))
                  for b in ({}, {"householder": True}, {"income": 9000}, {"income": 9001})],
         [[27200, [[9000, 60, 4, 3200]]], [27200, [[9000, 60, 4, 3200]]], [27200, [[9000, 60, 4, 3200]]], [27200, []]]),
+    # 8억×70%−4,800만. 비규제는 생애최초도 70% 라 더 나올 것이 없고, 집이 있는 사람은 생애최초일 수 없다
+    "생애최초인지 모르면 아닌 것으로 세고, 생애최초면 얼마인지 말한다": (
+        lambda: [(lambda x: [x["max"], [digits(t) for t in x["upside"]]])(loan(Home(s, 80000, 84), Buyer(income=20000, **b)))
+                 for s, b in ((SUJI, {}), (SUJI, {"first_home": False}), (SUJI, {"homes": 1, "dispose": True}), (GWONSEON, {}))],
+        [[27200, [[70, 5, 1200]]], [27200, []], [27200, []], [51200, []]]),
+    # 8억×70%−3.5억. 40% 로는 0원이다
+    "생애최초면 나올 집을 '안 된다' 고 하지 않는다": (
+        lambda: [(lambda x: [x["state"], x["max"], x["need"], [digits(t) for t in x["upside"]]])(
+            loan(Home(SUJI, 80000, 84, deposit=35000, lease_months=3), Buyer(income=12000, **b)))
+            for b in ({}, {"first_home": True}, {"first_home": False}, {"homes": 1, "dispose": True})],
+        [["unknown", 0, ["생애최초인가"], [[70, 2, 1000]]], ["yes", 21000, [], []], ["no", 0, [], []], ["no", 0, [], []]]),
+    # 10억×70%−4.5억 = 2.5억(1억을 넘어 소득을 본다). 1.2억×70%−4,800만 = 3,600만(안 본다)
+    "생애최초라야 나올 집이면 소득은 그 대출이 1억원을 넘을 때만 묻는다": (
+        lambda: [(lambda x: [x["state"], x["need"], [digits(t)[1:] for t in x["upside"]]])(loan(h, Buyer(householder=False))) for h in (
+            Home(SUJI, 100000, 84, deposit=45000, lease_months=3), Home("41111", 12000, 25, deposit=1000, lease_months=2))],
+        [["unknown", ["연소득", "생애최초인가"], [[2, 5000]]], ["unknown", ["생애최초인가"], [[3600]]]]),
     "더 나올 수 있다는 금액은 그 소득으로 정말 나와야 한다 — 변동형이면 9,000만의 DSR 이 막는다": (
-        lambda: [[digits(t) for t in loan(Home(SUJI, 80000, 84), Buyer(), Terms(4.8, 30, "variable"))["upside"]],
+        lambda: [[digits(t) for t in loan(Home(SUJI, 80000, 84), Buyer(first_home=False), Terms(4.8, 30, "variable"))["upside"]],
                  loan(Home(SUJI, 80000, 84), Buyer(income=9000, householder=True), Terms(4.8, 30, "variable"))["max"]],
         [[[9000, 60, 4, 1674]], 41674]),
     # 8억×40% < 보증금 3.5억 < 8억×60%
     "40% 로는 0원이라도 60% 면 나올 집은 '확인 필요' 다": (
         lambda: [(lambda x: [x["state"], x["max"], x["need"], [digits(t)[3:] for t in x["upside"]]])(
-            loan(Home(SUJI, 80000, 84, deposit=35000, lease_months=3), Buyer(**b)))
+            loan(Home(SUJI, 80000, 84, deposit=35000, lease_months=3), Buyer(first_home=False, **b)))
             for b in ({}, {"income": 8000}, {"income": 8000, "householder": True}, {"income": 9001})],
         [["unknown", 0, ["연소득", "신청인이 세대주인가"], [[3000]]], ["unknown", 0, ["신청인이 세대주인가"], [[3000]]],
          ["yes", 13000, [], []], ["no", 0, [], []]]),
@@ -274,14 +290,18 @@ CASES: dict[str, tuple[Callable[[], object], object]] = {
         lambda: (lambda x: [x["state"], x["max"], "보증금" in x["why"][0], x["income_needed"], x["need"]])(
             loan(Home(GWONSEON, 80000, 84, deposit=60000, lease_months=3), Buyer())), ["no", 0, True, None, []]),
     "싼 집에서 0 을 만든 것이 방공제면 보증금 탓을 하지 않는다": (
-        lambda: "방 하나 몫" in loan(Home("41111", 12000, 25, deposit=1000, lease_months=2), Buyer(income=5000, householder=False))
-        ["why"][0], True),
+        lambda: "방 하나 몫" in loan(Home("41111", 12000, 25, deposit=1000, lease_months=2), Buyer(income=5000, householder=False,
+                                                                                               first_home=False))["why"][0], True),
     # 2억×70%−4,800만 = 9,200만. 빚 2,000만이 있으면 총대출이 1억을 넘는다: (9,200만·6%·30년의 한 해 661.9 + 300)÷40%
     "소득을 안 보는 1억원 이하 대출이면 소득을 묻지 않는다": (
         lambda: [(lambda x: [x["state"], x["need"], x["income_needed"]])(loan(Home(s, 20000, 45), Buyer(**b))) for s, b in (
             (GWONSEON, {}), (GWONSEON, {"other_debt": 2000, "other_annual": 300}))],
         [["yes", [], None], ["unknown", ["연소득"], 2405]]),
     "빚의 잔액 없이 갚는 돈만 주면 받지 않는다": (lambda: Buyer(other_annual=1500), ValueError),
+    # 파이썬은 이 꼴도 날짜로 읽는다. 문자열로 견주면 열 달 된 아이가 아직 안 태어난 아이가 된다
+    "낳은 날을 붙여 쓰면 받지 않는다": (lambda: Buyer(born="20260301"), ValueError),
+    "낳은 날을 주 번호로 쓰면 받지 않는다": (lambda: Buyer(born="2026-W09-7"), ValueError),
+    "계산하는 날을 붙여 쓰면 받지 않는다": (lambda: plan(OSAN5, Buyer(), Terms(4.8, 30, "fixed"), "20261231"), ValueError),
     "소득이 없고 다른 빚이 1억을 넘으면 '안 된다'": (
         lambda: (lambda x: [x["state"], x["max"], "소득" in x["why"][0]])(
             loan(Home(GWONSEON, 80000, 84), Buyer(income=0, credit=12000, credit_rate=5.0))), ["no", 0, True]),
@@ -298,13 +318,21 @@ CASES: dict[str, tuple[Callable[[], object], object]] = {
         lambda: [loan(Home(OSAN, 50000, 84, deposit=5000, lease_months=m), b, on="2026-12-31")["state"] for m, b in (
             (6, Buyer(income=30000)), (7, Buyer(income=30000)), (7, Buyer(income=30000, homes=1, dispose=True)))],
         ["yes", "unknown", "no"]),
-    # 처분 1주택: 지정이 살아 있으면 넉 달을 넘어 안 되고, 없으면 여섯 달까지 된다. 일곱 달은 어느 쪽이든 안 된다
+    # 처분 1주택: 지정이 살아 있으면 넉 달을 넘어 안 되고, 없으면 여섯 달까지 된다. 일곱 달은 어느 쪽이든 안 된다.
+    # 무주택의 일곱 달은 거꾸로다 — 지정이 **연장됐을 때만** 실거주를 미룰 길이 있다. 그 길도 끝났으면 안 된다
     "허가구역인지 모르는 날에는 세입자 있는 집을 '된다' 고 하지 않는다": (
         lambda: with_rules(ending("zone.permit.molit", "2026-12-31"), lambda: [
-            (lambda x: [x["state"], x["need"]])(loan(Home(SUJI, 80000, 84, deposit=10000, lease_months=m), b, on="2027-01-01"))
+            (lambda x: [x["state"], [t.split(" — ")[0] for t in x["need"]]])(
+                loan(Home(SUJI, 80000, 84, deposit=10000, lease_months=m), b, on="2027-01-01"))
             for m, b in ((4, Buyer(income=30000)), (5, Buyer(income=30000)), (5, Buyer(income=30000, homes=1, dispose=True)),
                          (7, Buyer(income=30000)), (7, Buyer(income=30000, homes=1, dispose=True)))]),
-        [["yes", []], *[["unknown", ["토지거래허가구역 지정이 연장됐는지"]]] * 3, ["no", []]]),
+        [["yes", []], *[["unknown", ["토지거래허가구역 지정이 연장됐는지"]]] * 2,
+         ["unknown", ["토지거래허가구역 지정이 연장됐고 실거주를 미룰 조건이 맞나"]], ["no", []]]),
+    "허가구역인지 모르고 미뤄 주는 규칙도 다 끝났으면 긴 임대차는 안 된다": (
+        lambda: with_rules(ending("zone.permit.molit", "2026-12-31"), lambda: with_rules(
+            ending("permit.lease_defer", "2026-12-31"), lambda: [
+                loan(Home(SUJI, 80000, 84, deposit=10000, lease_months=m), Buyer(income=30000), on="2027-01-01")["state"]
+                for m in (6, 7)])), ["unknown", "no"]),
     "전입을 미뤄 주던 것이 끝난 뒤에는 무주택도 안 된다": (
         lambda: with_rules(ending("loan.movein_defer", "2026-12-31"), lambda: loan(
             Home(OSAN, 50000, 84, deposit=5000, lease_months=7), Buyer(income=30000), on="2027-01-02")["state"]), "no"),
@@ -338,8 +366,23 @@ CASES: dict[str, tuple[Callable[[], object], object]] = {
             fund(income=5000, children=2))], [20000, 24000, 32000, 32000]),
     "디딤돌 소득 — 일반 6천 · 생애최초·2자녀 7천 · 신혼 8.5천": (
         lambda: [states("didimdol", *((OSAN5, fund(income=i + d, **k)) for d in (0, 1))) for i, k in (
-            (6000, {}), (7000, {"first_home": True}), (7000, {"children": 2}), (8500, {"newlywed": True}))],
+            (6000, {"first_home": False}), (7000, {"first_home": True}), (7000, {"children": 2}), (8500, {"newlywed": True}))],
         [["yes", "no"]] * 3 + [["yes", "unknown"]]),
+    "디딤돌 — 생애최초라야 되는 소득이면 묻고, 생애최초면 더 나오는 만큼을 말한다": (
+        lambda: [(lambda x: [x["state"], x["max"], [t for t in x["need"] if "생애최초" in t], [digits(t) for t in x["upside"]]])(
+            loan(OSAN5, fund(income=i, **k), which="didimdol")) for i, k in (
+            (6000, {}), (6001, {}), (7001, {}), (6001, {"homes": 1, "dispose": True}))],
+        [["yes", 20000, [], [[2, 4000]]], ["unknown", 24000, ["생애최초인가(아니면 안 된다)"], []], ["no", 0, [], []], ["no", 0, [], []]]),
+    "디딤돌은 세대주의 배우자를 세대주로 치지 않는다 — 세대주인지 다시 묻지도 않는다": (
+        lambda: [(lambda x: [x["state"], x["why"]])(loan(
+            OSAN5, fund(income=5000, householder=h, householder_spouse=True), which="didimdol")) for h in (None, False)],
+        [["no", ["세대주만 된다"]]] * 2),
+    # 3억×70%−2,500만 = 1억 8,500만. 단독세대의 한도는 1.5억. 84㎡ 나 28세면 미혼은 아예 안 되므로 결혼한 것으로 센다
+    "디딤돌 — 혼인 여부를 모르면 단독세대의 한도로 세고, 결혼했으면 얼마인지 말한다": (
+        lambda: [(lambda x: [x["state"], x["max"], x["need"], [digits(t) for t in x["upside"]]])(loan(
+            Home(OSAN, 30000, a), fund(income=5000, married=None, first_home=False, age=g), which="didimdol"))
+            for a, g in ((59, 35), (59, None), (84, 35), (59, 28))],
+        [*[["unknown", 15000, ["혼인 여부"], [[2, 1, 8500]]]] * 2, *[["unknown", 18500, ["혼인 여부"], []]] * 2]),
     "디딤돌 5억·85㎡까지, 신혼은 6억까지": (
         lambda: states("didimdol", *((Home(OSAN, p, a), fund(income=6000, newlywed=n)) for p, a, n in (
             (50000, 85, False), (50001, 84, False), (50000, 85.1, False), (60000, 84, True), (60001, 84, True)))),
@@ -433,14 +476,20 @@ CASES: dict[str, tuple[Callable[[], object], object]] = {
             Buyer(homes=1, dispose=True, income=7000))], [36000, 42000, 42000, 36000]),
     "보금자리론 — 소득을 몰라도 자격 상한이 7천만이면 70%, 신혼이면 60% 로 세고 70% 를 말한다": (
         lambda: [(lambda x: [x["ltv"], [digits(t) for t in x["upside"]]])(
-            loan(Home(SUJI, 50000, 84), b, which="bogeumjari")) for b in (Buyer(), Buyer(newlywed=True))],
+            loan(Home(SUJI, 50000, 84), b, which="bogeumjari")) for b in (
+                Buyer(first_home=False), Buyer(first_home=False, newlywed=True))],
         [[0.7, []], [0.6, [[7000, 70, 3, 5000]]]]),
     # 7,000×60%÷12 = 월 350만, 5.0% 10년. 자격이 되는 어떤 소득으로도 상품 한도 3.6억은 못 받는다
     "보금자리론 — 소득을 모르면 자격 상한 소득의 DTI 까지 잰다": (
         lambda: (lambda x: [x["max"], x["binding"], digits(x["limits"][2]["label"]), x["income_needed"]])(
             loan(Home(OSAN, 60000, 84), Buyer(), Terms(4.8, 10), "bogeumjari")), [32998, "dti", [7000], 7000]),
+    # 6억×60% 와 6억×70%. 규제지역 밖은 LTV 가 같아 상품 한도(3.6억 → 4.2억)만큼 는다
+    "보금자리론 — 생애최초인지 모르면 생애최초일 때를 말한다": (
+        lambda: [(lambda x: [x["max"], [digits(t) for t in x["upside"]]])(
+            loan(Home(s, 60000, 84), Buyer(income=8500, newlywed=True), which="bogeumjari")) for s in (SUJI, OSAN)],
+        [[36000, [[4, 2000]]], [36000, [[4, 2000]]]]),
     "보금자리론 — 더 나온다던 금액이 지금보다 적으면 말하지 않는다": (
-        lambda: loan(Home(DONGTAN, 55000, 84), Buyer(newlywed=True), Terms(4.8, 10), "bogeumjari")["upside"], []),
+        lambda: loan(Home(DONGTAN, 55000, 84), Buyer(first_home=False, newlywed=True), Terms(4.8, 10), "bogeumjari")["upside"], []),
     # 3.5억·5.2%·30년 월 192.19만 → ×12÷60% = 3,843.8. 규제지역 3억·5.4% 월 168.46만 → 60% 면 3,369.2 라 7천만 아래
     "보금자리론을 다 받는 데 필요한 연소득": (
         lambda: [loan(Home(s, 50000, 84), b, which="bogeumjari")["income_needed"] for s, b in (
@@ -453,10 +502,21 @@ CASES: dict[str, tuple[Callable[[], object], object]] = {
         lambda: [[loan(OSAN5, Buyer(income=i + d, **k), which="bogeumjari")["state"] for d in (0, 1)] for i, k in (
             (7000, {}), (9000, {"children": 1}), (9000, {"newborn": True}), (10000, {"children": 2}))], [["yes", "no"]] * 4),
     "보금자리론 신혼 — 합산 8.5천을 넘으면 한 사람 7천을 묻는다": (
-        # 합산 소득으로 DTI 를 재면 안 된다 — 그 사람의 소득을 아직 모른다
-        lambda: [(lambda x: [x["state"], [digits(t) for t in x["need"]], x["limits"][2]["amount"] is None])(
+        # 합산 소득으로 DTI 를 재면 안 된다 — 그 사람의 소득을 아직 모르므로 특례의 상한 소득으로 잰다
+        lambda: [(lambda x: [x["state"], [digits(t) for t in x["need"]], digits(x["limits"][2]["label"])])(
             loan(OSAN5, Buyer(newlywed=True, income=i), which="bogeumjari")) for i in (8500, 8501)],
-        [["yes", [], False], ["unknown", [[7000]], True]]),
+        [["yes", [], []], ["unknown", [[7000]], [7000]]]),
+    # 디딤돌 6,000×60%÷12 = 월 300만을 3.55%(생애최초 3.25%) 10년, 보금자리론 7,000×60%÷12 = 월 350만을 5.0% 10년.
+    # DTI 를 비워 두던 때는 누구도 못 받는 3억 2,000만·4억 2,000만원을 최대라고 했다
+    "신혼 한 사람 소득 특례 — 그 상한 소득으로 갚을 수 있는 만큼만": (
+        lambda: [[loan(Home(OSAN, 60000, 59), fund(newlywed=True, income=11000, first_home=f), Terms(4.8, 10), w)["max"]
+                  for w in ("didimdol", "bogeumjari")] for f in (False, True)], [[30266, 32998], [30700, 32998]]),
+    # 7,000×60% < 5,200. 빚이 배우자 것이면 디딤돌은 상품 한도 3.2억, 보금자리론은 5억×70%
+    "신혼 특례는 빚도 한 사람 것만 센다 — 부부 빚으로 0원이어도 '안 된다' 고 하지 않는다": (
+        lambda: [[(lambda x: [x["state"], x["max"], [digits(t) for t in x["upside"]]])(loan(OSAN5, fund(
+            newlywed=True, first_home=False, income=i, other_debt=26000, other_annual=5200), which=w))
+            for w in ("didimdol", "bogeumjari")] for i in (None, 11000, 8500)],
+        [*[[["unknown", 0, [[6000, 3, 2000]]], ["unknown", 0, [[7000, 3, 5000]]]]] * 2, [["no", 0, []]] * 2]),
     "보금자리론 한도 — 3.6억 · 2자녀 4억 · 생애최초 4.2억": (
         lambda: [loan(Home(OSAN, 60000, 84), Buyer(income=7000, **k), which="bogeumjari")["max"] for k in (
             {}, {"children": 2}, {"first_home": True}, {"first_home": True, "children": 2})], [36000, 40000, 42000, 42000]),
@@ -609,7 +669,32 @@ CASES: dict[str, tuple[Callable[[], object], object]] = {
             (Home(SUJI, 100000, 84, appraisal=100000), Buyer(homes=2, income=7000, other_debt=5000, other_annual=500), Terms(4.8)))],
         [[True, False, True, True, True, True, True, True, False, False, False, True, False],
          [False, True, False, False, False, False, False, False, True, True, False, False, True],
-         [False, False, True, True, True, False, False, False, False, False, True, False, True]]),
+         [False, False, True, True, False, False, False, False, False, False, True, False, True]]),
+    "가정 — 방 하나 몫을 어느 대출에서 뺐는지": (
+        lambda: [[t.split("은 방")[0] for t in plan(Home(GWONSEON, 50000, 84), fund(income=5000), t_, ON)["assumed"] if "방 하나" in t]
+                 for t_ in (Terms(4.8), Terms(4.8, insured=True))], [["은행 주택담보대출·디딤돌대출"], ["디딤돌대출"]]),
+    "가정 — 고정기간이 5년보다 짧으면 변동형과 같게 셌다고 말한다": (
+        lambda: [[any(w in t for t in plan(OSAN5, Buyer(), Terms(4.8, 30, k, y), ON)["assumed"])
+                  for w in ("변동형과 같게", "변동형이면")] for k, y in (("periodic", 3), ("mixed", 4), ("mixed", 5), ("variable", 5))],
+        [[True, False], [True, False], [False, True], [False, False]]),
+    "가정 — 낳은 날만 주면 아이를 하나로 셌다고 말한다": (
+        lambda: [any("아이가 하나인" in t for t in plan(OSAN5, Buyer(income=9000, **b), Terms(4.8), ON)["assumed"]) for b in (
+            {"born": "2026-03-01"}, {"newborn": True}, {"born": "2026-03-01", "children": 1}, {"born": "2026-03-01", "children": 2}, {})],
+        [True, True, False, False, False]),
+    "가정 — 맞벌이인지는 신생아 특례가 달라질 사람에게만 말한다": (
+        lambda: [any("외벌이" in t for t in plan(OSAN5, fund(newborn=True, income=9000, **b), Terms(4.8), ON)["assumed"]) for b in (
+            {}, {"dual_income": True}, {"homes": 1, "dispose": True}, {"married": False})], [True, False, False, False]),
+    "가정 — 신용대출만 적어도 다른 빚과 지금 집의 주담대를 안 셌다고 말한다": (
+        lambda: [[any(w in t for t in plan(OSAN5, Buyer(homes=1, dispose=True, **b), Terms(4.8), ON)["assumed"])
+                  for w in ("신용대출 말고", "지금 집의 주담대")] for b in (
+            {}, {"credit": 1000, "credit_rate": 5.0}, {"other_debt": 1000, "other_annual": 100})],
+        [[False, True], [True, True], [False, False]]),
+    "시세로 넘은 것을 집값이 넘었다고 하지 않는다": (
+        lambda: [[loan(Home(OSAN, p, 84, appraisal=v), fund(income=5000), which=w)["why"][0].split()[0] for w in ("didimdol", "bogeumjari")]
+                 for p, v in ((48000, 62000), (62000, 48000 + 14001), (62000, None))], [["시세가"] * 2, ["집값이"] * 2, ["집값이"] * 2]),
+    "8억~9억 알림도 무엇이 그 사이인지 말한다": (
+        lambda: [notes_of(Home(SUJI, p, 84, appraisal=v), Buyer(householder=True))["lowincome_gap"].split()[0]
+                 for p, v in ((95000, 85000), (70000, 85000), (85000, 85000), (85000, None))], ["시세가", "시세가", "집값이", "집값이"]),
     # ── 날짜
     "동탄은 2026-07-01 부터 규제지역": (
         lambda: [funding.regulated(funding.Book(d), DONGTAN) for d in ("2026-06-30", "2026-07-01")], [False, True]),
@@ -728,10 +813,12 @@ def want_state(home: Home, buyer: Buyer, terms: Terms, amount: int) -> str:
                 return "no"
             unsure = True
     if broken_by(1, home, buyer, terms):
-        # 한 푼도 못 빌리면 되는 것이 아니다. 다만 소득이나 세대주를 몰라서 40% 로 센 집이면 60% 일 때를 본다
-        maybe = dataclasses.replace(buyer, householder=buyer.householder is not False,
-                                    income=9000 if buyer.income is None else buyer.income)
-        return "no" if maybe == buyer or broken_by(1, home, maybe, terms) else "unknown"
+        # 한 푼도 못 빌리면 되는 것이 아니다. 다만 소득·세대주·생애최초를 몰라서 40% 로 센 집이면 60%·70% 일 때를 본다
+        maybe = [dataclasses.replace(buyer, householder=buyer.householder is not False,
+                                     income=9000 if buyer.income is None else buyer.income)]
+        if buyer.first_home is None and not buyer.homes:
+            maybe.append(dataclasses.replace(buyer, first_home=True))
+        return "unknown" if any(m != buyer and not broken_by(1, home, m, terms) for m in maybe) else "no"
     return "unknown" if unsure else "yes"
 
 
@@ -741,21 +828,33 @@ def claimed(text: str) -> int:
     return int(m.group(1) or 0) * 10000 + int((m.group(2) or "0").replace(",", ""))
 
 
+def _upside_faults(p: dict, home: Home, buyer: Buyer, terms: Terms) -> list[str]:
+    """'…면 얼마까지' 라고 한 말마다, 정말 그런 사람을 넣으면 그 금액이 나오나."""
+    out = []
+    for x in p["loans"]:
+        for text in x["upside"]:
+            known = ({"first_home": True} if text.startswith("생애최초면") else {"married": True} if text.startswith("결혼했으면")
+                     # 합산 소득이 어느 기준보다도 많고 빚이 없는 신혼 — 특례로만 되는 사람이다
+                     else {"income": 20000, "credit": 0, "credit_rate": None, "other_debt": 0, "other_annual": 0}
+                     if "배우자 것이면" in text
+                     else {"householder": True, "income": 9000 if buyer.income is None else buyer.income} if "무주택 세대주" in text
+                     else {"income": 7000})
+            got = loan(home, dataclasses.replace(buyer, **known), terms, x["id"])["max"]
+            if got != claimed(text) or got <= x["max"]:
+                out.append(f"더 나올 수 있다는 말 — {x['label']} 지금 {x['max']}만원, '{text}' 인데 넣어 보면 {got}만원")
+    return out
+
+
 def _unknown_income_faults(p: dict, home: Home, buyer: Buyer, terms: Terms) -> list[str]:
     """소득을 모를 때 한 말이, 소득을 알게 된 뒤에도 맞나 — 가능한 소득을 하나씩 넣어 본다."""
     out = []
-    bank, bog = p["loans"][0], p["loans"][3]
-    for x, known in ((bank, {"householder": buyer.householder is not False, "income": 9000}), (bog, {"income": 7000})):
-        if x["upside"]:
-            got = loan(home, dataclasses.replace(buyer, **known), terms, x["id"])["max"]
-            if got != claimed(x["upside"][0]):
-                out.append(f"더 나올 수 있다는 말 — {x['label']} {claimed(x['upside'][0])}만원이라는데 그 소득이면 {got}만원")
+    bog = p["loans"][3]
     for x in p["loans"][1:]:
         if x["state"] == "no":
             continue
         tried = [loan(home, dataclasses.replace(buyer, income=i), terms, x["id"])
                  for i in (2000, 4000, 6000, 7000, 8500, 9000, 10000, 13000, 15000, 17000, 20000)]
-        best = max((t["max"] for t in tried if t["state"] != "no" and t["limits"][2]["amount"] is not None), default=0)
+        best = max((t["max"] for t in tried if t["state"] != "no"), default=0)
         if best < x["max"] or best > x["max"] and not x["upside"]:
             out.append(f"소득을 모를 때 — {x['label']} 최대 {x['max']}만원이라는데 어떤 소득으로도 {best}만원이다")
     if bog["income_needed"]:
@@ -810,6 +909,7 @@ def forward_faults(n: int = 2500) -> list[str]:
         seen[want] += 1
         seen["zero"] += want == "no" and buyer.one_home_after
         seen["zero but"] += want == "unknown" and not x["max"]
+        out += [f"{t}: {who}" for t in _upside_faults(p, home, buyer, terms)]
         if buyer.income is None:
             out += [f"{t}: {who}" for t in _unknown_income_faults(p, home, buyer, terms)]
         if x["state"] != want:
@@ -862,11 +962,14 @@ def forward_faults(n: int = 2500) -> list[str]:
 
 def _dti_broken(y: dict, home: Home, buyer: Buyer) -> list[str]:
     """정책대출이 DTI 를 지키나 — 보금자리론만 규제지역에서 낮고, 생애최초와 실수요자는 거기서도 60% 다."""
-    ratio = 0.6
-    if y["id"] == "bogeumjari" and home.sgg in REGULATED and not (buyer.first_home and not home.deposit) \
+    ratio, income = 0.6, buyer.income
+    first = buyer.first_home or any("생애최초인가" in t for t in y["need"])
+    if y["id"] == "bogeumjari" and home.sgg in REGULATED and not (first and not home.deposit) \
             and not (buyer.homes == 0 and buyer.income <= 7000):
         ratio = 0.5
-    pay = buyer.income * ratio - buyer.credit * 0.055 - buyer.other_annual
+    if any("신청인 한 사람" in t for t in y["need"]):
+        income = 7000  # 금리를 말하는 것은 보금자리론뿐이라 디딤돌의 6,000만은 여기 안 온다
+    pay = income * ratio - buyer.credit * 0.055 - buyer.other_annual
     out = []
     if y["max"] and not payable(y["max"], pay, y["rate"], y["years"]):
         out.append(f"{y['max']}만원이 소득의 {ratio:.0%} 를 넘는다")
@@ -902,6 +1005,9 @@ def gap_faults() -> list[str]:
     # 끝나는 날을 못 박은 표에서. 스트레스 규칙 셋이 같은 날 끝나므로 하나씩 끝내 본다
     for rid in ("stress.metro", "stress.share", "zone.regulated", "cap.price", "acq.standard"):
         with_rules(ending(rid, "2026-12-31"), lambda: out.extend(_no_answer("2027-01-01")))
+    # 신용대출의 스트레스는 신용대출이 있는 사람에게만 걸린다
+    with_rules(ending("stress.credit", "2026-12-31"),
+               lambda: out.extend(_no_answer("2027-01-01", Buyer(income=9000, credit=12000, credit_rate=5.0))))
     out += _no_answer("2025-06-01")
     try:
         policy_rules.get("ltv.regulatd.homeless", ON)
@@ -913,9 +1019,9 @@ def gap_faults() -> list[str]:
     return out
 
 
-def _no_answer(day: str) -> list[str]:
+def _no_answer(day: str, buyer: Buyer = Buyer()) -> list[str]:
     try:
-        plan(Home(SUJI, 120000, 84), Buyer(), Terms(4.8), day)
+        plan(Home(SUJI, 120000, 84), buyer, Terms(4.8), day)
     except RuleGap:
         return []
     return [f"모르는 날 — {day} 의 규칙이 없는데 값을 낸다"]
