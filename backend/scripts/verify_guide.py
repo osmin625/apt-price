@@ -58,6 +58,9 @@ fails: list[str] = []
 
 # 정책으로 바뀌는 숫자의 꼴 — 퍼센트·억·만 원·원·배, 그리고 기한의 일 수. '두세 곳' 같은 말과 '3~5개' 같은 셈은 안 걸린다.
 NUMBER = re.compile(r"\d[\d,.]*\s*(%|퍼센트|억|만\s*원|천만|원|배|㎡|제곱미터)|\d+\s*(일|주|개월|달|년)\s*(안|이내|내|까지|전|이전|미만|이하)")
+# 생애최초 파일에서만 더 넓게 — 거기서는 나이·해 수·날짜도 정책의 선이다. '1세대' 의 세는 아니다. 트리에 쓰면 '3~9년' 같은
+# 선택지가 걸린다.
+FH_NUMBER = re.compile(NUMBER.pattern + r"|\d+\s*(세(?!대)|년|개월)|\d{4}-\d{2}-\d{2}")
 
 NODE_KEYS = {"id", "stage", "who", "by", "label", "one", "doc", "when", "tag", "ask", "guide", "checks", "docs", "links", "see", "post"}
 LABEL_MAX, ONE_MAX, BY_MAX, TAG_MAX = 16, 110, 12, 14
@@ -95,9 +98,10 @@ def first_home(src: str) -> tuple[list[str], list[str], str]:
         out.append(f"생애최초: 확인한 날 {checked} 가 기한 {until} 뒤다")
     if promulgated and re.search("개정안|의안", basis or ""):
         out.append("생애최초: 공포 번호를 채웠는데 근거(basis)가 아직 개정안이다 — 공포된 글과 다시 대조하고 basis·checked 를 고친다")
-    # 선은 FIRST_HOME 안에만. 화면 글자에 숫자를 박으면 법이 바뀔 때 거기만 남는다 — `${…}` 로 들어온 것은 센다.
-    body = re.sub(r"/\*.*?\*/|(?<!:)//[^\n]*|export const FIRST_HOME = \{.*?\n\}|\$\{[^}]*\}", "", src, flags=re.S)
-    if m := NUMBER.search(body):
+    # 선은 FIRST_HOME 안에만. 화면 글자에 숫자를 박으면 법이 바뀔 때 거기만 남는다. `${FH.x}` 로 들어온 것만 뺀다 — `${…}` 를
+    # 통째로 빼면 그 안의 조건식에 적은 글자까지 같이 빠진다.
+    body = re.sub(r"/\*.*?\*/|(?<!:)//[^\n]*|export const FIRST_HOME = \{.*?\n\}|\$\{FH\.[\w\[\]]+\}", "", src, flags=re.S)
+    if m := FH_NUMBER.search(body):
         out.append(f"생애최초: 정책 숫자 '{m.group(0)}' 가 FIRST_HOME 밖 글자에 있다")
     notes = [] if promulgated or promulgated is None else [
         "생애최초 판정의 선이 공포 전 원문(국회 의결안)으로 맞춘 것이다 — 관보·법제처에서 법률 번호를 확인하고 조문을 다시 "
@@ -493,6 +497,9 @@ def main() -> int:
     fh_broken("확인한 날 2999-01-01 가 기한", fh_with(after, checked="2999-01-01"))
     fh_broken("근거(basis)가 아직 개정안이다", fh_with(before, promulgated="법률 제1호"))
     fh_broken("정책 숫자 '500만 원' 가 FIRST_HOME 밖", after + "\nexport const X = '취득세에서 500만 원까지 뺀다'\n")
+    fh_broken("정책 숫자 '45세' 가 FIRST_HOME 밖", after + "\nexport const X = '45세 미만이면 더 뺀다'\n")
+    fh_broken("정책 숫자 '700만 원' 가 FIRST_HOME 밖", after + "\nexport const X = `${FH.promulgated ? '700만 원까지' : '덜'} 뺀다`\n")
+    check(not first_home(after + "\nexport const X = '1세대 1주택이면 덜 낸다'\n")[0], "'1세대' 는 나이로 읽지 않는다")
     old_line = re.sub(r"^(\s*)(from: '[^']*')", r"\1// from: '1999-01-01',\n\1\2", after, count=1, flags=re.M)
     check(first_home(old_line)[2] == first_home(after)[2], "주석으로 남긴 옛 줄의 값은 읽지 않는다")
     check(first_home(after)[:2] == ([], []) and first_home(before)[0] == [] and len(first_home(before)[1]) == 1,

@@ -120,9 +120,12 @@ function FirstHome({ fh, setFh, horizon }) {
     const o = q.options.find((x) => x.v === a[q.k])
     return o ? o.said || o.label : q.unset
   }).join(' · ')
-  // 기본값이 없는 물음(집값·나이)은 고를 때까지 접힌 채로도 보인다 — 집값은 판정을, 나이는 한도를 가른다. 이미 대상이
-  // 아니면 더 물어도 바뀌는 것이 없다.
-  const unset = v.state === 'no' ? [] : FH_QUESTIONS.filter((q) => q.unset && !a[q.k])
+  // 기본값이 없는 물음(집값·나이)은 접힌 채로도 보인다 — 집값은 판정을, 나이는 한도를 가른다. 이미 대상이 아니면 안 고른 것은
+  // 더 묻지 않는다. 고른 물음은 접었다 펴거나 칸을 다시 열 때까지 그 자리에 남긴다 — 바로 걷으면 다음 물음이 같은 자리로
+  // 올라와 연달아 누른 것이 그 답이 되고, 방금 누른 단추가 사라져 포커스가 body 로 떨어진다.
+  const unanswered = () => FH_QUESTIONS.filter((q) => q.unset && !a[q.k]).map((q) => q.k)
+  const [asked, setAsked] = useState(unanswered)
+  const folded = FH_QUESTIONS.filter((q) => asked.includes(q.k) && (a[q.k] || v.state !== 'no'))
   return (
     <div className="gd-fh">
       <div className="gd-fh-head">
@@ -135,13 +138,14 @@ function FirstHome({ fh, setFh, horizon }) {
       </div>
       <div className="gd-fh-said small">
         {said}
-        <button type="button" className="linklike" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <button type="button" className="linklike" aria-expanded={open}
+                onClick={() => { setOpen(!open); setAsked(unanswered()) }}>
           {open ? '접기' : '내 경우로 바꾸기'}
         </button>
       </div>
-      {(open || unset.length > 0) && (
+      {(open || folded.length > 0) && (
         <div className="gd-fh-qs">
-          {(open ? FH_QUESTIONS : unset).map((q) => (
+          {(open ? FH_QUESTIONS : folded).map((q) => (
             <div key={q.k} className="gd-my-row">
               <span className="gd-my-q">{q.q}</span>
               <div className="gd-chips">
