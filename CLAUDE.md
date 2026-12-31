@@ -117,11 +117,11 @@
 - `scripts/verify_charts.py` — 차트 탭 목록의 id·단기 매매 연결, 예시 그림의 선 길이·빈 값, 지표 12개가 파이썬으로 따로 쓴
   식과 같은지(단순 평균 ATR 은 걸리는지), 지그재그·카기가 실제로 꺾이는지
 - `scripts/verify_guide.py` — 집 구하기 탭의 세 트리(단계·칸 이름 길이·주체·갈래 칸 수·갈림 질문과 `when`·패널 내용·https·정적 탭·정책 숫자·옛 id·생애최초 조문), 틀리면 그 까닭으로 걸리는지. 링크는 `scripts/probe_guide_links.py` 를 손으로
-- `scripts/verify_reports.py` — 보고서 탭 목록의 묶음·지역·날짜·https 주소·이어 보기 탭, 묶음 안에서 미국이 먼저인지, '미란보고서' 처럼 붙여 써도 찾는지(틀린 목록을 넣으면 걸리는지까지). 링크가 사는지는 `scripts/probe_report_links.py` 를 손으로
+- `scripts/verify_reports.py` — 보고서 탭 목록의 묶음·지역·날짜·https 주소·이어 보기 탭, 묶음 안에서 미국이 먼저인지, '미란보고서' 처럼 붙여 써도 찾는지(틀린 목록을 넣으면 걸리는지까지). 주제별 종합의 줄·판 날짜, 종합의 숫자가 줄에 있는지, 화면과 검진의 낡음 판정이 같은지. 링크가 사는지는 `scripts/probe_report_links.py` 를 손으로
 - `scripts/verify_valuation.py` — 장기 지수 평가가 뒤 달·발표 시차 안의 값을 흔들어도 그대로인지, 관계가 없을 때 범위 밖이 5% 안팎인지(옛 범위 둘은 너무 자주 걸린다), CAPE 가 실러 열과 같은지
 - `scripts/verify_docs.py` — 문서 링크·앵커, 라우팅 표가 문서를 다 덮는지, docs 가 묶음 한 단계인지,
   코드 주석이 가리키는 `docs/…` 경로와 `'절 제목'` 이 아직 있는지
-- `scripts/cv_model.py` — 요인을 넣을지 말지를 표본 밖 오차로 정한다
+- `scripts/cv_model.py` — 요인을 넣을지 말지를 표본 밖 오차로 정한다. `scripts/cv_spatial.py` 는 같은 겹·가중으로 이웃 단지의 잔차를(좌표를 섞는 위약까지), `scripts/cv_catalyst.py` 는 호재·악재 후보를 수준·변화로 잰다
 - `scripts/cv_macro.py` — 거시 합산 모델(화면에서 걷음)의 합치는 법을 같은 백테스트 + DM 검정으로 견준다
 - `scripts/cv_reflect.py` — 반영 분해의 이론 시차 판과 같은 달 판을 나란히 견준다
 

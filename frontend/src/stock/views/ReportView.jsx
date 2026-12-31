@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import ChartLink from '../../shared/ChartLink'
 import Hint from '../../shared/Hint'
 import Modal from '../../shared/Modal'
+import ReportDigest from '../components/ReportDigest'
 import { GROUPS, ITEMS, REGIONS, linkLabel, search } from '../reports/catalog.js'
 import { useSym } from '../pick'
 
@@ -12,12 +13,14 @@ import { useSym } from '../pick'
  * 꼴은 차트 탭(ChartView)을 따랐다 — 묶음마다 카드, 그 안에 보고서마다 작은 카드, 이름으로 찾는 칸, 누르면 창.
  * 원문 링크는 작은 카드에도 둔다 — 이 탭의 쓰임은 대부분 "그 보고서 어디 있더라" 라 창을 거치게 하면 한 번 더 누른다.
  *
- * 결론(성장률·목표치)은 적지 않는다 — 판마다 바뀌어 화면 문구가 그날에 멈춘다(catalog.js 머리 주석).
+ * 목록에는 결론(성장률·목표치)을 적지 않는다 — 판마다 바뀌어 화면 문구가 그날에 멈춘다(catalog.js 머리 주석).
+ * 결론은 맨 위 '주제별 종합'(ReportDigest)이 판 날짜와 함께 따로 든다(2026-12-30 요청). 목록이 그 아래인 것은
+ * 요청이 그랬다 — "단순 링크로 표현하는 건 하단에 남겨두고".
  */
 const NOTES = [
   '시장이 자주 인용하는 경제 전망·중앙은행·정책·운용사 보고서와 투자 고전의 공식 링크를 모았습니다. 카드를 누르면 무엇을 다루는지와 읽는 법이 나옵니다.',
   '정기 보고서는 시리즈 목록 페이지로 잇습니다 — 새 판이 나오면 그 자리에 올라옵니다. 목록이 따로 없는 곳만 판 하나로 잇고 단추에 몇 년 판인지 적었습니다.',
-  '보고서의 결론(성장률·목표치)은 판마다 바뀌어 여기 적지 않습니다. 원문에서 보세요.',
+  '보고서의 결론(성장률·목표치)은 판마다 바뀌어 목록에는 적지 않습니다. 지금 판의 내용은 위의 주제별 종합에 판 날짜와 함께 있습니다.',
   '몇몇 사이트는 무료 등록을 요구하거나 요약판만 무료입니다.',
 ]
 
@@ -59,6 +62,7 @@ export default function ReportView() {
 
   return (
     <>
+      <ReportDigest onPick={setPick} />
       <section className="card">
         <h2>
           보고서 — 경제·투자 보고서 모음

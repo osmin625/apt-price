@@ -97,6 +97,8 @@ backend/
     seed_demo.py            합성 데이터 — 참값을 심어 생성 (하드코딩 아님)
     validate_model.py       참값 복원 + 커버리지 검증
     cv_model.py             Stage 2 교차검증 — 요인을 넣을지 정하는 자
+    cv_spatial.py           이웃 단지의 잔차를 같은 자로 — 동네 몫 실험(모델에는 없다)
+    cv_catalyst.py          호재·악재 후보 표를 수준·변화로 — 같은 자(모델에는 없다)
     cv_macro.py             거시 합산 모델(화면에서 걷음) — 같은 백테스트 + DM 검정
     cv_reflect.py           반영 분해 — 이론 시차 판과 같은 달 판을 나란히
     verify_supply_cum.py    거시 '누적 공급'(월별) vs 공급 탭 누적 차이(연별) 대조
@@ -133,7 +135,7 @@ backend/
     verify_picks.py         종목 비교 — DCF 표·역 DCF·기준 판정의 '모름'·시장 몫 빼기·화면과 기법 목록 짝·미래 재무를 안 보는지
     verify_charts.py        차트 탭 — 목록 id·단기 매매 연결·그림 선 길이·지표 12개 = 파이썬 식·지그재그가 꺾이는지
     verify_guide.py         집 구하기 탭 — 세 트리(JSON)의 단계·칸·갈림 질문·패널 내용·정적 탭·정책 숫자·옛 id·생애최초 조문 · probe_guide_links.py 는 링크가 사는지(손으로)
-    verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기 · probe_report_links.py 는 링크가 사는지(손으로)
+    verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기·주제별 종합(줄·종합의 숫자·낡음 판정) · probe_report_links.py 는 링크가 사는지(손으로)
     verify_valuation.py     지수 평가가 미래(발표 시차 포함)를 안 보는지·범위가 5% 안팎인지·CAPE 가 실러 열과 같은지
     export_static.py        정적 사이트용 스냅샷
     build_sgg_shapes.py     행정동 경계 → 시군구 지도 경로(frontend/src/realestate/topics/sgg_shapes.json)
@@ -181,7 +183,9 @@ frontend/
   src/stock/charts/          차트 탭 — calc.js(지표 식)·sample.js(같은 합성 가격)·types·trend·volume.js(항목)·catalog.js(묶음·검색)
   src/stock/views/ChartView.jsx   차트 탭 화면 — 찾는 칸·묶음별 카드·설명 창(예시 그림)
   src/stock/reports/catalog.js    보고서 탭의 목록 — 묶음·지역·보고서(공식 주소·읽는 법)·검색
+  src/stock/reports/digest.js     보고서 탭의 주제별 종합 — 최신 판이 말하는 것·판 날짜·읽은 곳·낡음 판정(isStale)
   src/stock/views/ReportView.jsx  보고서 탭 화면 — 찾는 칸·묶음별 카드(원문 단추)·읽는 법 창
+  src/stock/components/ReportDigest.jsx  주제별 종합 카드 — 주제 단추·종합·보고서별 줄('새 판이 나왔을 수 있음')
   src/stock/pick.jsx        탭 위의 종목 고르기(주소 ?sym=) · 고른 종목의 재료를 한 번 받아 둔다
   src/stock/techniques/longStock.js   장기 기법을 고른 종목에 — 그림 스펙·계산 표·카드 한 줄, 해당 없음과 그 까닭
   src/stock/components/ValuationSection.jsx   장기 지수 평가 창의 '실제 지수에서' — 지금 값·역사 백분위·백분위 칸별 뒤 5·10년 수익
