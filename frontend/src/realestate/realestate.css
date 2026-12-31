@@ -557,41 +557,144 @@ p.cx-rental { margin-top: 10px; }
    '역까지 도보' 가 한 글자씩 세로로 쪼개졌다. */
 .mf-detail .coef td, .mf-detail .coef th { white-space: nowrap; }
 
-/* 집 구하기 — 묶음마다 카드 하나, 그 안에 결정 한 줄씩. 줄을 누르면 확인 질문·참고 자료가 펼쳐진다(realestate/views/GuideView.jsx).
+/* 집 구하기 — 거래 유형을 고르면 세 갈래의 결정 트리, 칸을 누르면 참고 패널(realestate/views/GuideView.jsx).
    이름은 `gd-` 로 시작한다 — `guide-*` 는 시군구 가격의 '읽는 법' 이 먼저 쓰고 있다(옛 체크리스트가 같은 이름을 썼다가
-   그쪽 상자 테두리가 씌워진 적이 있다). 자료 종류 배지와 판정 배지는 초록·빨강을 쓰지 않는다 — 초록·빨강은 오름·내림이다. */
-.gd-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: var(--fs-sm); }
-.gd-bar { flex: 0 0 160px; height: 6px; background: var(--border); }
+   그쪽 상자 테두리가 씌워진 적이 있다). `--pos`·`--neg` 를 쓰지 않는다 — 오름·내림의 색이다(강조색은 다크에서 빨강이다).
+   모양은 다른 탭과 같다 — 모서리 없이 선, 카드 바탕, 강조색 하나. 처음에는 이 탭만 둥근 모서리에 회색 판(토스 느낌)
+   이었는데 다른 탭과 따로 놀아 걷었고, 글 목록 대신 노선도로 그린다(docs/screens/ui-log.md). */
+.gd-wrap {
+  /* 사이트 탭 줄(.lnb)이 위에 붙어 있다 — 그 아래에 붙여야 갈래 머리·패널 머리가 가려지지 않는다. 가이드 묶음은 탭이 하나라
+     탭 줄이 한 줄이다(재 보니 42.5px). 52px 로 두었을 때는 그 사이 틈으로 지나가는 칸 이름이 잘린 채 비쳤다.
+     묶음에 탭이 늘어 탭 줄이 두 줄이 되면 다시 잰다. */
+  --gd-top: 42px;
+}
+.gd-ask-deal { margin-bottom: 8px; font-size: var(--fs-xs); color: var(--text-secondary); }
+/* 거래 유형 — 공통 `.seg` 와 같은 모양(고른 것은 aria-pressed). */
+.gd-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.gd-seg button { border: 0; background: transparent; color: var(--text-secondary); padding: 7px 18px; font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.gd-seg button + button { border-left: 1px solid var(--border); }
+.gd-seg button:hover { color: var(--accent); }
+.gd-seg button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.gd-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.gd-progress b { color: var(--text-primary); }
+.gd-bar { flex: 0 0 140px; height: 3px; overflow: hidden; background: var(--border); }
 .gd-bar i { display: block; height: 100%; background: var(--accent); }
-.gd-my { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); }
-.gd-my-head { font-size: var(--fs-sm); font-weight: 600; margin-bottom: 6px; }
+/* 판 — 트리와(넓은 화면에서) 오른쪽 참고 패널. 둘 다 카드와 같은 상자다. 패널은 스크롤해도 따라온다. */
+.gd-wrap { display: flex; align-items: flex-start; gap: 16px; }
+.gd-board { flex: 1; min-width: 0; padding: 0 18px 18px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
+.gd-grid { display: grid; grid-template-columns: repeat(var(--gd-lanes, 3), minmax(0, 1fr)); gap: 0 20px; padding-left: 8px; }
+.gd-heads { position: sticky; top: var(--gd-top); z-index: 2; padding: 12px 0 8px; background: var(--surface-1); border-bottom: 1px solid var(--border); }
+.gd-hd { font-size: var(--fs-sm); font-weight: 600; }
+.gd-hd small, .gd-lanetabs small { margin-left: 4px; font-size: var(--fs-2xs); font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* 좁은 화면의 갈래 고르기 — 사이트 하위 탭과 같은 밑줄 탭. */
+.gd-lanetabs { position: sticky; top: var(--gd-top); z-index: 2; display: flex; background: var(--surface-1); border-bottom: 1px solid var(--border); }
+.gd-lanetabs button { flex: 1; padding: 10px 4px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--text-secondary);
+  font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.gd-lanetabs button.on { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--accent); }
+/* 노선도 — 갈래가 노선(왼쪽 세로선), 칸이 역(선 위의 동그라미), 갈림 질문이 마름모, 답하지 않은 가지가 점선 지선,
+   갈래가 만나는 날이 가로로 이은 환승역이다. 내 노선만 강조색이고 나머지는 회색 — 강조색이 '내가 가는 길' 을 뜻하게.
+   선은 칸마다 그리지 않고 열(.gd-col)과 단계 머리 칸(.gd-rail)의 왼쪽 테두리로 그린다 — 단계가 바뀌어도 이어진다. */
+.gd-col, .gd-rail { --gd-rail: var(--text-muted); --gd-in: 22px; position: relative; padding-left: var(--gd-in); border-left: 2px solid transparent; }
+.gd-col.is-me, .gd-rail.is-me { --gd-rail: var(--accent); }
+.gd-col.is-rail, .gd-rail.is-run { border-left-color: var(--gd-rail); }
+.gd-col { display: flex; flex-direction: column; min-height: 12px; padding-bottom: 6px; }
+/* 단계 머리 — 이름은 첫 갈래 칸에. */
+.gd-band { min-height: 44px; }
+.gd-rail { display: flex; align-items: center; padding-top: 14px; padding-bottom: 6px; }
+.gd-band-text { position: relative; z-index: 1; padding-right: 8px; background: var(--surface-1); font-size: var(--fs-xs); color: var(--text-muted); }
+.gd-band-text b { margin-right: 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-primary); }
+.gd-band.is-meet .gd-band-text, .gd-band.is-meet .gd-band-text b { color: var(--accent); }
+/* 환승역 — 달리는 노선마다 고리, 고리 사이를 강조색 가로선으로. 선은 다음 열의 노선까지(격자 틈 20px + 테두리 2px). */
+.gd-rail.is-stop::before { content: ''; position: absolute; left: -8px; top: calc(50% + 4px); width: 14px; height: 14px; margin-top: -7px; box-sizing: border-box;
+  border: 2px solid var(--accent); border-radius: 50%; background: var(--surface-1); z-index: 1; }
+.gd-rail.is-link::after { content: ''; position: absolute; left: 0; right: -22px; top: calc(50% + 4px); border-top: 2px solid var(--accent); }
+.gd-col.is-start { margin-top: 10px; }
+.gd-tag { padding: 4px 0 2px; font-size: var(--fs-2xs); color: var(--accent); }
+/* 지선 — 본선의 한 지점에서 가로로 나와, 같은 물음의 가지 수만큼 나란히 점선으로 내려간다. 가로선은 마지막 가지의
+   머리에서 끝난다(마지막 가지는 위 테두리를 그리지 않는다). */
+.gd-fork { position: relative; display: grid; grid-template-columns: repeat(var(--gd-n, 3), minmax(0, 1fr)); margin: 8px 0 8px 12px; }
+.gd-fork::before { content: ''; position: absolute; left: -36px; top: 0; width: 36px; border-top: 2px dashed var(--accent); }
+/* 가지가 셋을 넘으면 다음 줄로 — 첫 열의 세로선이 이어져 둘째 줄도 같은 지점에서 나온 것으로 보인다. */
+.gd-br { --gd-in: 16px; min-width: 0; display: flex; flex-direction: column; padding: 0 8px 8px var(--gd-in);
+  border-left: 2px dashed var(--accent); border-top: 2px dashed var(--accent); }
+.gd-br:last-child, .gd-br:nth-child(3n) { border-top-color: transparent; }
+/* 갈림 질문의 가지 — 머리가 선택지다. 고른 가지는 실선, 고르지 않은 가지는 흐리게(지우지 않는다 — 답을 바꿀 수 있게). */
+/* 갈림 질문의 가지는 늘 한 줄이다 — 줄을 바꾸면 둘째 줄이 다른 지점에서 나온 것으로 읽힌다(선택지는 넷까지, verify_guide). */
+.gd-fork.is-few { display: flex; }
+.gd-fork.is-few > .gd-br { flex: 1 1 0; border-top-color: var(--accent); }
+.gd-fork.is-few > .gd-br:last-child { border-top-color: transparent; }
+.gd-br .gd-fork { margin-left: 0; }
+.gd-br .gd-fork::before { left: calc(-1 * var(--gd-in) - 2px); width: calc(var(--gd-in) + 2px); }
+.gd-br .gd-br { --gd-in: 10px; padding-right: 2px; }
+/* 고른 뒤 — 가지 하나가 실선 줄기로 남는다. 선택지 이름은 줄기 머리에 한 줄로, 내용은 그 아래로. 갈림을 거듭해도 깊이마다
+   16px 만 들여 쓴다: 가지를 나란히 둔 채 들어가면 옆 가지 폭만큼 밀려 휴대폰에서 이름이 '그…' 로 잘렸다. */
+.gd-fork.is-picked { display: block; margin-left: -8px; }
+.gd-fork.is-picked::before { left: -16px; width: 16px; border-top-style: solid; }
+.gd-br .gd-fork.is-picked { margin-left: 0; }
+.gd-fork.is-picked > .gd-br { --gd-in: 14px; padding-right: 0; border-left-style: solid; border-top-color: transparent; }
+.gd-picks { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.gd-opt.on { color: var(--accent); font-weight: 600; }
+.gd-opt.off { color: var(--text-muted); }
+/* 고른 뒤의 한 줄에서는 이름을 꺾지 않고(줄을 넘긴다), 나란한 가지에서는 낱말에서 꺾는다 — 안 꺾으면 옆 가지를 덮는다. */
+.gd-picks .gd-opt { white-space: nowrap; }
+.gd-br > .gd-opt { word-break: keep-all; }
+.gd-opt { align-self: flex-start; padding: 5px 0 3px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: var(--fs-sm);
+  text-align: left; cursor: pointer; }
+.gd-opt:hover { color: var(--accent); }
+.gd-n { display: flex; align-items: center; scroll-margin-top: 96px; }
+.gd-n.is-sel .gd-n-label, .gd-ask.is-sel .gd-ask-label { color: var(--accent); font-weight: 600; }
+.gd-n.is-dim { opacity: 0.35; }
+/* 역 — 체크박스를 지우고 선 한가운데에 동그라미로 그린다(선 2px 의 가운데가 내용 시작에서 왼쪽 23px). 한 것은 채운다. */
+.gd-ck { flex: none; appearance: none; -webkit-appearance: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0 17px 0 calc(-1 * var(--gd-in) - 7px);
+  border: 2px solid var(--gd-rail); border-radius: 50%; background: var(--surface-1); cursor: pointer; }
+.gd-ck:hover { border-color: var(--accent); }
+.gd-ck:checked { background: var(--gd-rail); }
+.gd-br .gd-ck { border-color: var(--accent); }
+.gd-br .gd-ck:checked { background: var(--accent); }
+.gd-ck:focus-visible, .gd-n-open:focus-visible, .gd-opt:focus-visible, .gd-ask-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gd-n-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gd-n-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gd-n-label { font-size: var(--fs-sm); line-height: 1.35; word-break: keep-all; }
+.gd-n.is-done .gd-n-label { color: var(--text-muted); }
+.gd-n-by { font-size: var(--fs-2xs); color: var(--text-muted); }
+.gd-pill { flex: none; padding: 0 5px; border: 1px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); }
+.gd-go { flex: none; color: var(--text-muted); font-size: var(--fs-sm); opacity: 0; }
+.gd-n-open:hover .gd-go, .gd-ask-q:hover .gd-go, .gd-n.is-sel .gd-go, .gd-ask.is-sel .gd-go { opacity: 1; }
+.gd-n-open:hover .gd-n-label, .gd-ask-q:hover { color: var(--accent); }
+/* 갈림 질문 — 선 위의 마름모. 선택지는 아래로 갈라지는 가지다(위 .gd-br). */
+.gd-ask { margin: 4px 0 8px; scroll-margin-top: 96px; }
+.gd-ask-q { display: flex; align-items: center; width: 100%; min-height: 30px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
+.gd-ask-label { flex: 1; }
+.gd-dia { flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0 17px 0 calc(-1 * var(--gd-in) - 7px); border: 2px solid var(--accent);
+  background: var(--surface-1); transform: rotate(45deg); }
+.gd-ask-multi { margin-top: 4px; font-size: var(--fs-2xs); color: var(--text-muted); }
+/* 참고 패널 — 넓은 화면에서는 오른쪽에 붙고, 좁으면 같은 내용이 창(shared/Modal)에 들어간다. */
+.gd-panel { flex: 0 0 360px; position: sticky; top: calc(var(--gd-top) + 12px); max-height: calc(100vh - var(--gd-top) - 24px); outline: none; overflow: auto; padding: 18px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
+.gd-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.gd-panel-head strong { font-size: var(--fs-md); line-height: 1.3; }
+.gd-p-who { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-xs); color: var(--text-muted); }
+.gd-p-one { margin: 8px 0 0; font-size: var(--fs-sm); line-height: 1.6; color: var(--text-secondary); }
+.gd-sec { margin: 16px 0 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
+.gd-guide { margin: 0; }
+.gd-guide > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--border);
+  font-size: var(--fs-sm); line-height: 1.45; }
+.gd-guide dt { font-weight: 600; }
+.gd-guide dd { margin: 0; color: var(--text-secondary); }
+.gd-checks { margin: 0; padding-left: 18px; font-size: var(--fs-sm); line-height: 1.55; }
+.gd-checks li { margin: 2px 0; }
+.gd-docs { margin: 0; padding: 0; list-style: none; }
+.gd-docs li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 6px 0; border-top: 1px solid var(--border); font-size: var(--fs-sm); }
+.gd-docs b { font-weight: 600; }
+.gd-docs span { font-size: var(--fs-xs); color: var(--text-muted); }
+.gd-cta { width: 100%; margin-top: 18px; padding: 8px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--on-accent);
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.gd-cta.is-done { background: none; color: var(--accent); }
 .gd-my-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 4px 0; }
 .gd-my-q { flex: 0 0 auto; min-width: 72px; padding-top: 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .gd-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.gd-range-wrap { flex: 1 1 260px; max-width: 420px; }
-.gd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
-.gd-search { flex: 1 1 240px; max-width: 420px; padding: 7px 10px; font: inherit; font-size: var(--fs-sm);
-  border: 1px solid var(--border); background: var(--page); color: inherit; }
-.gd-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.gd-jump .chip { text-decoration: none; }
-.gd-group { scroll-margin-top: 96px; }
-.gd-row { border-top: 1px solid var(--border); scroll-margin-top: 96px; }
-.gd-row:first-of-type { border-top: none; }
-.gd-row-head { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
-.gd-row-head input[type='checkbox'] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.gd-toggle { flex: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 0; border: 0; background: none;
-  color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.gd-title { font-size: var(--fs-md); }
-.gd-row.is-done .gd-title { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--border); }
-.gd-meta { margin-left: auto; flex: none; font-size: var(--fs-2xs); color: var(--text-muted); }
-.gd-caret { flex: none; width: 12px; color: var(--text-muted); }
-.gd-toggle:hover .gd-title { color: var(--accent); }
-.gd-body { padding: 0 0 12px 27px; }
-.gd-one { margin: 0 0 10px; font-size: var(--fs-sm); line-height: 1.55; color: var(--text-secondary); }
-.gd-sub { margin: 10px 0 4px; font-size: var(--fs-2xs); font-weight: 600; color: var(--text-muted); }
-.gd-checks { margin: 0; padding-left: 18px; font-size: var(--fs-sm); line-height: 1.55; }
-.gd-checks li { margin: 2px 0; }
-.gd-pending { font-size: var(--fs-2xs); color: var(--text-muted); margin-bottom: 4px; }
 .gd-links { list-style: none; margin: 0; padding: 0; }
 .gd-link { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border); }
 .gd-link .badge { flex: none; min-width: 34px; text-align: center; }
@@ -600,7 +703,7 @@ p.cx-rental { margin-top: 10px; }
 .gd-link .small { line-height: 1.45; margin-top: 1px; }
 .gd-post { font-size: var(--fs-sm); padding: 5px 12px; text-decoration: none; }
 .gd-see { margin-top: 10px; color: var(--text-secondary); }
-/* 생애최초 판정 — '사고팔 때 드는 돈' 안에 접어 둔 상자. 대상은 강조색, 아님·판정 전은 흐리게. */
+/* 생애최초 판정 — 매매 `cost` 칸의 패널 안에 접어 둔 상자. 대상은 강조색, 아님·판정 전은 흐리게. */
 .gd-fh { margin-top: 12px; padding: 8px 12px; border-left: 3px solid var(--accent); }
 .gd-fh-head { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 600; }
 .gd-verdict.is-yes { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -610,32 +713,6 @@ p.cx-rental { margin-top: 10px; }
 .gd-fh-qs { margin-top: 6px; }
 .gd-fh-lines { margin: 6px 0 0; padding-left: 18px; font-size: var(--fs-xs); line-height: 1.5; color: var(--text-secondary); }
 .gd-fh-lines li.is-warn { list-style: none; margin-left: -18px; padding-left: 8px; border-left: 2px solid var(--warning); }
-/* 살 기간 — 손잡이 둘의 범위 슬라이더. range 입력 둘을 겹치고 손잡이만 누를 수 있게 한다(GuideView Range). */
-.gd-range { position: relative; height: 34px; margin: 6px 4px 0; }
-.gd-range.is-unset { opacity: 0.55; }
-.gd-range-track { position: absolute; left: 0; right: 0; top: 8px; height: 4px; background: var(--border); }
-.gd-range-track i { position: absolute; top: 0; bottom: 0; background: var(--accent); }
-.gd-range input[type='range'] {
-  position: absolute; left: 0; top: 0; width: 100%; height: 20px; margin: 0;
-  background: none; pointer-events: none; -webkit-appearance: none; appearance: none;
-}
-.gd-range input[type='range']::-webkit-slider-runnable-track { background: none; }
-.gd-range input[type='range']::-moz-range-track { background: none; }
-.gd-range input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; pointer-events: auto; cursor: pointer;
-  width: 16px; height: 16px; border-radius: 50%; background: var(--surface-1); border: 2px solid var(--accent);
-}
-.gd-range input[type='range']::-moz-range-thumb {
-  pointer-events: auto; cursor: pointer;
-  width: 12px; height: 12px; border-radius: 50%; background: var(--surface-1); border: 2px solid var(--accent);
-}
-.gd-range input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
-.gd-range-ticks { position: absolute; left: 0; right: 0; top: 20px; font-size: var(--fs-3xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.gd-range-ticks span { position: absolute; transform: translateX(-50%); }
-.gd-range-read { font-size: var(--fs-xs); color: var(--text-secondary); }
-.gd-range-read b { color: var(--text-primary); }
-.gd-range-read .linklike { margin-left: 8px; }
-@media (max-width: 640px) {
-  .gd-meta { display: none; }
-  .gd-body { padding-left: 0; }
+@media (max-width: 720px) {
+  .gd-board { padding: 0 12px 12px; }
 }
