@@ -33,6 +33,7 @@
 | [docs/analysis/macro-model.md](docs/analysis/macro-model.md) | 요인을 합친 모델 — 반영 분해(방향 고정)와 걷은 예측 기록 | 반영 분해를 바꾸거나 예측을 다시 세우려 할 때 |
 | [docs/analysis/tenure.md](docs/analysis/tenure.md) | 같은 집의 매매·전세·월세 월 비용과 금리에 따른 수요 이동 (매매·전세·월세 탭) | 그 탭의 계산·그림을 바꿀 때 |
 | [docs/analysis/funding.md](docs/analysis/funding.md) | 최대 대출·필요한 내 돈·월 상환액을 세는 법과 대출·세금 규칙표 (화면은 아직 없다) | 규제가 바뀌었을 때, 자금 조달 계산을 바꿀 때 |
+| [docs/analysis/precedents.md](docs/analysis/precedents.md) | 규제지역으로 묶일 때마다 거래량·가격이 안 묶인 구와 얼마나 벌어졌나, 이력표 (화면은 아직 없다) | 지정·해제가 생겼을 때, 전례를 쓰거나 고칠 때 |
 | [docs/stock/indices.md](docs/stock/indices.md) | 주식 지수 구간 예측 — 출처·후보·평가 장치 (지수 분석 탭 아래 접힌 카드) | 주식 출처·예측 후보·평가를 건드릴 때 |
 | [docs/stock/effects.md](docs/stock/effects.md) | 경제지표가 지수에 미친 영향 — 지표·짝·발표 시차·범위를 재는 법 (지수 분석 탭 맨 위) | 지표를 더하거나 영향을 재는 법을 바꿀 때 |
 | [docs/stock/picks.md](docs/stock/picks.md) | 종목 비교 — 고른 종목의 시장 몫을 뺀 수익률과 지표, 장기 기법을 실제 재무에 돌린 계열, 실적 발표 기준, 종목 주가·EDGAR 재무 출처 | 종목을 더하거나 종목에 돌리는 기법을 바꿀 때 |
