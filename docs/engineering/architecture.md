@@ -6,6 +6,7 @@
 
 ```
 .github/workflows/check.yml CI — checkup --no-db + 프론트 빌드 (머지 관문의 한쪽)
+.github/workflows/site.yml  하루 두 번 probe_site.py — 공개 사이트가 묵었으면 실패 메일
 .claude/settings.json       머지 관문 훅 등록 — 모든 셸 명령 앞에서 merge_gate.py
 .claude/skills/             되풀이하는 절차(순서·끝난 기준만)
 backend/

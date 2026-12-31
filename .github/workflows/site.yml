@@ -1,0 +1,41 @@
+# 공개 사이트가 묵었는지 하루 두 번 본다 — 배포하는 노트북 밖에서.
+#
+# 배포는 노트북의 예약 작업이 하고 성공·미룸도 그 노트북의 로그에만 적힌다. 꺼져 있거나
+# 배터리면 로그도 없다. 까닭과 한도는 backend/scripts/probe_site.py 머리에 있다.
+#
+# 두 번인 이유: 한 번이면 놓친다. 2026-11-11 ~ 12-31 의 배포 기록으로 되짚으니 아침만 보면
+# Pages 배포 실패(11-16)를, 저녁만 보면 밀린 main(12-31)을 놓쳤다. 두 번이면 셋(위 둘과
+# 12-07 부터의 공백)을 다 잡고, 멀쩡한 날에는 한 번도 안 울렸다.
+#
+# 실패하면 GitHub 이 이 파일의 일정을 마지막으로 고친 사람에게 메일을 보낸다(알림 설정에서
+# Actions 를 껐으면 안 온다). 저장소가 60일 동안 조용하면 GitHub 이 예약을 끈다.
+name: site
+
+on:
+  schedule:
+    - cron: "17 0,12 * * *" # 한국 시각 09:17 · 21:17. 정각은 밀리기 쉬워 비켰다
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # ref 를 안 주면 실패한 실행을 다시 돌릴 때 origin/main 이 처음 실행의 커밋으로 되돌려져,
+          # 그 뒤에 배포된 멀쩡한 소스를 'main 에 없다' 고 한다(checkout v4 소스에서 확인).
+          ref: main
+          fetch-depth: 0 # main 에 쌓인 시각을 세려면 이력이 있어야 한다
+          filter: blob:none # 커밋만 받는다 — gh-pages 의 스냅샷은 필요 없다
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: probe_site
+        working-directory: backend
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m scripts.probe_site
