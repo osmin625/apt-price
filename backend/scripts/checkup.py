@@ -2,7 +2,7 @@
 
 사용법:
     python -m scripts.checkup              # 전부
-    python -m scripts.checkup --fast       # 느린 검사(적합·전수 대조)는 건너뛴다
+    python -m scripts.checkup --fast       # 느린 검사(적합·전수 대조)는 건너뛰고 끝에 이름을 찍는다
     python -m scripts.checkup --only 신선도
     python -m scripts.checkup --no-db      # DB 없이 되는 것만(CI). NEEDS_DB 선언으로 거른다
 
@@ -151,6 +151,8 @@ JUNK_SKIP = (".git", ".venv", "node_modules", "__pycache__", "dist", "build")
 class Report:
     def __init__(self) -> None:
         self.rows: list[tuple[str, str, str]] = []
+        self.skipped: list[str] = []  # 아예 안 돌린 검사
+        self.partial: list[str] = []  # 돌았지만 안에서 일부를 건너뛴 검사
 
     def add(self, level: str, section: str, msg: str) -> None:
         self.rows.append((level, section, msg))
@@ -163,6 +165,26 @@ class Report:
     def notes(self) -> int:
         return sum(1 for lv, _, _ in self.rows if lv == "!")
 
+    def closing(self) -> str:
+        """마지막 한 줄. **안 돌린 것이 있으면 이름을 같이 말한다.**
+
+        예전에는 `--fast` 가 싱크 검사를 빼고도 '이상 없음' 으로 끝났다. 긴 출력에서는 마지막
+        몇 줄만 읽으므로 위쪽의 '건너뜀' 은 안 보이고, 그 '이상 없음' 을 믿고 푸시한 PR 넷
+        (#112·#115·#116·#121)이 CI 의 verify_sync 에서 실패했다. #112 때는 까닭을 '새 파일이
+        아직 git 에 없어서' 로 잘못 짚어 같은 일이 되풀이됐다.
+
+        `--only` 로 고른 절 밖의 것은 말하지 않는다 — 부른 사람이 직접 골랐다.
+        """
+        left = [f"{what} {len(names)}개: {', '.join(names)}"
+                for what, names in (("안 돌린 검사", self.skipped), ("일부만 돈 검사", self.partial))
+                if names]
+        if self.failed:
+            head = f"고쳐야 할 것 {self.failed}건" + (f" · 살펴볼 것 {self.notes}건" if self.notes else "")
+        else:
+            head = ("돌린 것은 이상 없음" if left else "이상 없음") + (
+                f" (살펴볼 것 {self.notes}건)" if self.notes else "")
+        return " · ".join([head, *left])
+
 
 # ──────────────────────────────────────────────────────────
 # 1) 정합성 — 기존 검증 스크립트를 전부 돌린다
@@ -172,6 +194,7 @@ class Report:
 # 느림의 근거는 2026-10-18 에 잰 값이다: 적합을 돌리는 것(sync·payloads·absorb 110초),
 # DB 전수 대조(name_match 240초), 저장소를 깨뜨려 보며 sync 를 스무 번 남짓 도는 것
 # (sync_guard 125초). 나머지는 몇 초다.
+# 느린 검사라도 가벼운 판이 있으면 `--fast` 에서 빼지 않는다(`FAST_ARGS`).
 SUITE_META = {
     "verify_docs": ("문서 링크·앵커·라우팅 표", False),
     "verify_guard": ("실패 감지가 걸리는지", False),
@@ -186,6 +209,17 @@ SUITE_META = {
     "verify_reflect": ("반영 분해 — scipy nnls 와 같은 답", False),
     "verify_fit_orphan": ("부모가 죽으면 적합 워커도", False),
 }
+
+# 느리지만 `--fast` 에서도 가벼운 판으로 도는 검사 — {이름: (인자, 빠지는 것)}. 싱크 검사는
+# 느린 것이 적합을 돌리는 계약 절 하나뿐인데 통째로 빠져 있었다. 나머지는 31초다(2026-12-31) —
+# 이름·문서·CSS, 그리고 DB 가 있으면 새 단지의 좌표·도보경로·입지가 비었는지. 빠지는 것을 같이
+# 적는 이유: '일부' 라고만 하면 하필 계약 절이 빠진 것을 출력에서 알 길이 없다.
+FAST_ARGS: dict[str, tuple[list[str], str]] = {
+    "verify_sync": (["--no-model"], "백엔드↔프론트 응답 키 빠짐"),
+}
+
+# 통과한 검사의 출력에서 '안에서 건너뛴 절이 있다' 를 알아보는 말. 검사들이 이미 이렇게 찍는다.
+LEFT_OUT = re.compile(r"건너뜀|^\s*\[--\]", re.M)
 
 # 일부러 안 돌리는 검사. **이유를 적어야** 여기 넣는다(DEAD_OK 와 같은 생각).
 SUITE_SKIP: dict[str, str] = {}
@@ -222,29 +256,42 @@ def suites() -> list[tuple[str, str, bool]]:
     return out
 
 
+def suite_args(name: str, slow: bool, db: bool, fast: bool, no_db: bool) -> list[str] | None:
+    """이 검사를 돌릴 인자. **None 이면 안 돌린다.**"""
+    if no_db and db:
+        return None
+    if fast and slow:
+        return FAST_ARGS[name][0] if name in FAST_ARGS else None
+    return []
+
+
 def run_suites(rep: Report, fast: bool, no_db: bool = False) -> None:
     print("\n== 정합성 ==")
     env = {**os.environ, "FIT_IN_PROCESS": "1", "PYTHONIOENCODING": "utf-8"}
     if no_db:
         env["CHECK_NO_DB"] = "1"  # 검사 안에서 DB 를 읽는 절만 건너뛰게(verify_sync 등)
     for mod, what, slow in suites():
-        db = needs_db(mod.split(".")[-1])
+        name = mod.split(".")[-1]
+        db = needs_db(name)
         if db is None:
             print(f"  {what:<28} NEEDS_DB 선언 없음")
             rep.add("X", "정합성", f"{mod} 에 `NEEDS_DB = True|False` 가 없습니다 — "
                                    "DB 없이(CI) 돌 수 있는지 선언하세요")
             continue
-        if no_db and db:
-            print(f"  {what:<28} 건너뜀 (DB 필요)")
+        args = suite_args(name, slow, db, fast, no_db)
+        if args is None:
+            print(f"  {what:<28} 건너뜀 ({'DB 필요' if no_db and db else '--fast'})")
+            rep.skipped.append(name)
             continue
-        if fast and slow:
-            print(f"  {what:<28} 건너뜀 (--fast)")
-            continue
-        p = subprocess.run([PY, "-m", mod], cwd=BACKEND,
+        p = subprocess.run([PY, "-m", mod, *args], cwd=BACKEND,
                            capture_output=True, env=env)
         out = p.stdout.decode("utf-8", "replace")
+        # 가벼운 판으로 돌렸으면 출력이 뭐라 하든 일부다.
+        part = bool(args) or LEFT_OUT.search(out) is not None
+        if part:
+            rep.partial.append(f"{name}({FAST_ARGS[name][1]})" if args else name)
         if p.returncode == 0:
-            print(f"  {what:<28} 통과")
+            print(f"  {what:<28} 통과{' (일부)' if part else ''}")
             # 통과했어도 `[!]` 는 올린다. 알려진 결함처럼 '사람이 정할 것' 을
             # 스크립트가 말해도, 여기서 버리면 직접 돌려 본 사람만 안다.
             for t in (l for l in out.splitlines() if l.startswith("[!]")):
@@ -280,7 +327,7 @@ def check_fresh(rep: Report, today: dt.date) -> None:
     from sqlalchemy import func, select
 
     from app.core.db import SessionLocal
-    from app.realestate.models import BldRun, ComplexAmenity, KaptRun, RebStat, Trade
+    from app.realestate.models import BldRecap, BldRun, Complex, ComplexAmenity, KaptRun, RebStat, Trade
 
     with SessionLocal() as db:
         last_trade = db.scalar(select(func.max(Trade.deal_date)))
@@ -416,6 +463,54 @@ def check_fresh(rep: Report, today: dt.date) -> None:
         if runs < 2:
             print(f"      스냅샷이 {runs}개뿐이라 멸실은 아직 셀 수 없습니다 "
                   f"(두 번째부터 나옵니다)")
+
+    # 단지 대장(세대수의 출처). **날짜로 보지 않는다** — 대장의 세대수·대지면적은 사용승인 뒤로
+    # 안 바뀐다. 썩는 것은 범위다: 실거래 적재가 새 단지를 만들면 그 단지는 대장을 안 물은 채로
+    # 남고, 세대수가 빈 채 결측 표시자로 들어간다. 그래서 '안 물은 단지 수' 를 센다. 총괄표제부는
+    # 받았는데 동별 표제부가 비어 온 단지도 덜 물은 것이다 — 견줄 동이 없어 세대수를 안 쓴다.
+    # 테이블이 없는 옛 DB 에서는 조회가 실패한다 — 그때는 만들라고만 한다.
+    cmd = "python -m scripts.ingest_bld_recap"
+    try:
+        asked = db.scalar(select(func.count(BldRecap.id))) or 0
+        unasked = db.scalar(select(func.count(Complex.id)).where(
+            Complex.id.notin_(select(BldRecap.complex_id)))) or 0
+        half = db.scalar(select(func.count(BldRecap.id)).where(
+            BldRecap.kind == "recap", BldRecap.title_json.in_(("", "[]")))) or 0
+        none = db.scalar(select(func.count(BldRecap.id)).where(BldRecap.skip == "none")) or 0
+        odd = db.scalar(select(func.count(BldRecap.id)).where(BldRecap.skip == "odd")) or 0
+    except Exception:
+        asked = unasked = half = none = odd = None
+    if asked is None:
+        print(f"  {'단지 대장':<16} 테이블 없음")
+        rep.add("!", "신선도", f"단지 대장 테이블이 없습니다 — python -m scripts.migrate 뒤 {cmd}")
+    elif not asked:
+        print(f"  {'단지 대장':<16} 없음")
+        rep.add("!", "신선도", f"단지 대장이 아직 없습니다(세대수가 K-apt 단지만 있다) — {cmd}")
+    else:
+        # '물었나' 만 세면 물어 놓고 안 채운 것이 안 보인다. 채우기는 대조가 실패하면 통째로
+        # 건너뛰고(종료 코드 1), 그 뒤로 아무도 다시 안 돌리면 세대수는 빈 채로 남는다.
+        from scripts import ingest_bld_recap as ing
+        if (gone := ing.missing_columns(db)):
+            # 모델이 읽는 컬럼이라 적합도 순위도 안 된다. 그대로 두면 검진이 역추적만 남기고 죽어
+            # 다른 절까지 안 보인다(머지 관문은 실 DB 로 이 검진을 돌린다).
+            print(f"  {'단지 대장':<16} complexes 에 {'·'.join(gone)} 컬럼 없음")
+            rep.add("X", "신선도", f"complexes 에 {'·'.join(gone)} 컬럼이 없습니다 — python -m scripts.migrate 뒤 {cmd} --check")
+            return
+        add, drop, off = ing.pending(db)
+        print(f"  {'단지 대장':<16} {asked:,}곳 받음 · 안 물은 단지 {unasked:,}곳 · 동별 표제부가 빈 단지 {half:,}곳 · '0건' {none:,}곳 · 건너뛴 단지 {odd:,}곳"
+              f" · 채울 곳 {add:,} · 비울 곳 {drop:,} · 밀도가 어긋난 곳 {off:,}")
+        if unasked:
+            rep.add("!", "신선도", f"단지 대장을 안 물은 단지가 {unasked:,}곳입니다 — {cmd}")
+        if half:
+            rep.add("!", "신선도", f"총괄표제부만 있고 동별 표제부가 빈 단지가 {half:,}곳입니다(세대수를 안 쓴다) — {cmd}")
+        if odd:
+            rep.add("!", "신선도", f"응답의 앞뒤가 안 맞아 건너뛴 단지가 {odd:,}곳입니다 — {cmd}")
+        if add or drop:
+            rep.add("!", "신선도", f"대장으로 세대수를 채울 단지 {add:,}곳·도로 비울 단지 {drop:,}곳이 "
+                                 f"밀려 있습니다 — {cmd} --check")
+        if off:
+            # 컬럼을 막 만든 DB 는 전부 비어 있다. 그 채로 두면 두 요인이 오류 없이 모델에서 빠진다.
+            rep.add("!", "신선도", f"용적률·세대당 대지가 대장과 어긋난 단지가 {off:,}곳입니다 — {cmd} --check")
 
 
 def check_digest(rep: Report, today: dt.date) -> None:
@@ -629,6 +724,8 @@ def main() -> int:
     if "신선도" in want:
         if args.no_db:
             print("\n== 신선도 ==\n  건너뜀 (--no-db) — 적재일은 DB 에 있다")
+            # 아래 보고서 종합은 CI 에서도 돈다 — '안 돌린 검사' 로 세면 거짓이다.
+            rep.partial.append("신선도(적재일 빠짐)")
         else:
             check_fresh(rep, today)
         check_digest(rep, today)
@@ -638,12 +735,8 @@ def main() -> int:
     print()
     for lv, sec, msg in rep.rows:
         print(f"[{lv}] {sec} · {msg}")
-    if rep.failed:
-        print(f"\n고쳐야 할 것 {rep.failed}건"
-              + (f" · 살펴볼 것 {rep.notes}건" if rep.notes else ""))
-        return 1
-    print(f"\n이상 없음" + (f" (살펴볼 것 {rep.notes}건)" if rep.notes else ""))
-    return 0
+    print(f"\n{rep.closing()}")
+    return 1 if rep.failed else 0
 
 
 if __name__ == "__main__":

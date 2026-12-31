@@ -15,6 +15,8 @@ const UNIT = {
   academy: '1개당',
   adult: '1곳당',
 }
+// 로그로 넣은 요인. '1세대당'·'1%당' 은 뜻이 없어 2배당으로 읽는다.
+const LOG_NAME = { log_households: '세대수', log_far: '용적률', log_land_hh: '세대당 대지' }
 // 100m 로 읽는 변수. 계수에 곱할 배수다.
 const UNIT_MULT = { elem_dist: 100, mid_dist: 100 }
 
@@ -69,11 +71,12 @@ export default function CoefTable({ fit, only = null }) {
     if (g.head.interpretation && !g.head.interpretation.includes('단독 해석 불가')) {
       return g.head.interpretation
     }
-    const c = g.lin?.linear_coef
+    // 기저가 하나뿐인 요인(매듭 없이 직선으로 든 것)은 그 계수가 곧 기울기다. 비선형항을 뺀
+    // 제약 모델을 따로 맞출 일이 없어 linear_coef 가 안 온다.
+    const c = g.lin?.linear_coef ?? (g.basis.length ? null : g.head.coef)
     if (c == null) return '—'
-    // log_households 는 로그 단위라 '1세대당' 이 뜻이 없다. 2배당으로 읽는다.
-    if (g.varName === 'log_households') {
-      return `세대수 2배당 ${fmt((Math.exp(c * Math.LN2) - 1) * 100, 2)}%`
+    if (LOG_NAME[g.varName]) {
+      return `${LOG_NAME[g.varName]} 2배당 ${fmt((Math.exp(c * Math.LN2) - 1) * 100, 2)}%`
     }
     // 'age 면 년, 아니면 분' 으로 두었다가 단지 최고층을 넣는 순간 "1분당 1.40%"
     // 가 됐다. 단위는 변수마다 적어 둔다 — 모르는 변수는 '1단위당' 으로 둔다.
@@ -121,10 +124,14 @@ export default function CoefTable({ fit, only = null }) {
                     </button>
                   )}
                   <Hint
-                    notes={[
-                      '연속 요인은 형태를 미리 정하지 않고 제한 3차 스플라인으로 적합한 뒤, 비선형항을 함께 0으로 두는 Wald 검정으로 직선인지 물었습니다.',
-                      '낱개 기저 계수는 단독으로 읽을 수 없습니다 — 서로 물려 있어 하나만 떼면 뜻이 없습니다. 읽을 수 있는 값은 왼쪽의 해석과 단지 요인 탭의 곡선입니다.',
-                    ]}
+                    notes={
+                      g.basis.length > 0
+                        ? [
+                            '연속 요인은 형태를 미리 정하지 않고 제한 3차 스플라인으로 적합한 뒤, 비선형항을 함께 0으로 두는 Wald 검정으로 직선인지 물었습니다.',
+                            '낱개 기저 계수는 단독으로 읽을 수 없습니다 — 서로 물려 있어 하나만 떼면 뜻이 없습니다. 읽을 수 있는 값은 왼쪽의 해석과 단지 요인 탭의 곡선입니다.',
+                          ]
+                        : ['비선형항 없이 직선 하나로 들어간 요인이라, 계수 하나가 곧 기울기입니다.', g.lin?.note]
+                    }
                   />
                 </td>
               </tr>

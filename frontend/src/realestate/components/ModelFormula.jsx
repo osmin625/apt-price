@@ -36,6 +36,8 @@ const SHORT = {
   age: '연식',
   log_households: '세대수',
   top_floor: '최고층',
+  log_far: '용적률',
+  log_land_hh: '세대당 대지',
   elem_dist: '초교',
   mid_dist: '중학교',
   academy: '학원',
@@ -317,13 +319,20 @@ function Detail({ id, fit, setPick }) {
     const head = fit.terms.find((t) => t.name === v)
     return box(`f(${SHORT[v] || v}) — ${head?.label || v}`, (
       <>
-        <p>
-          단지마다 하나인 값이라 Stage 2 에서 잽니다. 직선을 가정하지 않고 <b>제한 3차
-          스플라인</b>으로 곡선을 맞춥니다 — 계수 여러 개가 함께 곡선 하나를 이루므로 낱개 계수는
-          단독으로 읽지 않습니다. 직선인지 아닌지는 형태를 가정하지 않고 검정합니다.
-        </p>
+        {knots ? (
+          <p>
+            단지마다 하나인 값이라 Stage 2 에서 잽니다. 직선을 가정하지 않고 <b>제한 3차
+            스플라인</b>으로 곡선을 맞춥니다 — 계수 여러 개가 함께 곡선 하나를 이루므로 낱개 계수는
+            단독으로 읽지 않습니다. 직선인지 아닌지는 형태를 가정하지 않고 검정합니다.
+          </p>
+        ) : (
+          <p>
+            단지마다 하나인 값이라 Stage 2 에서 잽니다. 곡선 없이 <b>직선 하나</b>로 들어가서, 계수
+            하나가 곧 기울기입니다. {fit.linearity?.[v]?.note}
+          </p>
+        )}
         <p className="muted small">
-          매듭 {knots ? knots.length : '—'}개
+          매듭 {knots ? `${knots.length}개` : '없음'}
           {range && <> · 표본 범위 {fmt(range.lo, 1)} ~ {fmt(range.hi, 1)} (중위 {fmt(range.median, 1)})</>}
         </p>
         <CoefTable fit={fit} only={(name) => name === v} />

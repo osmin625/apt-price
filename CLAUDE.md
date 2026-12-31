@@ -102,8 +102,8 @@
 - `scripts/verify_reflect.py` — 반영 분해의 부호 제약 최소제곱(순수 파이썬) vs scipy `nnls` (1e-12)
 - `scripts/verify_fit_orphan.py` — 부모 프로세스를 강제로 끝내면 적합 워커도 끝나는지
 - `scripts/verify_fit_cache_key.py` — 적합 캐시 키가 표본을 정하는 것(거래·날짜)을 다 담는지
-- `scripts/verify_macro_store.py` — macro.db 가 없으면 빈 파일을 만들지 않고 시끄럽게 실패하는지, 쓴 값을 그대로 읽는지
-- `scripts/verify_apt_db.py` — apt.db 도 같은지(없으면 `AptDbMissing`, 만드는 것은 `allow_create()` 를 부른 적재 스크립트만)
+- `scripts/verify_macro_store.py` — macro.db 가 없으면 빈 파일을 만들지 않고 시끄럽게 실패하는지, 쓴 값을 그대로 읽는지. `scripts/verify_apt_db.py` 는 apt.db 도 같은지(없으면 `AptDbMissing`, 만드는 것은 `allow_create()` 를 부른 적재 스크립트만)
+- `scripts/verify_bld_recap.py` — 단지 대장(총괄표제부)의 틀린 칸·접속 오류·빈 응답을 막는지, K-apt 세대수를 안 덮는지(규칙을 무르게 하면 걸리는지까지). `scripts/verify_stage2_factors.py` 는 단지 요인이 적합·카드·매물 분해·계수표까지 이어지는지, 자료가 비어도 적합이 서는지
 - `scripts/verify_lookahead.py` — 지수 예측이 기점 뒤 값(종가·금리)을 바꿔도 그대로인지, 기점 달 안을 바꾸면 달라지는지
 - `scripts/verify_index_effects.py` — 지표 영향의 95% 범위가 합성 참값을 덮는지(300·120개월), 관계가 없을 때 '뚜렷함' 이 드문지, 발표 시차
 - `scripts/verify_short_rules.py` — 단기 기법·패턴 신호가 잘라 낸 계열에서도 같은지(미래를 안 보나), 엿보는 규칙이 걸리는지, 비용·체결, 기저율 범위, 목표에 닿은 비율의 무작위 기준선, 지표·목록이 화면 쪽과 같은지
@@ -204,7 +204,7 @@
 
 **언제 도나**
 
-- 기능을 더하거나 이름을 바꾼 뒤 — `--fast` 로 충분하다(느린 검사는 건너뛴다)
+- 기능을 더하거나 이름을 바꾼 뒤 — `--fast` 로 충분하다(느린 검사는 건너뛰고, **안 돌린 것의 이름을 마지막 줄에 찍는다**). 응답 키를 바꿨으면 전체 — 계약 절은 적합이 필요해 `--fast`·CI·관문 셋 다 안 돈다
 - PR 을 열기 전 — 전체
 - 한동안 안 건드렸다가 다시 열 때 — 전체. 신선도는 **아무것도 안 해도 썩는다**
 - 머지 직전 — **관문이 막고 선다.** `gh pr merge` 앞에서 훅(`scripts/merge_gate.py`)이 그 PR 의
@@ -297,4 +297,4 @@ CI 에는 DB 가 없다. 새 `verify_*` 는 `NEEDS_DB = True|False` 를 선언�
 
 - 제목은 무엇이 달라졌는지 한 줄로. 본문에 **왜** 와 **어떻게 확인했는지**를 적는다.
 - 성능·정확성 변경은 측정값과 검증 결과를 본문에 남긴다.
-- `main` 에 직접 커밋하지 않는다. 브랜치를 만들고 PR 을 연다.
+- `main` 에 직접 커밋하지 않는다. **워크트리로** 브랜치를 만들고 PR 을 연다 — 본 체크아웃이 `main` 이 아니면 자동 배포가 멈춘다.

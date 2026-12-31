@@ -6,6 +6,7 @@
 
 ```
 .github/workflows/check.yml CI — checkup --no-db + 프론트 빌드 (머지 관문의 한쪽)
+.github/workflows/site.yml  하루 두 번 probe_site.py — 공개 사이트가 묵었으면 실패 메일
 .claude/settings.json       머지 관문 훅 등록 — 모든 셸 명령 앞에서 merge_gate.py
 .claude/skills/             되풀이하는 절차(순서·끝난 기준만)
 backend/
@@ -53,7 +54,7 @@ backend/
                             (Complex / ComplexDong / ComplexStation / ComplexAmenity /
                              Station / Trade / Quote / QuoteNote /
                              MemoTagPref / DongTag / RebStat /
-                             KaptUnit / KaptRun / BldUnit / BldRun)
+                             KaptUnit / KaptRun / BldUnit / BldRun / BldRecap)
 
     realestate/routers/     HTTP 만 맡는다 — 입력 검증, 서비스 호출, 오류를 상태 코드로.
                             해석 규칙·집계는 services 에 둔다(아래 '라우터는 얇게').
@@ -78,6 +79,7 @@ backend/
     realestate/services/quotes.py      호가 누적·유닛 접기·이어 붙이기, 메모 원문과 끈 태그 조회
     realestate/services/memo_tags.py   중개사 메모 → 키워드 (DB 를 모르는 순수 규칙)
     realestate/services/aspect.py      향 프리미엄 측정 — 화면에서는 뺐지만 측정이 자산이라 남김
+    realestate/services/bld_recap.py   단지 대장 줄에서 세대수·용적률·대지면적을 읽는 규칙(DB 를 모른다)
     realestate/services/macro.py       공표 통계를 경기 남부 시군구로 묶기
     realestate/services/supply.py      적정 공급(가구 증가+멸실)·파이프라인·착공 선행성
                             (docs/analysis/supply.md — 서울은 선행성이 없어 가늠하지 않는다)
@@ -90,7 +92,7 @@ backend/
     realestate/clients/kakao.py        좌표 변환 + 지하철역 탐색 + 단지 POI 검색
     realestate/clients/tmap.py         보행자 경로안내
     realestate/clients/sdsc.py         소상공인 상가정보 — 업종 분류로 유흥을 가른다
-    realestate/clients/bldrgst.py      건축HUB 건축물대장 표제부 — 0 을 성공으로 받지 않는다
+    realestate/clients/bldrgst.py      건축HUB 건축물대장 표제부·총괄표제부 — 0 을 성공으로 받지 않는다
     realestate/clients/kapt.py         K-apt 단지 세대수·동수
     realestate/clients/reb.py          한국부동산원 R-ONE 공표 통계
   scripts/
@@ -106,6 +108,8 @@ backend/
     verify_tenure.py        매매·전세·월세의 이어 붙인 가격 수준에 표본 개편 튐이 없는지
     verify_macro_store.py   macro.db 가 없을 때 빈 파일을 만들지 않고 시끄럽게 실패하는지 · 쓴 값 그대로 읽는지
     verify_apt_db.py        apt.db 도 같은지 — 없으면 AptDbMissing, 만드는 것은 allow_create() 를 부른 적재 스크립트만
+    verify_bld_recap.py     단지 대장을 받고·읽고·세대수와 밀도를 채우는 규칙이 겪은 실패를 막는지(무르게 하면 걸리는지까지)
+    verify_stage2_factors.py 단지 요인이 적합·카드·매물 분해·계수표까지 빠짐없이 이어지는지, 자료가 비어도 서는지(합성 거래)
     probe_policy.py         정책 연표의 원문 링크(정책브리핑 보도자료)가 아직 그 부처·제목·날짜인지(네트워크)
     model_status.py         지금 모델·데이터 상태 (문서에 숫자를 박지 않기 위해)
     verify_guard.py         넣어 둔 검사가 실제로 걸리는지 시험
@@ -124,7 +128,8 @@ backend/
     ingest_kapt.py          K-apt 단지 상세(세대수 등) — 우리 단지에 붙인다
     ingest_kapt_all.py      K-apt 시군구 전수 — 붙이지 않고 담는다(경기 남부 공급)
     ingest_gg_housing.py    경기도기본통계 CSV — 시군구 가구수·주택수(손으로 받음)
-    ingest_bldrgst.py       건축물대장 법정동 전수 — 멸실을 직접 관측하려고
+    ingest_bldrgst.py       건축물대장 법정동 전수 — 멸실을 직접 관측하려고(단지 대장의 세대수도 이것과 대조한다)
+    ingest_bld_recap.py     단지 지번의 총괄표제부 — 전수 표제부·실거래의 동·K-apt 전수와 맞는 세대수로 빈 곳을 메우고(K-apt 값은 안 덮는다) 용적률·세대당 대지를 적는다
     ingest_stock.py         주식 지수 일봉(stock.db)·FRED 금리(macro.db) — 받을 때마다 종가·하루 변화 검사
     probe_stock_crosscheck.py  지수 종가를 비공식(야후)과 맞춰 본다(네트워크 — 검진 밖)
     verify_lookahead.py     지수 예측이 기점 뒤 값을 바꿔도 그대로인지(미래를 보지 않는지)

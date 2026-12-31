@@ -9,7 +9,10 @@ Claude Code 의 PreToolUse 훅이 부른다(`.claude/settings.json`). 셸 명령
    본 체크아웃(main)에서 `gh pr merge 74` 를 치면 검진이 main 을 본다 — 검사한 척하고
    다른 것을 통과시키는 모양이라 막는다. 그 브랜치의 워크트리에서 머지한다.
 3. **그 작업 트리에서 `checkup --fast` 가 통과하나** — CI 에 없는 DB 가 있어야 하는 검사를
-   여기서 돈다. 워크트리에 DB 가 없으면 본 체크아웃의 `apt.db` 를 **읽기만** 한다.
+   여기서 돈다. 워크트리에 DB 가 없으면 본 체크아웃의 `apt.db` 를 **읽기만** 한다. 적합·전수
+   대조를 하는 느린 검사는 여기서도 안 돈다 — 통과 문구에 그 이름을 같이 찍는다. 실 DB 를
+   보므로 PR 과 무관한 까닭으로도 막힌다: 실거래가 묵었거나, 새 단지의 뒤따르는 적재(좌표 →
+   도보경로 → 입지)를 안 돌렸을 때다. PR 을 고칠 일이 아니라 적재를 마저 돌릴 일이다.
 
 ## 왜 훅인가
 
@@ -55,8 +58,9 @@ import sys
 from pathlib import Path
 
 MERGE = re.compile(r"\bgh\s+pr\s+merge\b(?P<rest>[^;&|\n]*)")
-# 검진 --fast 가 이보다 오래 걸리면 고장으로 본다. 2026-11-10 에 31초였다 — 서른 배 가까이
-# 둔 것은 첫 실행의 import·캐시 데우기가 몇 배로 늘어도 '고장' 으로 잡지 않으려고다.
+# 검진 --fast 가 이보다 오래 걸리면 고장으로 본다. 2026-11-10 에 31초였고 2026-12-31 에는
+# 195초였다(검사가 늘었다). 거기에 싱크 검사 31초를 더했고, 다른 세션의 전체 검진과 겹쳐
+# 메모리가 1GB 도 안 남았을 때는 460초였다. 그 두 배쯤을 둔다.
 # 훅 쪽 timeout(settings.json 960초)이 이보다 커야 이 메시지가 에이전트에게 간다.
 CHECKUP_TIMEOUT = 900
 
@@ -172,7 +176,8 @@ def main() -> int:
     if code != 0:
         fails = [l for l in out.splitlines() if l.startswith("[X]")] or (err or out).splitlines()[-5:]
         return block(f"{tree} 에서 `checkup --fast` 실패:\n" + "\n".join(fails[:10]))
-    print(f"[머지 관문] 통과 — PR #{num} CI 통과, {tree.name} 에서 checkup --fast 통과")
+    last = (out.strip().splitlines() or [""])[-1]
+    print(f"[머지 관문] 통과 — PR #{num} CI 통과, {tree.name} 에서 checkup --fast 통과: {last}")
     return 0
 
 

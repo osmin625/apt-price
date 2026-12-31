@@ -64,12 +64,30 @@ CURVE_POINTS = 48
 MIN_MAX_AREA_M2 = 40.0
 
 
-# 스플라인·다항 동반항은 설계상 서로 상관이 높다(walk_min↔walk_rcs2, age↔age_sq).
-# 이건 구조적이라 경고할 일이 아니다. 진짜 문제는 서로 다른 개념 간의 공선성이다.
-# 스플라인 동반항은 설계상 서로 상관이 높다. 구조적이라 경고할 일이 아니고,
-# 진짜 문제는 서로 다른 개념 사이의 공선성이다.
-_SPLINE_BASES = {"walk_min", "gangnam_min", "age", "log_households", "top_floor",
-                 "elem_dist", "mid_dist", "academy", "adult"}
+# Stage 2 의 연속 요인. **목록은 여기 하나다.** 적합의 매듭 루프와 교차검증 셋(`cv_model`·
+# `cv_catalyst`·`cv_spatial`), 흡수 검사(`verify_absorb`)가 같은 목록을 각자 적어 두던 때
+# 한 번 어긋났다 — 검사 쪽에서 최고층이 빠져 뒤의 두 검사가 통째로 안 돌았다.
+SPLINE_VARS = ("walk_min", "gangnam_min", "age", "log_households", "top_floor",
+               "elem_dist", "mid_dist", "academy", "adult")
+
+# 로그를 **직선으로** 넣는 요인 — 용적률과 세대당 대지. 다른 요인처럼 스플라인으로도 재 봤는데
+# 표본 밖 오차가 네 칸 모두 직선보다 조금 나빴다(5겹 x 5회, 12개월 M3 −6.77% 대 −6.39%, 36개월
+# −6.00% 대 −5.65%). 둘은 서로 상관이 −0.77 이라(용적률이 높으면 세대당 대지가 좁다) 곡선을 둘 다
+# 주면 겹치는 만큼이 두 곡선 사이에서 흔들린다. 네 열이면 될 것을 열네 열로 늘릴 까닭이 없다.
+LINEAR_VARS = ("log_far", "log_land_hh")
+CONTINUOUS_VARS = SPLINE_VARS + LINEAR_VARS
+
+# 스플라인 동반항은 설계상 서로 상관이 높다. 구조적이라 VIF 를 경고할 일이 아니고, 진짜 문제는
+# 서로 다른 개념 사이의 공선성이다. 그래서 `LINEAR_VARS` 는 여기 넣지 않는다 — 겹치면 알려야 한다.
+_SPLINE_BASES = set(SPLINE_VARS)
+
+# 결측 표시자를 세우려면 빈 단지가 적어도 이만큼은 있어야 한다. 이보다 적으면 표시자가 '자료가
+# 없는 단지는 체계적으로 다른가' 가 아니라 그 몇 곳의 잔차를 잰다.
+_FLAG_MIN = 5
+
+# 단지 안에서 값이 하나뿐인 열. Stage 1 이 거래를 단지로 접을 때 첫 값을 집는다.
+COMPLEX_COLS = ("complex_name", "sgg_cd", "sgg_name", "umd_nm", "line", "brand", "lat", "lng",
+                *CONTINUOUS_VARS)
 
 # 대형 건설사 브랜드. 단지명에 **이미 들어 있어서** 따로 받아올 것이 없다.
 #
@@ -194,7 +212,9 @@ def brand_of(name: str | None) -> str | None:
 
 
 def _is_structural(name: str) -> bool:
-    return "__nl" in name or name in _SPLINE_BASES
+    """VIF 가 높아도 알릴 일이 아닌 열. 스플라인 동반항 말고도 둘 — 한 대장에서 온 두 칸이 같은 단지에서
+    비는 결측 표시자와, 다른 요인을 고정하려고 넣은 구·법정동 더미다."""
+    return "__nl" in name or name in _SPLINE_BASES or name.endswith("_missing") or name.startswith(("sgg_", "umd_"))
 
 
 class ModelUnavailable(RuntimeError):
@@ -221,6 +241,8 @@ class Spec:
     use_brand: bool = False
     # 입지(학교 거리·학원 수·유흥주점 수). 적재가 없으면 자동으로 빠진다.
     use_amenity: bool = False
+    # 밀도(용적률·세대당 대지). 건축물대장이 없으면 자동으로 빠진다.
+    use_density: bool = False
 
 
 # 스펙 사다리 — 통제를 늘려가며 도보계수가 어떻게 변하는지 보여준다.
@@ -233,12 +255,14 @@ SPECS: dict[str, Spec] = {
     "M0": Spec("M0", "도보거리만", False, False, False, False, False, False),
     "M1": Spec("M1", "+ 면적·층·시점·거래유형", True, False, False, False, False, False),
     "M2": Spec(
-        "M2", "+ 연식·세대수·강남접근성·노선·구 FE",
+        # 요인 이름을 늘어놓지 않는다. 최고층·브랜드·입지를 넣는 동안 이 줄은 그대로여서 표가
+        # 통제한 것을 덜 적고 있었다.
+        "M2", "+ 단지 요인 전부·노선·구 FE",
         True, True, True, True, False, True, True,
-        use_top_floor=True, use_brand=True, use_amenity=True,
+        use_top_floor=True, use_brand=True, use_amenity=True, use_density=True,
     ),
     "M3": Spec("M3", "+ 법정동 FE", True, True, True, True, True, True, True,
-               use_top_floor=True, use_brand=True, use_amenity=True),
+               use_top_floor=True, use_brand=True, use_amenity=True, use_density=True),
 }
 DEFAULT_SPEC = "M2"
 
@@ -271,6 +295,7 @@ def available() -> bool:
 #   deal_ym('YYYY-MM'), exclusive_area, floor, max_floor, deal_amount,
 #   build_year, walk_min(float|None), gangnam_min(float|None), lat, lng,
 #   elem_dist(float|None), mid_dist(float|None), academy(int|None), adult(int|None),
+#   far_pct(float|None), land_hh_m2(float|None),
 #   deal_type('중개거래'|'직거래'|'')
 #
 # 시드 생성기도 **이 스키마 그대로** 소비해야 한다. 시드가 모델과 다른 컬럼을
@@ -320,13 +345,15 @@ def load_rows(db, months: int = 24) -> list[dict]:
             Complex.umd_nm, Complex.max_floor, Complex.build_year,
             Complex.walk_seconds, Complex.household_count, Complex.lat, Complex.lng,
             Complex.best_access_station_id, Complex.nearest_station_id,
+            Complex.far_pct, Complex.land_hh_m2,
         )
         .join(Complex, Complex.id == Trade.complex_id)
         .where(Trade.deal_date >= cutoff)
     )
     for (deal_ym, area, floor, amount, t_year, apt_dong, deal_type,
          cx_id, cx_name, sgg_cd, sgg_name, umd_nm, max_floor, cx_year,
-         walk_seconds, households, lat, lng, best_sid, near_sid) in db.execute(stmt):
+         walk_seconds, households, lat, lng, best_sid, near_sid,
+         far_pct, land_hh_m2) in db.execute(stmt):
         if walk_seconds is None:
             continue
         gangnam = None
@@ -352,6 +379,8 @@ def load_rows(db, months: int = 24) -> list[dict]:
                 "walk_min": pricing.walk_minutes_from_seconds(walk_seconds),
                 "gangnam_min": gangnam,
                 "household_count": households,
+                "far_pct": far_pct,
+                "land_hh_m2": land_hh_m2,
                 "line": near.line if near else None,
                 "lat": lat,
                 "lng": lng,
@@ -408,6 +437,7 @@ def input_stamp(db) -> tuple:
         agg(func.count(Complex.id), func.count(Complex.lat), t(Complex.lat), t(Complex.lng),
             t(Complex.walk_seconds), t(Complex.household_count), t(Complex.max_floor),
             t(Complex.build_year), t(Complex.best_access_station_id),
+            t(Complex.far_pct), t(Complex.land_hh_m2),
             # sgg_cd 는 숫자 문자열이라 SQLite total() 이 수로 더한다
             t(Complex.nearest_station_id), t(Complex.sgg_cd)),
         # 노선은 글자다 — 길이와 첫 글자 코드의 합으로 바뀜을 본다
@@ -478,6 +508,11 @@ def _build_frame(rows, ref_year: int):
                     math.log(float(r["household_count"]))
                     if r.get("household_count")
                     else np.nan
+                ),
+                # 밀도. 둘 다 비율이라 로그로 넣는다 — 100%→200% 와 200%→400% 가 같은 폭이다.
+                "log_far": math.log(float(r["far_pct"])) if r.get("far_pct") else np.nan,
+                "log_land_hh": (
+                    math.log(float(r["land_hh_m2"])) if r.get("land_hh_m2") else np.nan
                 ),
                 # 단지 최고층. 지금까지는 **층 구간을 만드는 데만** 썼다
                 # (`pricing.floor_band` 위에서). 단지 수준 요인으로는 안 들어갔는데,
@@ -652,25 +687,9 @@ def _fit_stage1(df, use_controls: bool):
             trade_count=("log_ppp", "size"),
             # 직거래를 뺀 건수. 시세가 실제로 몇 건에 얹혀 있는지다.
             market_count=("is_direct", lambda v: int((v == 0).sum())),
-            complex_name=("complex_name", "first"),
-            sgg_cd=("sgg_cd", "first"),
-            sgg_name=("sgg_name", "first"),
-            umd_nm=("umd_nm", "first"),
-            line=("line", "first"),
-            walk_min=("walk_min", "first"),
             dong_walk_mean=("dong_walk_min", "mean"),
-            gangnam_min=("gangnam_min", "first"),
-            age=("age", "first"),
-            log_households=("log_households", "first"),
-            top_floor=("top_floor", "first"),
-            brand=("brand", "first"),
-            elem_dist=("elem_dist", "first"),
-            mid_dist=("mid_dist", "first"),
-            academy=("academy", "first"),
-            adult=("adult", "first"),
-            lat=("lat", "first"),
-            lng=("lng", "first"),
             ppp_median=("log_ppp", "median"),
+            **{c: (c, "first") for c in COMPLEX_COLS},
         ).reset_index()
         agg["se_alpha"] = (agg["sd"].fillna(0.0) / np.sqrt(agg["trade_count"])).clip(lower=1e-6)
         agg["ppp_median"] = np.exp(agg["ppp_median"])
@@ -810,28 +829,12 @@ def _fit_stage1(df, use_controls: bool):
     agg = (
         df.groupby("complex_id")
         .agg(
-            complex_name=("complex_name", "first"),
-            sgg_cd=("sgg_cd", "first"),
-            sgg_name=("sgg_name", "first"),
-            umd_nm=("umd_nm", "first"),
-            line=("line", "first"),
             trade_count=("log_ppp", "size"),
             # 직거래를 뺀 건수. 시세가 실제로 몇 건에 얹혀 있는지다.
             market_count=("is_direct", lambda v: int((v == 0).sum())),
-            walk_min=("walk_min", "first"),
             dong_walk_mean=("dong_walk_min", "mean"),
-            gangnam_min=("gangnam_min", "first"),
-            age=("age", "first"),
-            log_households=("log_households", "first"),
-            top_floor=("top_floor", "first"),
-            brand=("brand", "first"),
-            elem_dist=("elem_dist", "first"),
-            mid_dist=("mid_dist", "first"),
-            academy=("academy", "first"),
-            adult=("adult", "first"),
-            lat=("lat", "first"),
-            lng=("lng", "first"),
             ppp_median=("log_ppp", "median"),
+            **{c: (c, "first") for c in COMPLEX_COLS},
         )
         .reset_index()
     )
@@ -995,6 +998,19 @@ def knots_for(n_complexes: int) -> int:
     return 4
 
 
+def stage2_knots(alpha) -> dict:
+    """연속 요인마다 매듭을 따로 놓는다. 분포가 제각각이라 공통 매듭은 맞지 않는다.
+
+    `LINEAR_VARS` 는 넣지 않는다 — 매듭이 없으면 직선으로 들어간다(`_spline_cols`). 거꾸로
+    `SPLINE_VARS` 에서 하나를 빠뜨리면 그 요인이 **조용히 직선이 된다.** 최고층이 한 번 그랬고,
+    계수가 층당 +1.53% 직선으로 나왔다. 교차검증도 이 함수를 쓴다 — 적합과 다른 매듭을 놓으면
+    화면에 나가는 모델이 아닌 것을 재게 된다.
+    """
+    nk = knots_for(len(alpha))
+    return {var: _knots(alpha[var].dropna().astype(float).to_numpy(), nk)
+            for var in SPLINE_VARS if var in alpha.columns and alpha[var].notna().any()}
+
+
 def _knots(values, n: int = DEFAULT_KNOTS):
     """분포에 맞춰 매듭을 놓는다.
 
@@ -1090,7 +1106,7 @@ def _spline_cols(cols: dict, name: str, values, knots) -> list[str]:
 def _stage2_design(alpha, spec: Spec, knots: dict):
     """설계행렬 + 변수별 스플라인 열 이름.
 
-    연속 요인은 **모두 같은 방식**으로 스플라인을 준다. 예전에는 도보만 스플라인,
+    연속 요인은 `LINEAR_VARS` 를 빼고 **모두 같은 방식**으로 스플라인을 준다. 예전에는 도보만 스플라인,
     연식은 2차항, 강남은 직선으로 제각각 형태를 미리 정해 놓았는데, 그러면
     '이 요인이 실제로 비선형인가'를 물을 수 없다. 형태를 가정하지 않고 유연하게
     적합한 뒤 비선형항이 유의한지 검정하는 쪽이 맞다.
@@ -1099,6 +1115,30 @@ def _stage2_design(alpha, spec: Spec, knots: dict):
 
     cols: dict[str, list[float]] = {}
     spline_terms: dict[str, list[str]] = {}
+    flags: list[list[float]] = []
+
+    def add_flag(name: str, isna) -> None:
+        """결측 표시자. **이미 있는 표시자와 똑같으면 넣지 않는다.**
+
+        같은 자료에서 온 요인은 같은 단지에서 함께 빈다 — 입지 행이 없는 단지는 네 요인이 다
+        비고, 대장이 없는 단지는 용적률과 세대당 대지가 다 빈다. 표시자를 요인마다 넣으면 같은
+        열이 여럿이라 rank 가 모자라고, 적합이 통째로 '식별 불가' 가 된다. 새 단지 하나가 입지
+        적재보다 먼저 들어오기만 해도 그렇게 된다.
+
+        **빈 단지가 몇 곳뿐이어도 넣지 않는다**(`_FLAG_MIN`). 한 곳짜리 표시자는 그 단지의 잔차를
+        통째로 먹어 '요인 기준 = 실제 시세' 로 만들고, 그 단지가 동에 하나뿐이면 법정동 더미와
+        같은 열이 되어 M3 가 안 선다. 그때는 중앙값 대체만 남는다.
+
+        **구나 법정동이 통째로 비었을 때도 넣지 않는다.** 새 구를 입지·대장 적재보다 먼저 넣으면 그렇게
+        된다. 표시자가 그 고정효과(의 합)와 같은 열이라 못 가르고, 그 차이는 고정효과가 이미 받는다.
+        """
+        group = "umd_nm" if spec.use_umd_fe else "sgg_cd" if spec.use_sgg_fe else None
+        if group and isna.groupby(alpha[group]).nunique().max() == 1:
+            return
+        flag = isna.astype(float).tolist()
+        if sum(flag) >= _FLAG_MIN and flag not in flags:
+            flags.append(flag)
+            cols[name] = flag
 
     spline_terms["walk_min"] = _spline_cols(
         cols, "walk_min", alpha["walk_min"], knots.get("walk_min")
@@ -1112,13 +1152,16 @@ def _stage2_design(alpha, spec: Spec, knots: dict):
         spline_terms["age"] = _spline_cols(
             cols, "age", alpha["age"], knots.get("age")
         )
-    # 세대수는 K-apt 에서만 오는데 우리 단지의 절반 정도만 매칭된다(수원 42%).
-    # '전부 있을 때만 쓴다'로 두면 변수가 영영 들어가지 않고, 결측 단지를 버리면
-    # 표본의 절반이 날아간다. 그래서 **중앙값 대체 + 결측 표시자**를 쓴다.
+    # 세대수는 K-apt 에서 오고, K-apt 가 안 주는 단지는 건축물대장에서 메운다
+    # (`scripts/ingest_bld_recap.py`). 그래도 대장의 세대수가 대조를 통과하지 못한 단지가
+    # 남는다(까닭은 `services/bld_recap.py`). '전부 있을 때만 쓴다'로 두면 변수가 영영
+    # 들어가지 않고, 결측 단지를 버리면 그만큼 표본이 날아간다. 그래서 **중앙값 대체 +
+    # 결측 표시자**를 쓴다.
     #
-    # 표시자가 중요하다. K-apt 에 없는 단지는 체계적으로 다를 수 있는데(소규모·
-    # 자체관리·신축), 표시자가 그 차이를 흡수해 주므로 세대수 계수가 오염되지 않는다.
-    # 표시자 없이 대체만 하면 그 차이가 세대수 계수로 새어 들어간다.
+    # 표시자가 중요하다. 세대수가 빈 단지는 체계적으로 다를 수 있는데, 표시자가 그 차이를
+    # 흡수해 주므로 세대수 계수가 오염되지 않는다. 표시자 없이 대체만 하면 그 차이가
+    # 세대수 계수로 새어 들어간다. 대장으로 메우기 전에는 단지의 3분의 2 가 비어, 표시자
+    # 하나가 '한 동짜리 26세대' 부터 'K-apt 가 못 찾은 1,000세대' 까지를 한 수준으로 받았다.
     hh = alpha["log_households"].astype(float)
     if spec.use_households and hh.notna().any():
         filled = hh.fillna(hh.median())
@@ -1126,7 +1169,7 @@ def _stage2_design(alpha, spec: Spec, knots: dict):
             cols, "log_households", filled, knots.get("log_households")
         )
         if hh.isna().any():
-            cols["households_missing"] = hh.isna().astype(float).tolist()
+            add_flag("households_missing", hh.isna())
 
     # 단지 최고층. 연속이고 굽을 수 있으므로 다른 연속 요인과 **같은 방식**으로
     # 스플라인을 준다 — 형태를 미리 정하지 않고 비선형인지 검정한다.
@@ -1141,7 +1184,7 @@ def _stage2_design(alpha, spec: Spec, knots: dict):
                 cols, "top_floor", filled, knots.get("top_floor")
             )
             if tf.isna().any():
-                cols["top_floor_missing"] = tf.isna().astype(float).tolist()
+                add_flag("top_floor_missing", tf.isna())
 
     # 주변 입지. 세대수와 **같은 방식**으로 넣는다 — 중앙값 대체 + 결측 표시자.
     # 적재를 아직 안 돌린 단지가 있어도 나머지가 빠지지 않아야 한다.
@@ -1164,7 +1207,22 @@ def _stage2_design(alpha, spec: Spec, knots: dict):
             filled = v.fillna(v.median())
             spline_terms[var] = _spline_cols(cols, var, filled, knots.get(var))
             if v.isna().any():
-                cols[f"{var}_missing"] = v.isna().astype(float).tolist()
+                add_flag(f"{var}_missing", v.isna())
+
+    # 밀도 — 용적률과 세대당 대지. 세대수를 대장으로 메우고도 표본 밖 오차가 6~7% 더 줄어 넣었다
+    # (docs/model/density.md). 하나만 넣어도 대부분을 얻지만 둘은 다른 것을 잰다 — 같은 용적률에서
+    # 큰 평형 단지는 세대당 대지가 넓다. 같이 넣으면 용적률 계수는 절반쯤, 세대당 대지는
+    # 3분의 2 남짓으로 줄고도 둘 다 남는다.
+    #
+    # 표시자는 둘이다. 대장이 없는 단지는 둘 다 비고, 세대수 칸이 틀린 대장은 세대당 대지만 빈다.
+    if spec.use_density:
+        for var in LINEAR_VARS:
+            v = alpha[var].astype(float)
+            if not v.notna().any():
+                continue
+            spline_terms[var] = _spline_cols(cols, var, v.fillna(v.median()), knots.get(var))
+            if v.isna().any():
+                add_flag(f"{var}_missing", v.isna())
 
     X = pd.DataFrame(cols, index=alpha.index)
 
@@ -1304,10 +1362,10 @@ def _linearity_tests(res, spline_terms: dict) -> dict:
     직선이라는 뜻일 뿐, 그 직선의 기울기가 0 인지는 묻지 않기 때문이다. 그래서
     화면은 아무 효과 없는 요인에도 '선형' 배지를 달고 곡선을 그릴 수 있었다.
 
-    지금 들어 있는 요인은 M2·M3 모두 전부 유의하다(최악이 유흥주점 p=0.0138). 즉
-    고칠 값이 있어서 넣는 검정이 아니라, **다음에 넣는 요인이 그냥 통과하지 않게**
-    하려고 넣는다. 이 저장소가 '사람이 발견하기를 기다리는 구조를 만들지 말 것'
-    이라고 해 둔 것과 같은 이유다.
+    넣던 날(2026-10-06)에는 M2·M3 모두 전부 유의했다(docs/model/factors.md). 고칠 값이
+    있어서가 아니라 **다음에 넣는 요인이 그냥 통과하지 않게** 하려고 넣었는데, 정작 걸린 것은
+    있던 요인이었다 — 용적률·세대당 대지를 넣자 유흥주점의 효과가 사라졌다(2026-12-31). 이
+    저장소가 '사람이 발견하기를 기다리는 구조를 만들지 말 것' 이라고 해 둔 까닭이다.
 
     ## 왜 개별 계수의 p 로는 안 되나
 
@@ -1332,7 +1390,9 @@ def _linearity_tests(res, spline_terms: dict) -> dict:
             out[var] = {
                 "testable": False,
                 "verdict": "선형(가정)",
-                "note": "변동이 적어 비선형항을 넣지 않았습니다.",
+                "note": ("로그를 직선으로 넣었습니다. 곡선으로 넣은 것과 표본 밖 오차를 견주어 더 나을 것이 "
+                         "없을 때 그렇게 합니다." if var in LINEAR_VARS
+                         else "변동이 적어 비선형항을 넣지 않았습니다."),
                 **_joint_fields(joint),
             }
             continue
@@ -1399,7 +1459,7 @@ def _vif(X):
             continue
         if math.isfinite(v):
             out.append({"name": name, "vif": round(v, 2)})
-    return sorted(out, key=lambda d: -d["vif"])[:12]
+    return sorted(out, key=lambda d: -d["vif"])
 
 
 LABELS = {
@@ -1412,6 +1472,10 @@ LABELS = {
     "age_sq": "연식²",
     "log_households": "log(세대수)",
     "households_missing": "세대수 결측 표시자",
+    "log_far": "log(용적률)",
+    "log_far_missing": "용적률 결측 표시자",
+    "log_land_hh": "log(세대당 대지)",
+    "log_land_hh_missing": "세대당 대지 결측 표시자",
     "deal_direct": "직거래",
     "top_floor": "단지 최고층(층)",
     "top_floor_missing": "최고층 결측 표시자",
@@ -1488,7 +1552,9 @@ def _fit_stage2(alpha, spec: Spec, knots, truth=None):
             "p": round(float(res.pvalues[name]), 4),
             "ci": [round(c - 1.96 * s, 6), round(c + 1.96 * s, 6)],
         }
-        if name == "gangnam_min":
+        # 기저가 여럿이면 첫 계수는 '1분당' 이 아니다. 도보에는 이 가드가 있고 강남에는 없어서
+        # 계수표가 요인 카드와 세 배 다른 값을 적고 있었다.
+        if name == "gangnam_min" and len(spline_terms.get("gangnam_min") or []) <= 1:
             row["interpretation"] = (
                 f"전철 1분 멀어질 때 평당가 {(math.exp(c) - 1) * 100:+.2f}%"
             )
@@ -1584,6 +1650,8 @@ def _var_ranges(df, alpha) -> dict:
         "households": (
             np.exp(alpha["log_households"]) if "log_households" in alpha else None
         ),
+        "far": np.exp(alpha["log_far"]) if "log_far" in alpha else None,
+        "land_hh": np.exp(alpha["log_land_hh"]) if "log_land_hh" in alpha else None,
         "area_m2": df["exclusive_area"] if "exclusive_area" in df else None,
     }
     for name, series in src.items():
@@ -1618,16 +1686,7 @@ def fit(rows, spec: str = DEFAULT_SPEC, ref_year: int | None = None, truth=None)
 
     chosen = SPECS.get(spec, SPECS[DEFAULT_SPEC])
     alpha, stage1 = _fit_stage1(df, chosen.use_controls)
-    # 연속 요인마다 매듭을 따로 놓는다. 분포가 제각각이라 공통 매듭은 맞지 않는다.
-    knots = {}
-    nk = knots_for(len(alpha))
-    # top_floor 를 빼먹으면 매듭이 없어 **직선으로만** 들어간다 — 이 파일이
-    # "형태를 가정하지 않고 적합한 뒤 비선형인지 검정한다" 고 해 놓은 것과 어긋난다.
-    # 실제로 한 번 빠뜨렸고, 계수가 층당 +1.53% 직선으로 나왔다.
-    for var in ("walk_min", "gangnam_min", "age", "log_households", "top_floor",
-                "elem_dist", "mid_dist", "academy", "adult"):
-        if var in alpha.columns and alpha[var].notna().any():
-            knots[var] = _knots(alpha[var].dropna().astype(float).to_numpy(), nk)
+    knots = stage2_knots(alpha)
 
     main = _fit_stage2(alpha, chosen, knots, truth=truth)
 
@@ -1662,17 +1721,24 @@ def fit(rows, spec: str = DEFAULT_SPEC, ref_year: int | None = None, truth=None)
     # 써야 한다. 스플라인의 첫 열은 비선형항과 짝을 이뤄야 의미가 생기므로 단독으로
     # '1분당 기울기'가 아니다 — 실데이터에서 그 값이 +0.0008 이라 비율이 -0.1분이라는
     # 헛소리가 나왔다.
+    #
+    # 강남 쪽도 같다. 도보만 선형 계수로 고치고 강남은 첫 기저 계수를 그대로 나눠 '도보 1분 ≈
+    # 전철 0.3분' 이 나가고 있었다. 같은 화면의 카드는 둘 다 1분당 1.2% 안팎이었다.
     gangnam = next((t for t in main["terms"] if t["name"] == "gangnam_min"), None)
+    ride_coef = (main["linearity"].get("gangnam_min") or {}).get("linear_coef")
+    if ride_coef is None and gangnam and len(main["spline_terms"]["gangnam_min"]) == 1:
+        ride_coef = gangnam["coef"]
     walk_coef = main["linear_walk"]["coef"]
     ratio = None
-    if gangnam and gangnam["coef"] < 0 and walk_coef < 0:
-        v = walk_coef / gangnam["coef"]
+    if ride_coef is not None and ride_coef < 0 and walk_coef < 0:
+        v = walk_coef / ride_coef
         ratio = {
             "value": round(v, 3),
             "label": f"도보 1분 ≈ 전철 {v:.1f}분",
-            "note": "둘 다 음수일 때만 의미가 있다. 선형 W 계수 기준.",
+            "note": "둘 다 음수일 때만 의미가 있다. 두 요인을 직선으로 맞춘 기울기의 비.",
         }
 
+    vifs = _vif(main["X"])
     out = {
         "spec": chosen.key,
         "spec_label": chosen.label,
@@ -1686,9 +1752,11 @@ def fit(rows, spec: str = DEFAULT_SPEC, ref_year: int | None = None, truth=None)
             "84㎡ 기준 환산이 성립하지 않습니다."
         ),
         "knots": {
-            var: ([round(k, 2) for k in ks] if ks else None) for var, ks in knots.items()
+            # 카드와 분해가 이 매듭으로 곡선을 다시 센다. 소수 둘째 자리로 자르던 때는 로그 세대수의 곡선이
+            # 적합과 어긋나, 분해 줄을 다 더해도 요인 기준 시세와 최대 2.5% 달랐다.
+            var: ([round(k, 6) for k in ks] if ks else None) for var, ks in knots.items()
         },
-        "n_knots": nk,
+        "n_knots": knots_for(len(alpha)),
         # 요인별 실제 분포. 화면의 곡선 범위를 코드에 박지 않고 여기서 가져간다 —
         # 지역을 넓히면 분포가 통째로 달라지는데(강남 30~65분 → 23~78분) 박아 두면
         # 곡선이 데이터 없는 구간까지 그려지거나 있는 구간을 잘라 먹는다.
@@ -1717,13 +1785,15 @@ def fit(rows, spec: str = DEFAULT_SPEC, ref_year: int | None = None, truth=None)
         },
         "walk_vs_ride_ratio": ratio,
         "spec_ladder": ladder,
-        "diagnostics": {"vif": _vif(main["X"])},
+        "diagnostics": {"vif": vifs},
         "residuals": main["residuals"],
         "alpha": alpha,
     }
 
-    warnings = []
-    for v in out["diagnostics"]["vif"]:
+    # 경고는 **전부에서** 고르고 보여 줄 목록만 자른다. 잘라 놓고 고르던 때는 열두 자리를 스플라인
+    # 동반항이 다 차지해, 용적률과 세대당 대지가 거의 겹쳐도(VIF 150) 경고가 없었다.
+    warnings, out["diagnostics"]["vif"] = [], out["diagnostics"]["vif"][:12]
+    for v in vifs:
         # 스플라인·다항 동반항의 높은 VIF는 설계상 당연한 것이라 경고하지 않는다.
         if v["vif"] > 10 and not _is_structural(v["name"]):
             warnings.append(
