@@ -50,10 +50,12 @@ from app.realestate.services import hedonic  # noqa: E402
 SEED = 20261005
 
 # 하나씩 빼 볼 수 있는 요인. Stage 2 설계행렬에서 그 변수의 열만 들어낸다.
-ABLATABLE = (
-    "walk_min", "gangnam_min", "age", "log_households", "top_floor",
-    "elem_dist", "mid_dist", "academy", "adult",
-)
+ABLATABLE = hedonic.CONTINUOUS_VARS
+
+
+def _flag(var: str) -> str:
+    """그 요인의 결측 표시자 이름. 세대수만 접두어 없이 지어졌다."""
+    return "households_missing" if var == "log_households" else f"{var}_missing"
 
 
 def _design(hed, alpha, spec, knots, drop: tuple[str, ...] = ()):
@@ -65,7 +67,12 @@ def _design(hed, alpha, spec, knots, drop: tuple[str, ...] = ()):
         cols = []
         for var in drop:
             cols += [c for c in spline_terms.get(var, []) if c in X.columns]
-            cols += [c for c in X.columns if c == f"{var}_missing"]
+            # 같은 단지에서 함께 비는 요인은 표시자 하나를 나눠 쓴다(이름은 첫 요인 것). 남는 요인이
+            # 아직 쓰는 표시자까지 빼면 그 요인의 손실이 뺀 요인의 손실로 적힌다.
+            gone = alpha[var].isna()
+            if not any(v in spline_terms and v not in drop and alpha[v].isna().equals(gone)
+                       for v in ABLATABLE if v != var):
+                cols += [c for c in X.columns if c == _flag(var)]
         if cols:
             X = X.drop(columns=cols)
     return sm.add_constant(X.astype(float), has_constant="add")
@@ -89,13 +96,7 @@ def run(months: int, spec_key: str, folds: int, drop: tuple[str, ...],
         tau2 = float(fit["tau"]) ** 2
 
         # 매듭은 전체로 한 번 만든다. 겹마다 다시 만들면 겹 사이 비교가 흐려진다.
-        nk = hedonic.knots_for(len(alpha))
-        knots = {}
-        for var in ABLATABLE:
-            if var in alpha.columns and alpha[var].notna().any():
-                k = hedonic._knots(alpha[var].dropna().astype(float).to_numpy(), nk)
-                if k:
-                    knots[var] = k
+        knots = hedonic.stage2_knots(alpha)
 
         y = alpha["alpha"].astype(float).to_numpy()
         se = alpha["se_alpha"].astype(float).to_numpy()

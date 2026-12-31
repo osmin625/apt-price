@@ -48,6 +48,12 @@ class Complex(Base):
     # 경제, 거래 유동성, 학군 형성까지 세대수에 딸려 온다.
     household_count: Mapped[int | None] = mapped_column(Integer)
     dong_count: Mapped[int | None] = mapped_column(Integer)
+    # 밀도 — 용적률(%)과 세대당 대지면적(㎡). 출처는 단지 대장 하나뿐이라 세대수처럼 '누가 채웠나' 를
+    # 가를 일이 없다. `scripts/ingest_bld_recap.py` 가 채우고, 대장이 없거나 못 믿으면 비운다.
+    # 세대당 대지의 분모는 위의 `household_count` 가 아니라 **그 대장이 말한 세대수**다 — 같은 줄의
+    # 대지면적과 세대수의 비라야 한다. 비가 안 맞는 것이 드러난 대장이면 비운다(`Reading.land_hh`).
+    far_pct: Mapped[float | None] = mapped_column(Float)
+    land_hh_m2: Mapped[float | None] = mapped_column(Float)
     kapt_code: Mapped[str | None] = mapped_column(String(20), index=True)
     # K-apt 의 codeAptNm — '아파트' / '도시형생활주택' / '주상복합' 등.
     # 국토부 실거래가에는 이 구분이 없어 전용면적으로 추정했는데, 실제 값이 있으면

@@ -1,5 +1,5 @@
 """단지 지번으로 건축물대장 총괄표제부(한 동짜리는 표제부)를 받아 `bld_recaps` 에 담고,
-**비어 있는 세대수를 메운다.**
+**비어 있는 세대수를 메우고 용적률·세대당 대지를 적는다.**
 
 사용법:
     python -m scripts.ingest_bld_recap                  # 아직 안 물은 단지와 '0건' 이던 단지(처음은 두 시간 반쯤)
@@ -17,8 +17,10 @@
 붙는다 — 단지의 3분의 2 가 비어 있었다(그 절반 가까이는 K-apt 에 있는데 이름으로 못 붙인 곳이다). 모델은 그 단지들을 중앙값으로 메우고 결측 표시자 하나로 받았다
 (`hedonic._stage2_design`). 대장에는 한 동짜리 단지까지 세대수가 있다.
 
-같은 줄에 용적률·대지면적도 온다. 그것은 아직 모델에 안 쓴다 — 요인으로 넣을지는
-[docs/model/density.md](../../docs/model/density.md) 가 잰다. `--csv` 가 그 측정의 후보 표를 낸다.
+같은 줄에 용적률·대지면적도 온다. `Complex.far_pct`·`land_hh_m2` 로 적고 모델의 요인이 된다
+(잰 기록은 [docs/model/density.md](../../docs/model/density.md)). 출처가 대장 하나라 세대수처럼
+주인을 가를 일이 없다 — 매번 규칙이 말하는 값으로 맞추고, 못 믿게 되면 비운다. `--csv` 는 그것을
+재던 후보 표를 낸다.
 
 ## K-apt 값은 덮지 않는다
 
@@ -50,6 +52,8 @@
 - **대조를 통과한 비율이 무너져도 실패다.** 대장은 멀쩡한데 견주는 쪽(전수 합·거래의 동 이름)이
   망가지면 K-apt 와 어긋나는 값은 하나도 안 나온다 — 통과하는 단지가 없어질 뿐이고, 채우기는
   이미 채운 값을 전부 비운 채 성공으로 끝난다.
+- **밀도도 같은 까닭으로 붙은 비율을 본다.** 대장에서 용적률 칸만 비어 오면 세대수 검사는 전부
+  통과하고, 두 요인은 결측 표시자만 남은 채 조용히 사라진다.
 """
 
 from __future__ import annotations
@@ -113,6 +117,12 @@ KIND_MATCH_MIN = 0.90
 # 숫자를 하나 붙여 보면 35%, 한 구의 전수만 절반이면 그 구가 0~2% 로 떨어진다.
 PASS_MIN = 0.85
 DIST_PASS_MIN = 0.70
+
+# 받은 대장에서 용적률이 읽히는 비율의 하한 — 전체와 구별. 잰 값은 전체 83%, 가장 낮은 군포시·동안구가
+# 66%다. 1기 신도시가 있는 구가 낮다 — 1990년대 초 대장은 대지면적 칸이 비어 있는 곳이 많다. 전체
+# 하한은 그 구보다 낮아야 한다. 0.70 이던 때는 빈 DB 에서 두 구 중 하나만 받으면 멀쩡한 대장이 실패했다.
+FAR_MIN = 0.60
+DIST_FAR_MIN = 0.45
 
 # 채울 단지의 대장이 K-apt 전수의 그 지번 단지와 다른 비율의 상한. 잰 값은 5%(694곳 중 34곳)다 —
 # 대부분 K-apt 가 1·2단지를 묶어 관리하는 곳의 한쪽이거나 대장이 두 단지를 합쳐 적은 곳이다.
@@ -524,6 +534,19 @@ def audit(db, ev: dict | None = None) -> list[str]:
         bad.append("대조를 통과한 단지가 너무 적습니다 — " + " · ".join(f"{a} {x:,}/{y:,} ({x / y:.0%})" for a, x, y in low)
                    + ". 대장이 아니라 견주는 쪽(전수 표제부·거래의 동 이름)이 망가졌을 수 있습니다. "
                    "이대로 채우면 이미 채운 세대수를 비웁니다")
+    # ⑦ 용적률이 읽히는 비율. 여기까지는 전부 세대수의 검사라, 용적률·대지면적 칸만 비어 와도 다 지나간다
+    n_far = collections.Counter(cxs[cid].sgg_cd for cid, rd in read.items() if not rd.far_why)
+    all_far = sum(n_far.values())
+    if n_got:
+        print(f"대장을 받은 {n_got:,}곳 중 {all_far:,}곳에서 용적률을 읽었다 ({all_far / n_got:.1%})")
+    low = [(name(s), n_far[s], got[s]) for s in sorted(got)
+           if got[s] >= DIST_MIN_N and n_far[s] / got[s] < DIST_FAR_MIN]
+    if n_got >= MATCH_MIN_N and all_far / n_got < FAR_MIN:
+        low.insert(0, ("전체", all_far, n_got))
+    if low:
+        bad.append("용적률을 읽은 단지가 너무 적습니다 — " + " · ".join(f"{a} {x:,}/{y:,} ({x / y:.0%})" for a, x, y in low)
+                   + ". 용적률·대지면적 칸이 비어 왔거나 이름이 바뀌었을 수 있습니다. 이대로 채우면 이미 적은 "
+                   "용적률·세대당 대지를 비웁니다")
     if thin:
         print(f"[!] K-apt 와 견줄 쌍이 {DIST_MIN_N}곳이 안 돼 구별로 확인하지 못한 구: {' · '.join(thin)}")
     wait = sum(1 for rec in recs.values() if rec.kind == "recap" and not rule.rows_of(rec.title_json))
@@ -533,17 +556,26 @@ def audit(db, ev: dict | None = None) -> list[str]:
     return bad
 
 
-def pending(db) -> tuple[int, int]:
-    """채우기를 다시 돌리면 달라질 단지 수 — (채울 곳, 비울 곳). 쓰지 않는다. 검진이 부른다.
+def _density(rd: rule.Reading | None) -> tuple[float | None, float | None]:
+    """단지에 적을 (용적률, 세대당 대지). 못 믿는 값은 None."""
+    if rd is None or rd.far_why:
+        return None, None
+    return rd.far, rd.land_hh or None
+
+
+def pending(db) -> tuple[int, int, int]:
+    """채우기를 다시 돌리면 달라질 단지 수 — (세대수 채울 곳, 비울 곳, 밀도가 어긋난 곳). 쓰지 않는다.
+    검진이 부른다.
 
     대장을 받은 뒤에도 채울 값은 달라진다. 실거래 적재가 새 단지를 그 지번에 올리면 '한 지번에
     단지 여럿' 이 되고, 전수 표제부를 다시 받으면 견줄 합이 바뀐다.
     """
     read = readings(db)
     recs = {r.complex_id: r for r in db.execute(select(BldRecap)).scalars()}
-    add = drop = 0
+    add = drop = off = 0
     for cx in db.execute(select(Complex)).scalars():
         rec = recs.get(cx.id)
+        off += (cx.far_pct, cx.land_hh_m2) != _density(read.get(cx.id))
         if rec is None or (cx.household_count and not _mine(cx, rec)):
             continue
         want = read[cx.id].hh_ok if cx.id in read else 0
@@ -551,7 +583,13 @@ def pending(db) -> tuple[int, int]:
             add += 1
         elif not want and _mine(cx, rec):
             drop += 1
-    return add, drop
+    return add, drop, off
+
+
+def missing_columns(db) -> list[str]:
+    """아직 `scripts.migrate` 를 안 돌린 DB 에 없는 단지 컬럼. 있으면 조회가 통째로 실패한다."""
+    have = {c["name"] for c in inspect(db.get_bind()).get_columns(Complex.__tablename__)}
+    return [c for c in ("far_pct", "land_hh_m2") if c not in have]
 
 
 def fill(db, read: dict[int, rule.Reading]) -> dict[str, int]:
@@ -585,6 +623,20 @@ def fill(db, read: dict[int, rule.Reading]) -> dict[str, int]:
     return dict(out)
 
 
+def fill_density(db, read: dict[int, rule.Reading]) -> dict[str, int]:
+    """용적률·세대당 대지를 규칙이 말하는 값으로 맞춘다. 대장이 없거나 못 믿으면 비운다."""
+    out = collections.Counter()
+    for cx in db.execute(select(Complex)).scalars():
+        want = _density(read.get(cx.id))
+        if (cx.far_pct, cx.land_hh_m2) != want:
+            out["바꿈" if want[0] else "비움"] += 1
+            cx.far_pct, cx.land_hh_m2 = want
+        out["용적률 있음"] += want[0] is not None
+        out["세대당 대지 있음"] += want[1] is not None
+    db.commit()
+    return dict(out)
+
+
 def write_csv(path: str, db, read: dict[int, rule.Reading]) -> int:
     """단지별 표. `cv_catalyst --table` 이 읽는 모양이다.
 
@@ -592,17 +644,14 @@ def write_csv(path: str, db, read: dict[int, rule.Reading]) -> int:
     `far`·`land_hh`·`hh`·`kind` 는 눈으로 보는 열이다 — 빈 칸이 있어 요인으로 주면 0 으로 읽힌다.
     `lland` 를 쓸 때는 `miss` 와 `lmiss` 를 같이 준다(`lmiss` 는 용적률은 있고 세대당 대지만 못 쓰는 곳).
 
-    세대당 대지는 **대장이 말한 세대수**로 나눈다. 채울 값(`hh_ok`)이 아니다 — 같은 줄의
-    대지면적과 세대수의 비라 단지가 한 필지에 다 안 들어가도 비는 맞는다. 합계 줄이 섞인 표제부와
-    전수 표제부 합과 다른 줄만 뺀다(`lmiss`). 세대수 칸이 틀린 대장이 거기 있고(삼성미도 12 — 실제 76, 세대당 281㎡ 로
-    표의 최댓값이었다), 옆 단지까지 센 대장과 가를 근거가 없다.
+    세대당 대지는 모델에 적는 값과 같은 규칙이다(`Reading.land_hh`). 못 쓰는 곳이 `lmiss` 다.
     """
     cxs = {c.id: c for c in db.execute(select(Complex)).scalars()}
     recs = {r.complex_id: r for r in db.execute(select(BldRecap)).scalars()}
     old_before = dt.date.today().year - 30
     has = {cid: rd for cid, rd in read.items() if not rd.far_why}
     lf = {cid: math.log(rd.far) for cid, rd in has.items()}
-    ll = {cid: math.log(rd.land / rd.hh) for cid, rd in has.items() if rd.hh and rd.hh_why not in (rule.CENSUS_WHY, rule.TOTAL_ROW_WHY)}
+    ll = {cid: math.log(rd.land_hh) for cid, rd in has.items() if rd.land_hh}
     mlf = sum(lf.values()) / max(len(lf), 1)
     mll = sum(ll.values()) / max(len(ll), 1)
     rows = []
@@ -618,7 +667,7 @@ def write_csv(path: str, db, read: dict[int, rule.Reading]) -> int:
             "old30": old, "old_miss": int(old and cid not in has),
             "old_lfar": round(x * old, 5), "old_lland": round(g * old, 5),
             "far": rd.far if cid in has else "",
-            "land_hh": round(rd.land / rd.hh, 2) if cid in ll else "",
+            "land_hh": rd.land_hh if cid in ll else "",
             "hh": (rd.hh_ok or "") if rd else "",
             "hh_filled": int(rec is not None and _mine(cx, rec)),
         })
@@ -635,7 +684,7 @@ def main() -> int:
     ap.add_argument("--refetch", action="store_true", help="이미 받은 단지도 다시 묻는다")
     ap.add_argument("--limit", type=int, help="이번에 물을 단지 수")
     ap.add_argument("--check", action="store_true", help="받지 않고 대조·채우기만")
-    ap.add_argument("--no-fill", action="store_true", help="세대수를 채우지 않는다")
+    ap.add_argument("--no-fill", action="store_true", help="세대수·용적률·세대당 대지를 쓰지 않는다")
     ap.add_argument("--csv", help="단지별 표를 이 경로에 쓴다")
     args = ap.parse_args()
 
@@ -645,6 +694,10 @@ def main() -> int:
     if not inspect(engine).has_table(BldRecap.__tablename__):
         print("[X] bld_recaps 테이블이 없습니다 → python -m scripts.migrate")
         return 1
+    with SessionLocal() as db:
+        if (gone := missing_columns(db)):
+            print(f"[X] complexes 에 {'·'.join(gone)} 컬럼이 없습니다 → python -m scripts.migrate")
+            return 1
     if not args.check and not br.available():
         print("[X] MOLIT_SERVICE_KEY 가 없습니다(backend/.env)")
         return 1
@@ -673,6 +726,8 @@ def main() -> int:
             got = fill(db, read)
             print("세대수: " + " · ".join(f"{k} {v:,}" for k, v in sorted(got.items())))
             read = readings(db, ev)  # 채운 뒤에는 '내 값' 이 달라진다
+            got = fill_density(db, read)
+            print("밀도: " + " · ".join(f"{k} {v:,}" for k, v in sorted(got.items())))
         have = db.scalar(select(func.count(Complex.id)).where(Complex.household_count > 0))  # 0 으로 적힌 곳은 빈 것이다
         total = db.scalar(select(func.count(Complex.id)))
         print(f"세대수 확보 {have:,}곳 / {total:,}곳")

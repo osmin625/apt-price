@@ -443,6 +443,10 @@ FACTOR_REF = {
     # 단지 최고층. 15층이 기준인 이유: 중위가 18층인데, 15층은 '구축 중층 단지' 의
     # 전형이라 '거기서 몇 층 더 높으면 얼마' 로 읽기 쉽다.
     "top_floor": 15.0,
+    # 밀도. 용적률 200% 는 3종 주거지역 아파트의 흔한 값이고, 세대당 대지 50㎡ 는 열다섯 평쯤이다.
+    # 둘 다 중위 근처다.
+    "far": 200.0,
+    "land_hh": 50.0,
     # 주변 입지. 기준은 전부 **중위 근처의 읽기 쉬운 값**으로 잡았다.
     # (실측 중위: 초등 314m · 중등 506m · 학원 44개 · 유흥주점 0개)
     "elem_dist": 300.0,
@@ -467,12 +471,29 @@ _BRAND_LABEL = {"기타브랜드": "기타 브랜드"}
 
 _TOPFLOOR_POINTS = [(5, "5층"), (10, "10층"), (15, "15층"), (20, "20층"),
                     (25, "25층"), (30, "30층"), (40, "40층")]
+_FAR_POINTS = [(100, "100%"), (150, "150%"), (200, "200%"), (250, "250%"),
+               (300, "300%"), (400, "400%"), (600, "600%")]
+_LAND_POINTS = [(20, "20㎡"), (30, "30㎡"), (40, "40㎡"), (50, "50㎡"),
+                (65, "65㎡"), (80, "80㎡"), (100, "100㎡")]
 _ELEM_POINTS = [(80, "80m"), (150, "150m"), (300, "300m"), (500, "500m"),
                 (800, "800m"), (1200, "1200m"), (1500, "1500m+")]
 _MID_POINTS = [(150, "150m"), (300, "300m"), (500, "500m"), (800, "800m"),
                (1200, "1200m"), (1500, "1500m+")]
 _ACADEMY_POINTS = [(5, "5개"), (15, "15개"), (30, "30개"), (50, "50개"),
                    (80, "80개"), (150, "150개"), (300, "300개")]
+# 비어 있을 수 있는 단지 요인 — (모델 열, FACTOR_REF 키, 이름, 결측 표시자).
+_BLANKABLE = (
+    ("log_households", "households", "세대수", "households_missing"),
+    ("top_floor", "top_floor", "최고층", "top_floor_missing"),
+    ("log_far", "far", "용적률", "log_far_missing"),
+    ("log_land_hh", "land_hh", "세대당 대지", "log_land_hh_missing"),
+    ("elem_dist", "elem_dist", "초등학교", "elem_dist_missing"),
+    ("mid_dist", "mid_dist", "중학교", "mid_dist_missing"),
+    ("academy", "academy", "학원", "academy_missing"),
+    ("adult", "adult", "유흥주점", "adult_missing"),
+)
+# 로그로 넣은 요인. '1세대당'·'1%당' 은 뜻이 없어 2배당으로 읽는다.
+_LOG_NAMES = {"households": "세대수", "far": "용적률", "land_hh": "세대당 대지"}
 _ADULT_POINTS = [(0, "없음"), (2, "2곳"), (5, "5곳"), (10, "10곳"),
                  (25, "25곳"), (60, "60곳")]
 
@@ -490,6 +511,8 @@ _CURVE_RANGE = {
     "age": (0.0, 45.0),
     "households": (100.0, 3500.0),
     "top_floor": (5.0, 40.0),
+    "far": (100.0, 700.0),
+    "land_hh": (15.0, 110.0),
     "elem_dist": (60.0, 1500.0),
     "mid_dist": (100.0, 1500.0),
     "academy": (0.0, 300.0),
@@ -499,7 +522,7 @@ _CURVE_RANGE = {
 _RANGE_VAR = {
     "area": "area_m2", "walk": "walk_min", "gangnam": "gangnam_min",
     "age": "age", "households": "households",
-    "top_floor": "top_floor",
+    "top_floor": "top_floor", "far": "far", "land_hh": "land_hh",
     "elem_dist": "elem_dist", "mid_dist": "mid_dist",
     "academy": "academy", "adult": "adult",
 }
@@ -620,9 +643,10 @@ def _factor(
             "significant": lin.get("significant"),
             "joint_note": lin.get("joint_note"),
         }
-        # 비선형항을 뺀 제약 모델의 직선. 곡선과 겹쳐 그려 굽은 정도를 보여 준다.
+        # 비선형항을 뺀 제약 모델의 직선. 곡선과 겹쳐 그려 굽은 정도를 보여 준다. 매듭이 없는
+        # 요인은 처음부터 직선이라 같은 선을 두 번 그릴 뿐이다.
         lc = lin.get("linear_coef")
-        if lc is not None:
+        if lc is not None and knots:
             lb = lc * ref_m
             out["linear_curve"] = {
                 "x": out["curve"]["x"],
@@ -700,9 +724,9 @@ def _dong_rank_levels(fit: dict) -> list[dict]:
 def factor_payload(fit: dict) -> dict:
     """모델 계수를 '기준 대비 %'로 환산한 요인별 보정계수.
 
-    함수 형태를 미리 정하지 않는다. 연속 요인은 전부 제한 3차 스플라인으로
+    함수 형태를 되도록 미리 정하지 않는다. 연속 요인은 제한 3차 스플라인으로
     유연하게 적합한 뒤 **비선형항이 유의한지 검정**해서, 선형인지 아닌지를
-    데이터가 답하게 한다. 실제로 수원 데이터에서는 미리 정했던 형태가
+    데이터가 답하게 한다(`hedonic.LINEAR_VARS` 와 매듭이 겹치는 요인만 직선이다). 실제로 수원 데이터에서는 미리 정했던 형태가
     절반쯤 틀렸다 — 도보거리는 직선이었고 강남 접근성은 직선이 아니었다.
     """
     terms = {t["name"]: t for t in fit["terms"]}
@@ -789,9 +813,20 @@ def factor_payload(fit: dict) -> dict:
         ("top_floor", "top_floor", "단지 최고층", "층", "단지 최고층",
          FACTOR_REF["top_floor"], _TOPFLOOR_POINTS,
          "그 집이 몇 층인지가 아니라 단지가 몇 층짜리인지다. 위 '층' 카드와는 "
-         "다른 것으로, 용적률·조망·시공 시기가 함께 들어온다. 세대수와도 겹치지 "
+         "다른 것으로, 조망·시공 시기가 함께 들어온다. 세대수와도 겹치지 "
          "않는다 — 1,000세대가 10동 10층일 수도 2동 30층일 수도 있다.",
          lambda x: x),
+        ("far", "log_far", "용적률", "%", "용적률(%)",
+         FACTOR_REF["far"], _FAR_POINTS,
+         "대지면적 대비 지상 연면적의 비율로, 건축물대장에서 읽는다. 높을수록 같은 땅에 많이 "
+         "지은 것이다. 낮은 밀도의 쾌적함과 넓은 대지 지분, 고밀 주상복합이라는 유형이 함께 "
+         "들어오고 어느 쪽인지는 가르지 못한다. 로그를 직선으로 넣어 모양은 정해 둔 것이다. "
+         "대장이 없거나 대지면적 칸이 빈 단지는 결측 표시자가 받는다.", lambda x: math.log(x)),
+        ("land_hh", "log_land_hh", "세대당 대지", "㎡", "세대당 대지면적(㎡)",
+         FACTOR_REF["land_hh"], _LAND_POINTS,
+         "단지의 대지면적을 세대수로 나눈 값이다. 집마다의 등기 대지지분이 아니라 단지 평균이다. "
+         "같은 용적률이면 큰 평형이 많은 단지일수록 넓다. 상가·업무 동과 한 대지를 쓰는 단지는 그 "
+         "땅까지 세어 넓게 나온다. 로그를 직선으로 넣어 모양은 정해 둔 것이다.", lambda x: math.log(x)),
         ("elem_dist", "elem_dist", "초등학교까지", "m", "가장 가까운 초등학교(m)",
          FACTOR_REF["elem_dist"], _ELEM_POINTS,
          "직선거리다. 길을 건너는지는 보지 않는다 — '초품아' 라고 부르는 것의 핵심은 "
@@ -809,7 +844,7 @@ def factor_payload(fit: dict) -> dict:
         ("adult", "adult", "유흥주점", "곳", "유흥주점·무도유흥(500m)",
          FACTOR_REF["adult"], _ADULT_POINTS,
          "식품위생법상 '일반유흥주점·무도유흥주점' 이다. 요리주점·생맥주 같은 "
-         "일반 술집은 여기 안 들어간다 — 둘을 섞어서 재면 효과가 사라진다. "
+         "일반 술집은 여기 안 들어간다. 섞으면 생활 상권과 유흥가를 못 가른다. "
          "0곳인 단지가 많아 분위 매듭이 겹치므로 직선으로만 들어간다.", lambda x: x),
     ]
     for key, var, label, unit, xlab, ref, points, note, fx in plan:
@@ -827,9 +862,9 @@ def factor_payload(fit: dict) -> dict:
             if head:
                 t = {**t, "linear_coef": head["coef"], "linear_se": head.get("se")}
         if t.get("linear_coef") is not None:
-            # '1m 당 -0.014%' 는 읽을 수 없다. 거리는 100m, 세대수는 2배로 읽는다.
+            # '1m 당 -0.014%' 는 읽을 수 없다. 거리는 100m, 로그로 넣은 요인은 2배로 읽는다.
             mult, label_ = (
-                (math.log(2), "세대수 2배당") if key == "households"
+                (math.log(2), f"{_LOG_NAMES[key]} 2배당") if key in _LOG_NAMES
                 else (100.0, "100m당") if unit == "m"
                 else (1.0, f"1{unit}당")
             )
@@ -909,14 +944,15 @@ def factor_payload(fit: dict) -> dict:
             f"전용 {FACTOR_REF['area_m2']:.0f}㎡ · 중층 · 최신월 · "
             f"도보 {FACTOR_REF['walk_min']:.0f}분 · 강남 {FACTOR_REF['gangnam_min']:.0f}분 · "
             f"연식 {FACTOR_REF['age']:.0f}년 · {FACTOR_REF['households']:.0f}세대 · "
-            f"최고 {FACTOR_REF['top_floor']:.0f}층 · 브랜드 없음 · "
+            f"최고 {FACTOR_REF['top_floor']:.0f}층 · "
+            f"용적률 {FACTOR_REF['far']:.0f}% · 세대당 대지 {FACTOR_REF['land_hh']:.0f}㎡ · 브랜드 없음 · "
             f"초등 {FACTOR_REF['elem_dist']:.0f}m · 중등 {FACTOR_REF['mid_dist']:.0f}m · "
             f"학원 {FACTOR_REF['academy']:.0f}개 · 유흥주점 없음"
         ),
         "note": (
             "각 요인을 기준값에서 움직였을 때 전용 평당가가 몇 % 달라지는지입니다. "
-            "다른 요인은 모두 고정한 순효과입니다. 연속 요인은 형태를 미리 정하지 않고 "
-            "스플라인으로 적합한 뒤 직선인지 아닌지를 검정했습니다."
+            "다른 요인은 모두 고정한 순효과입니다. '선형'·'비선형' 이 붙은 요인은 형태를 미리 "
+            "정하지 않고 스플라인으로 적합한 뒤 직선인지 아닌지를 검정했습니다."
         ),
         "factors": out,
     }
@@ -968,9 +1004,8 @@ def model_price(db, fit: dict, side: dict) -> dict | None:
 
     여기서는 **측정 가능한 요인만으로** 값을 다시 세운다.
 
-    - **요인 기준**: Stage 2 가 역거리·강남접근성·연식·세대수·노선·자치구로 예측한
-      단지 수준(predicted α̂)에서 출발. 그 단지의 관측되지 않은 프리미엄은 빼고,
-      펀더멘털만으로 얼마여야 하는지를 낸다.
+    - **요인 기준**: Stage 2 가 단지 요인으로 예측한 단지 수준(predicted α̂)에서 출발.
+      그 단지의 관측되지 않은 프리미엄은 빼고, 펀더멘털만으로 얼마여야 하는지를 낸다.
     - **시장 기준**: 실제 관측된 단지 수준(α̂_c)에서 출발. 단지 프리미엄을 인정한다.
 
     둘 다 α 는 `전용 84㎡ · 중층 · 최신월` 기준이므로, 여기에 이 매물의 면적·층·
@@ -1077,6 +1112,19 @@ def model_price(db, fit: dict, side: dict) -> dict | None:
             "key": "top_floor", "label": "단지 최고층",
             "value": f"{float(tf):.0f}층", "pct": _pct(d),
         })
+    # 밀도. 대장이 없는 단지는 아래 '자료 없음' 줄이 받는다.
+    for key, var, label, fmt_ in (
+        ("far", "log_far", "용적률", "{:.0f}%"),
+        ("land_hh", "log_land_hh", "세대당 대지", "{:.0f}㎡"),
+    ):
+        v = row.get(var)
+        if v is None or v != v:
+            continue
+        d = spline_val(var, float(v)) - spline_val(var, math.log(FACTOR_REF[key]))
+        complex_parts.append({
+            "key": key, "label": label,
+            "value": fmt_.format(math.exp(float(v))), "pct": _pct(d),
+        })
     for key, label, fmt_ in (
         ("elem_dist", "초등학교까지", "{:.0f}m"),
         ("mid_dist", "중학교까지", "{:.0f}m"),
@@ -1092,6 +1140,22 @@ def model_price(db, fit: dict, side: dict) -> dict | None:
         complex_parts.append({
             "key": key, "label": label,
             "value": fmt_.format(float(v)), "pct": _pct(d),
+        })
+
+    # 자료가 없는 요인. 적합에는 '중앙값 + 결측 표시자' 로 들어가 요인 기준 시세를 움직인다. 줄이
+    # 없으면 그 몫(대장이 없는 단지에서 몇 %)이 까닭 없이 섞이고, 줄을 다 더해도 값이 안 맞는다.
+    blank, d = [], 0.0
+    for var, key, label, flag in _BLANKABLE:
+        if var not in sterms or var not in row or row[var] == row[var]:
+            continue
+        ref = FACTOR_REF[key]
+        mid = float(fit["alpha"][var].astype(float).median())
+        d += spline_val(var, mid) - spline_val(var, math.log(ref) if var.startswith("log_") else ref)
+        d += (terms.get(flag) or {}).get("coef", 0.0)
+        blank.append(label)
+    if blank:
+        complex_parts.append({
+            "key": "blank", "label": "자료 없음", "value": "·".join(blank), "pct": _pct(d),
         })
 
     bname, bcoef = _brand_term(terms, row["complex_name"])
@@ -1125,8 +1189,7 @@ def model_price(db, fit: dict, side: dict) -> dict | None:
         "complex_parts": complex_parts,
         "reference": fit["stage1"].get("reference"),
         "note": (
-            "요인 기준은 역거리·강남접근성·연식·세대수·단지 최고층·브랜드·"
-            "학교 거리·학원 수·유흥주점·노선·자치구만으로 세운 값입니다. "
+            "요인 기준은 모델에 든 요인만으로 세운 값입니다. "
             "재건축 기대처럼 측정하지 않은 것은 빠져 있습니다. "
             "시장 기준은 그 단지가 실제로 거래되는 수준에서 출발합니다. "
             "둘의 차이가 그 단지에 붙어 있는 프리미엄입니다."

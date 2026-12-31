@@ -314,13 +314,7 @@ def run_one(rows, months: int, key: str, folds: int, reps: int, inner: int, plac
     tau2 = float(fit["tau"]) ** 2
 
     # 매듭은 전체로 한 번 — cv_model 과 같은 방식.
-    nk = hedonic.knots_for(len(alpha))
-    knots = {}
-    for var in cv_model.ABLATABLE:
-        if var in alpha.columns and alpha[var].notna().any():
-            k = hedonic._knots(alpha[var].dropna().astype(float).to_numpy(), nk)
-            if k:
-                knots[var] = k
+    knots = hedonic.stage2_knots(alpha)
 
     X = cv_model._design(hedonic, alpha, spec, knots).to_numpy()
     y = alpha["alpha"].astype(float).to_numpy()
