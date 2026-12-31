@@ -5,7 +5,7 @@ import ChartLink, { chartDomId } from '../../shared/ChartLink'
 import Hint from '../../shared/Hint'
 import Modal from '../../shared/Modal'
 import { BLOG, KINDS, TREES, WHO, answered, effective, hungOf, listOf, treeOf, visible, withShown } from '../guide/catalog'
-import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, firstHomeVerdict } from '../guide/firstHome'
+import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, firstHomeBasis, firstHomePerks, firstHomeVerdict } from '../guide/firstHome'
 
 /**
  * 집 구하기 — 거래 유형(월세·전세·매매)을 고르면 세 갈래(나 · 중개사 · 은행·기관)의 결정 트리가 나온다. 칸에는 짧은 이름만
@@ -118,15 +118,17 @@ function FirstHome({ fh, setFh, horizon }) {
   const a = { ...FH_DEFAULT, ...fh }
   const said = FH_QUESTIONS.map((q) => {
     const o = q.options.find((x) => x.v === a[q.k])
-    return o ? o.said || o.label : '집값 미정'
+    return o ? o.said || o.label : q.unset
   }).join(' · ')
+  // 기본값이 없는 물음(집값·나이)은 고를 때까지 접힌 채로도 보인다 — 집값은 판정을, 나이는 한도를 가른다.
+  const unset = FH_QUESTIONS.filter((q) => q.unset && !a[q.k])
   return (
     <div className="gd-fh">
       <div className="gd-fh-head">
         생애최초 취득세 감면
         <span className={`badge gd-verdict ${VERDICT[v.state][1]}`}>{VERDICT[v.state][0]}</span>
         <Hint notes={[
-          `${FIRST_HOME.law}. ${FIRST_HOME.until} 취득분까지이고, ${FIRST_HOME.checked} 에 법제처 원문으로 확인했습니다. 한도·집값 상한은 법이 바뀌면 달라지니 위택스에서 다시 보세요.`,
+          `${firstHomeBasis()} 한도·집값 상한은 법이 바뀌면 달라지니 위택스에서 다시 보세요.`,
           '실거주·첫 집을 기본으로 두었어요. 아니면 펼쳐서 바꾸세요.',
         ]} />
       </div>
@@ -136,9 +138,9 @@ function FirstHome({ fh, setFh, horizon }) {
           {open ? '접기' : '내 경우로 바꾸기'}
         </button>
       </div>
-      {(open || !a.price) && (
+      {(open || unset.length > 0) && (
         <div className="gd-fh-qs">
-          {FH_QUESTIONS.filter((q) => open || q.k === 'price').map((q) => (
+          {(open ? FH_QUESTIONS : unset).map((q) => (
             <div key={q.k} className="gd-my-row">
               <span className="gd-my-q">{q.q}</span>
               <div className="gd-chips">
@@ -149,7 +151,7 @@ function FirstHome({ fh, setFh, horizon }) {
                     {o.label}
                   </button>
                 ))}
-                {q.k === 'first' && <Hint notes={['아래 가운데 하나뿐이면 집을 가진 적 없는 것으로 봅니다.', ...FH_SMALL]} />}
+                {q.k === 'first' && <Hint notes={['아래에 드는 것뿐이면 집을 가진 적 없는 것으로 봅니다.', ...FH_SMALL]} />}
               </div>
             </div>
           ))}
@@ -159,7 +161,7 @@ function FirstHome({ fh, setFh, horizon }) {
       {v.warns.length > 0 && <ul className="gd-fh-lines">{v.warns.map((r) => <li key={r} className="is-warn">{r}</li>)}</ul>}
       {v.state === 'yes' && (
         <ul className="gd-fh-lines">
-          {FIRST_HOME_PERKS.map((p) => <li key={p.t} className={p.warn ? 'is-warn' : undefined}>{p.t}</li>)}
+          {firstHomePerks(a).map((p) => <li key={p.t} className={p.warn ? 'is-warn' : undefined}>{p.t}</li>)}
         </ul>
       )}
     </div>

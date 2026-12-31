@@ -382,11 +382,18 @@
     },
     {
      "kind": "official",
-     "title": "생애 첫 주택, 나이·결혼여부 관계없이 취득세 감면",
-     "by": "대한민국 정책브리핑",
-     "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148875807",
-     "why": "생애최초 감면이 생긴 때의 정부 설명 — 한도·기한은 그 뒤 바뀌었을 수 있다.",
-     "when": "2022-06"
+     "title": "지방세특례제한법 제36조의3(생애최초 주택 구입에 대한 취득세 감면)",
+     "by": "법제처 국가법령정보센터",
+     "url": "https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EC%A7%80%EB%B0%A9%EC%84%B8%ED%8A%B9%EB%A1%80%EC%A0%9C%ED%95%9C%EB%B2%95/%EC%A0%9C36%EC%A1%B0%EC%9D%983",
+     "why": "판정이 기대는 조문 — 무주택으로 쳐 주는 예외와 추징 조건의 원문."
+    },
+    {
+     "kind": "official",
+     "title": "[2224184] 지방세특례제한법 일부개정법률안(대안)(행정안전위원장)",
+     "by": "국회 의안정보시스템",
+     "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_F0035E23BF18473F9449394C391EAD",
+     "why": "생애최초 감면을 고친 개정안 — 의안원문에 개정문·부칙·신구조문대비표가 있다.",
+     "when": "2026-12"
     },
     {
      "kind": "post",
