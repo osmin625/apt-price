@@ -983,6 +983,12 @@ def run_whole() -> dict[str, bool]:
         w.api.no_titles = lambda bun: int(bun) % 9 == 0     # 표제부 호출만 빈다
         code = w.run("--refetch")
         out["받아 둔 동별 표제부를 빈 응답으로 덮지 않는다"] = code == 0 and same() == before
+        w.api.no_titles = lambda bun: False
+        w.api.empty = lambda n, bun: True                   # 다시 묻는 동안 API 가 통째로 비었다
+        n = len(w.api.lots())
+        code = w.run("--refetch")
+        out["받아 둔 단지가 연달아 '0건' 으로 와도 멈춘다"] = (
+            code == 1 and len(w.api.lots()) == n + ing.NONE_RUN_MAX and same() == before and w.hh() == hh)
     return out
 
 
@@ -1070,14 +1076,67 @@ def run_odd() -> dict[str, bool]:
         code = w.run()
         n = len(w.api.lots())
         out["한 필지의 응답이 이상해도 나머지를 받아 채운다"] = (
-            code == 0 and len(w.recs()) == 65 and 30 not in w.recs() and w.empty_ones() == [300] * 6
-            and "건너뛴 단지 1곳" in w.said)
+            code == 0 and len(w.recs()) == 66 and (w.recs()[30].kind, w.recs()[30].skip) == ("", "odd")
+            and w.empty_ones() == [300] * 6 and "건너뛴 단지 1곳" in w.said)
         w.run()
         out["건너뛴 단지는 다음 실행에서 다시 묻는다"] = w.api.lots()[n:] == ["0030"]
     with world() as w:
         w.api.odd = lambda bun: int(bun) >= 55
         code = w.run()
         out["이상한 응답이 이어지면 멈춘다"] = code == 1 and len(w.api.lots()) == 54 + ing.NONE_RUN_MAX and w.empty_ones() == [None] * 6
+
+    # 늘 이상한 필지 다섯이 흩어져 있다. 첫 실행은 지나가지만, 적어 두지 않으면 다음 실행에서 나란히 선다.
+    with world() as w:
+        bad = [f"{i:04d}" for i in (7, 17, 27, 37, 47)]
+        w.api.odd = lambda bun: bun in bad
+        codes = [w.run(), w.run()]
+        with w.Sess() as db:
+            db.add(Complex(id=99, name="새단지", name_key="k99", sgg_cd="41117", umd_nm="영통동", jibun="99", build_year=2005))
+            db.commit()
+        n = len(w.api.lots())
+        codes.append(w.run("--limit", "2"))
+        out["늘 이상한 필지 다섯이 새 단지를 막지 않는다"] = codes == [0, 0, 0] and w.api.lots()[n] == "0099" and 99 in w.recs()
+        w.api.odd = lambda bun: False
+        w.run()
+        out["건너뛴 단지도 제대로 오면 받는다"] = all(r.kind == "recap" and not r.skip for i, r in w.recs().items() if i != 99)
+
+    with world() as w:                                      # 받아 둔 단지를 다시 묻다가 이상한 응답을 받았다
+        w.run()
+        before = {i: (r.kind, r.recap_json, r.title_json) for i, r in w.recs().items()}
+        w.api.odd = lambda bun: bun in ("0010", "0030")
+        code = w.run("--refetch")
+        out["건너뛴 단지의 받아 둔 줄과 세대수는 그대로다"] = code == 0 and w.empty_ones() == [300] * 6 and before == {
+            i: (r.kind, r.recap_json, r.title_json) for i, r in w.recs().items()}
+        w.api.odd = lambda bun: False
+        n = len(w.api.lots())
+        w.run()
+        out["--refetch 에서 건너뛴 단지를 다음 실행이 다시 묻는다"] = sorted(w.api.lots()[n:]) == ["0010", "0030"]
+        w.api.odd = lambda bun: int(bun) % 5 != 0           # 다섯에 넷이 이상하다. 연달아 넷이라 멈추지는 않는다
+        with w.Sess() as db:
+            db.add(Complex(id=99, name="새단지", name_key="k99", sgg_cd="41117", umd_nm="영통동", jibun="100", build_year=2005))
+            _unit(db, "u99", "100", "새단지아파트", 300)
+            db.commit()
+        w.api.truth["0100"] = ([{**recap(), "platPlc": PLC.format(100)}], [{**t, "platPlc": PLC.format(100)} for t in dongs((101, 102, 103))])
+        w.aged()                                            # 물은 순서를 id 순으로 되돌린다
+        codes = [w.run("--refetch"), w.run()]
+        out["받아 둔 단지를 많이 건너뛰어도 새 단지는 채운다"] = codes == [0, 0] and w.hh()[99] == 300 and "건너뛴 단지" in w.said
+
+    with world() as w:                                      # 처음 받는데 다섯에 넷이 이상하다
+        w.api.odd = lambda bun: int(bun) > 55 and int(bun) % 5 != 0
+        code = w.run()
+        out["못 받고 건너뛴 단지가 많으면 성공으로 끝내지 않는다"] = (
+            code == 1 and "앞뒤가 안 맞아 못 받았습니다" in w.said and "연달아" not in w.said)
+
+    with world(n_kapt=100) as w:                            # 정말 없는 단지 다섯이 나란히 있고, 하루 응답이 이상했다
+        for i in (7, 17, 27, 37, 47):
+            w.api.truth.pop(f"{i:04d}")
+        codes = [w.run()]
+        w.api.odd = lambda bun: True
+        codes.append(w.run())
+        w.api.odd = lambda bun: False
+        codes += [w.run(), w.run()]
+        out["이상한 날이 지나면 정말 없는 단지에 멈추지 않는다"] = codes == [0, 1, 0, 0] and {
+            i for i, r in w.recs().items() if r.skip == "none"} == {7, 17, 27, 37, 47}
     return out
 
 
@@ -1088,22 +1147,45 @@ def census_run_cases() -> dict[str, bool]:
     Sess = sessionmaker(bind=eng, autoflush=False, expire_on_commit=False)
     with Sess() as db:
         _run_of(db, sgg=("41117",))
+        _unit(db, "g1", "1", "사라진집", 1)
         db.commit()
     keep = (ingest_bldrgst.SessionLocal, ingest_bldrgst.load_dongs, br.available, br.count, sys.argv)
-    ingest_bldrgst.SessionLocal, br.available, br.count = Sess, (lambda: True), (lambda sgg, bjd: (0, "9000"))
+
+    def count(sgg, bjd):
+        if bjd == "20000":
+            raise br.BldError("getBrTitleInfo: HTTP 500")
+        return 0, "9000"
+
+    ingest_bldrgst.SessionLocal, br.available, br.count = Sess, (lambda: True), count
     sys.argv = ["ingest_bldrgst"]
-    codes = []
+
+    def go(bjds, *argv):
+        sys.argv = ["ingest_bldrgst", *argv]
+        ingest_bldrgst.load_dongs = lambda codes_: [("41117", b, "그 동") for b in bjds.split()]
+        code, said = _quiet(ingest_bldrgst.main)
+        with Sess() as db:
+            return code, said, {(r.bjdong_cd, r.expected) for r in db.query(BldRun)}
+
     try:
-        for bjd in ("10300", "25000"):                              # 전에 건축물이 있던 동 · 원래 없던 동
-            ingest_bldrgst.load_dongs = lambda codes_, b=bjd: [("41117", b, "그 동")]
-            codes.append(_quiet(ingest_bldrgst.main)[0])
+        lost, never = go("10300"), go("25000")                      # 전에 건축물이 있던 동 · 원래 없던 동
+        typo = go("10300", "--gone", "41117/99999")
+        gone = go("10300", "--gone", "41117/10300")
+        after = go("10300")
+        moved = go("10300 20000")                                   # 같은 구의 다른 동을 못 받은 날
     finally:
         (ingest_bldrgst.SessionLocal, ingest_bldrgst.load_dongs, br.available, br.count, sys.argv) = keep
-    with Sess() as db:
-        got = {(r.bjdong_cd, r.expected) for r in db.query(BldRun)}
     eng.dispose()
-    return {"건축물이 있던 법정동이 0 으로 오면 받은 것으로 적지 않는다": codes[0] == 1 and ("10300", 0) not in got,
-            "원래 건축물이 없는 법정동은 0 으로 적는다": codes[1] == 0 and ("25000", 0) in got}
+    return {
+        "건축물이 있던 법정동이 0 으로 오면 받은 것으로 적지 않는다":
+            lost[0] == 1 and ("10300", 0) not in lost[2] and "--gone 41117/10300" in lost[1],
+        "원래 건축물이 없는 법정동은 0 으로 적는다": never[0] == 0 and ("25000", 0) in never[2],
+        "목록에 없는 법정동을 --gone 으로 주면 알린다": typo[0] == 1 and "목록에 없습니다: 41117/99999" in typo[1],
+        "사람이 없어졌다고 한 법정동은 0 으로 적고 멸실로 센다":
+            gone[0] == 0 and ("10300", 0) in gone[2] and "사라진 건축물 1동" in gone[1],
+        "받아들인 0 은 다음 실행에서 다시 실패하지 않는다": after[0] == 0,
+        "옮겨 갔을지 모르는 건축물을 멸실로 세지 않는다":
+            moved[0] == 1 and "사라진 건축물 0동" in moved[1] and "건축물 1동은 옮겨 갔는지" in moved[1],
+    }
 
 
 def run_quota() -> dict[str, bool]:

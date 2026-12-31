@@ -61,7 +61,7 @@ python -m scripts.seed_stations --force       # 역 좌표 채우기
 python -m scripts.route_walk                  # 도보 경로 (TMap 키 있으면 실거리)
 python -m scripts.geocode_dongs               # 동별 좌표 + 동별 역거리
 python -m scripts.ingest_kapt --check         # 세대수 (K-apt 활용신청 필요)
-python -m scripts.ingest_bld_recap            # K-apt 가 안 주는 단지의 세대수 (건축물대장)
+python -m scripts.ingest_bld_recap            # K-apt 로 못 채운 단지의 세대수 (건축물대장)
 ```
 
 **스키마를 바꿨을 때**는 `--recreate-schema` 로 통째로 다시 만드는 대신
@@ -96,14 +96,14 @@ K-apt 에서 밟은 함정 셋. 전부 **오류 없이 조용히 빈 결과**가
 **준공년도 교차검증**(K-apt 와 국토부가 독립 보고한 값이 1년 이내)을 함께 건다.
 접두어 처리로 매칭이 154 → 264곳으로 늘었다.
 
-### 세대수 (건축물대장) — K-apt 가 안 주는 단지
+### 세대수 (건축물대장) — K-apt 로 못 채운 단지
 
-K-apt 는 의무관리대상 단지만 줘서 단지의 3분의 2 가 세대수 없이 남았다. 그 단지는 지번으로
+K-apt 는 의무관리대상만 주고 그것도 이름이 맞아야 붙어서 단지의 3분의 2 가 비었다. 그 단지는 지번으로
 건축물대장 총괄표제부(한 동짜리는 표제부)를 물어 메운다 — 건축HUB, 법정동 전수와 같은 키다.
 **K-apt 값은 덮지 않는다.** 받은 줄은 `bld_recaps` 에 그대로 두고, 무엇을 믿을지는
-`realestate/services/bld_recap.py` 가 읽을 때 정한다. **세대수는 법정동 전수 표제부(`bld_units`)의
-그 필지 합·실거래에 나온 동·K-apt 전수(`kapt_units`)의 그 지번 단지와 맞을 때만 쓴다** — 총괄표제부가
-옆 단지까지 세거나, 한 동만 읽히는 일이 있다. 그래서 `scripts/ingest_bldrgst.py` 가 먼저 돌아 있어야 한다.
+`realestate/services/bld_recap.py` 가 읽을 때 정한다. **세대수가 법정동 전수 표제부(`bld_units`)의
+그 필지 합·실거래에 나온 동·K-apt 전수(`kapt_units`)의 그 지번 단지와 어긋나면 안 쓴다** — 총괄표제부가
+옆 단지까지 세거나, 한 동만 읽히는 일이 있다. 견줄 동이 없는 한 동짜리는 대장대로 쓴다. 그래서 `scripts/ingest_bldrgst.py` 가 먼저 돌아 있어야 한다.
 접속 오류·이어지는 '0건'·K-apt 와 어긋난 구는 매 실행 검사한다(`scripts/ingest_bld_recap.py` 머리말).
 메우기 전후의 표본 밖 오차는 [density.md](../model/density.md#세대수를-대장으로-메운-뒤) 에 있다.
 

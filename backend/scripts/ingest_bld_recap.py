@@ -13,8 +13,8 @@
 
 ## 왜 받나
 
-세대수는 K-apt 에서만 왔는데 K-apt 는 의무관리대상 단지만 준다 — 단지의 3분의 2 가 비어
-있었다. 모델은 그 단지들을 중앙값으로 메우고 결측 표시자 하나로 받았다
+세대수는 K-apt 에서만 왔는데 K-apt 는 의무관리대상 단지만 주고, 준 것도 이름이 맞는 단지에만
+붙는다 — 단지의 3분의 2 가 비어 있었다(그 절반 가까이는 K-apt 에 있는데 이름으로 못 붙인 곳이다). 모델은 그 단지들을 중앙값으로 메우고 결측 표시자 하나로 받았다
 (`hedonic._stage2_design`). 대장에는 한 동짜리 단지까지 세대수가 있다.
 
 같은 줄에 용적률·대지면적도 온다. 그것은 아직 모델에 안 쓴다 — 요인으로 넣을지는
@@ -31,22 +31,22 @@
 
 - **접속 오류는 멈춘다.** 처음 받을 때 접속 오류를 '0건' 으로 적었다가 용인 세 구 351곳이
   통째로 '대장 없음' 이 됐다. 지금은 올리고, 받은 데까지 커밋한 뒤 종료 코드 1 로 끝난다
-  (다시 돌리면 이어 받는다). 그 필지의 응답만 앞뒤가 안 맞는 것(`LotError`)은 건너뛰고 센다 —
-  거기서 멈추면 매 실행이 같은 단지 앞에서 끝난다.
+  (다시 돌리면 이어 받는다). 그 필지의 응답만 앞뒤가 안 맞는 것(`LotError`)은 `skip='odd'` 로 적고
+  건너뛴다 — 거기서 멈추면 매 실행이 같은 단지 앞에서 끝난다. 다음 실행에서 다시 묻는다.
 - **'0건' 이 이어지면 멈춘다.** 이 API 는 있는 것도 0 으로 준다. 정상일 때 '0건' 은 흩어져
   있어 id 순으로 둘이 붙은 적도 없다. 새로 물은 단지가 `NONE_RUN_MAX` 곳 연달아 '0건' 이면
   빈 응답 구간이다.
 - **'0건' 은 굳히지 않는다.** '0건' 이던 단지, 총괄표제부는 왔는데 동별 표제부가 비었던 단지는
   실행마다 다시 묻는다. 반대로 받아 둔 대장이 있던 단지가 '0건' 으로 돌아오거나 총괄표제부가
   표제부로 내려앉으면 **덮지 않는다** — 대장은 사용승인 뒤로 없어지지 않는다.
-- **한 구에 '0건' 이 몰리면 실패다.** 정상일 때 가장 높은 구가 2.9% 였다(103곳 중 3곳). 받은 대장의
-  주소가 물은 지번과 다른 곳, 전수 표제부에 그 필지가 없는 곳도 구마다 본다.
+- **한 구에 '0건' 이 몰리면 실패다.** 정상일 때 가장 높은 구가 2.9% 였다(103곳 중 3곳). 건너뛴 곳,
+  받은 대장의 주소가 물은 지번과 다른 곳, 전수 표제부에 그 필지가 없는 곳도 구마다 본다.
 - **K-apt 와 견준다.** K-apt 값이 있는 단지에서 대장 세대수가 5% 안에 드는 비율을 전체와
   구별·종류별로 본다. **크게 틀린 것도 분모에 넣는다** — 예전에는 '2배 넘게 다름' 으로 먼저 버린
   뒤에 세어서, 한 구가 통째로 남의 대장을 받아도 통과했다. K-apt 값이 있는 단지는 정의상 채우지
   않는 단지라, 채울 단지에서는 K-apt 전수를 지번으로 붙여 따로 잰다.
-- **채울 값은 전수 표제부·실거래의 동·K-apt 전수와 맞을 때만 쓴다**(`services/bld_recap.py`
-  머리말). 전수가 비어 있으면 채우지 않는다. 모자라게 받은 전수는 건너뛰고 그 앞의 온전한 것을 쓴다.
+- **전수 표제부·실거래의 동·K-apt 전수와 어긋나는 값은 안 쓴다**(`services/bld_recap.py`
+  머리말). 전수에 그 필지가 없으면 채우지 않는다. 모자라게 받은 전수는 건너뛰고 그 앞의 온전한 것을 쓴다.
 - **대조를 통과한 비율이 무너져도 실패다.** 대장은 멀쩡한데 견주는 쪽(전수 합·거래의 동 이름)이
   망가지면 K-apt 와 어긋나는 값은 하나도 안 나온다 — 통과하는 단지가 없어질 뿐이고, 채우기는
   이미 채운 값을 전부 비운 채 성공으로 끝난다.
@@ -200,12 +200,24 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
                 "잠시 뒤 다시 돌리면 이어서 묻는다")
 
     def skip_lot(cx: Complex, exc: Exception) -> str | None:
-        """그 필지만의 오류면 적어 두고 넘어간다. 이어지면 필지 탓이 아니다."""
+        """그 필지만의 오류면 적어 두고 넘어간다. 이어지면 필지 탓이 아니다.
+
+        적지 않으면 그 단지는 다음 실행에서도 '안 물은 단지' 라 맨 앞에 선다. 처음에는 흩어져 있던
+        다섯 곳이 다음 실행에서는 나란히 서고, 매 실행이 그 다섯에서 끝나 새 단지에 영영 안 닿는다.
+        받아 둔 대장이 있으면 줄은 그대로 두고 표시만 한다. 지난번에도 이상했던 곳은 세지 않는다.
+        """
+        nonlocal odd_run
         odd.append(f"{cx.name}({cx.id}) {exc}")
         rec = have.get(cx.id)
-        if rec is not None:
-            rec.fetched_at = dt.datetime.now()  # 안 적으면 오래된 것부터 물을 때 늘 맨 앞에 남는다
-        return f"{odd_run}곳이 연달아 응답의 앞뒤가 안 맞아 멈춤 — {odd[-1]}" if odd_run >= NONE_RUN_MAX else None
+        odd_run += rec is None or rec.skip != "odd"
+        if rec is None:
+            rec = have[cx.id] = BldRecap(complex_id=cx.id, filled_hh=0, sigungu_cd=cx.sgg_cd,
+                                         bjdong_cd=ix.get((cx.sgg_cd, cx.umd_nm)) or "")
+            db.add(rec)
+        rec.skip = "odd"
+        rec.fetched_at = dt.datetime.now()  # 안 적으면 오래된 것부터 물을 때 늘 맨 앞에 남는다
+        return (f"{odd_run}곳이 연달아 응답의 앞뒤가 안 맞아 멈춤 — {odd[-1]}. 잠시 뒤 다시 돌리면 이어서 묻는다"
+                if odd_run >= NONE_RUN_MAX else None)
 
     for cx, what in todo:
         rec = have.get(cx.id)
@@ -213,7 +225,6 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
             try:
                 titles, rem = br.fetch_lot_titles(rec.sigungu_cd, rec.bjdong_cd, rec.plat_gb, rec.bun, rec.ji)
             except br.LotError as exc:
-                odd_run += 1
                 if (stop := skip_lot(cx, exc)):
                     break
                 continue
@@ -255,7 +266,6 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
                 if kind == "recap":
                     titles, rem = br.fetch_lot_titles(cx.sgg_cd, code, lot.plat_gb, lot.bun, lot.ji)
             except br.LotError as exc:
-                odd_run += 1
                 if (stop := skip_lot(cx, exc)):
                     break
                 continue
@@ -268,7 +278,9 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
             vals["recap_json"] = dump(rows if kind == "recap" else [])
             vals["title_json"] = dump(rows) if kind == "title" else (dump(titles) or "[]") if kind == "recap" else ""
             old_titles = rec.title_json if rec is not None and rule.rows_of(rec.title_json) else ""
-            # '0건' 이 이어지는가. 지난번에도 '0건' 이던 단지는 세지 않는다 — 정말 없는 곳이다.
+            # '0건' 이 이어지는가. 지난번에도 '0건' 이던 단지는 세지 않는다 — 정말 없는 곳이다. 그래서
+            # 처음 묻는 곳과 받아 둔 대장이 있던 곳만 센다. `skip` 이 'none' 인지로 가르면, 응답이
+            # 이상했던 날 'odd' 로 덮인 '정말 없는 곳' 들이 다음 날 빈 응답 구간으로 보여 거기서 멈춘다.
             # 총괄은 왔는데 동별 표제부만 빈 것도 센다(위의 '표제부만 더 묻는' 길과 같은 까닭).
             if kind == "recap" and not titles:
                 run += rec is None or rec.title_json != "[]"
@@ -288,6 +300,7 @@ def fetch(db, districts: list[str], refetch: bool, limit: int | None) -> tuple[i
             # 물은 날은 적는다. 안 적으면 `--refetch` 가 오래된 것부터 물을 때 이런 단지들이 맨 앞에
             # 몰려, 다섯 곳이 연달아 비는 순간 빈 응답 구간으로 보고 거기서 영영 멈춘다.
             rec.fetched_at = vals["fetched_at"]
+            rec.skip = ""
             kept += 1
         else:
             if rec is None:
@@ -391,12 +404,13 @@ def audit(db, ev: dict | None = None) -> list[str]:
 
     # ① 못 받았거나 못 믿을 것이 한 구에 몰렸나. 구마다 본다 — 전체 비율에는 작은 구가 묻힌다
     n, got = collections.Counter(), collections.Counter()
-    none, dong, wrong, miss = (collections.Counter() for _ in range(4))
+    none, dong, odd, wrong, miss = (collections.Counter() for _ in range(5))
     for cid, rec in recs.items():
         sgg = cxs[cid].sgg_cd if cid in cxs else rec.sigungu_cd
         n[sgg] += 1
         none[sgg] += rec.skip == "none"
         dong[sgg] += rec.skip == "dong"
+        odd[sgg] += rec.skip == "odd" and not rec.kind  # 받아 둔 대장이 있으면 채우는 데 지장이 없다
         if rec.kind and cid in ev:
             got[sgg] += 1
             wrong[sgg] += ev[cid][1].wrong_lot
@@ -410,6 +424,9 @@ def audit(db, ev: dict | None = None) -> list[str]:
         if crowd(dong, n, sgg):
             bad.append(f"{name(sgg)} 의 {n[sgg]}곳 중 {dong[sgg]}곳의 법정동을 목록에서 못 찾았습니다 "
                        "— 구가 나뉘었거나 동 이름이 바뀌었습니다. backend/data/manual 의 법정동 목록을 다시 받는다")
+        if crowd(odd, n, sgg):
+            bad.append(f"{name(sgg)} 의 {n[sgg]}곳 중 {odd[sgg]}곳은 응답의 앞뒤가 안 맞아 못 받았습니다 "
+                       f"({odd[sgg] / n[sgg]:.0%}) — 다시 돌리면 그 단지들을 다시 묻는다")
         if crowd(wrong, got, sgg):
             bad.append(f"{name(sgg)} 의 {got[sgg]}곳 중 {wrong[sgg]}곳이 받은 대장의 주소가 물은 지번과 다릅니다 "
                        "— 남의 대장을 받았습니다")

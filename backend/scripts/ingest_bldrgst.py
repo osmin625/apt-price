@@ -5,6 +5,7 @@
     python -m scripts.ingest_bldrgst --district 41290
     python -m scripts.ingest_bldrgst --count-only    # 건수만 세고 적재는 안 한다
     python -m scripts.ingest_bldrgst --resume        # 오늘 안 받은 법정동만
+    python -m scripts.ingest_bldrgst --resume --gone 41593/32000   # 그 동의 0건은 정말이다
 
 ## 왜 받나
 
@@ -29,6 +30,10 @@
 2. 받은 뒤 `fetched` 와 대조한다. 다르면 그 법정동을 **비교에서 뺀다**
    (`bld_runs` 에 둘 다 남기므로 나중에 판단할 수 있다)
 3. 0 이 오면 쉬었다 다시 묻는다. 끝까지 0 이면 그 쪽은 실패로 올린다
+4. 지난번에 건축물이 있던 법정동이 0 으로 오면 실패로 센다. 정말 없어진 곳은 사람이
+   `--gone 시군구/법정동` 으로 말해 준다 — 건축물이 열 동 이하인 읍·면 단위 코드가 일곱 있고
+   (2026-10 전수), 대부분 '비봉면 블록' 같은 임시 주소라 지번이 정해지면 리 코드로 옮겨 가 0 이
+   될 수 있다. 옮겨 간 건축물은 리를 받아야 멸실에서 빠지므로, 그 구를 다 받은 날에만 센다
 
 ## 하루 한도
 
@@ -120,6 +125,8 @@ def main() -> int:
     ap.add_argument("--district", action="append", help="지정하지 않으면 17개 구 전부")
     ap.add_argument("--count-only", action="store_true", help="건수만 센다")
     ap.add_argument("--resume", action="store_true", help="오늘 안 받은 법정동만")
+    ap.add_argument("--gone", action="append", default=[], metavar="시군구/법정동",
+                    help="이 법정동의 0건은 정말 건축물이 없어진 것이다")
     args = ap.parse_args()
 
     if not br.available():
@@ -127,7 +134,11 @@ def main() -> int:
         return 1
 
     codes = args.district or list(DISTRICTS)
-    dongs = load_dongs(codes)
+    dongs = every = load_dongs(codes)
+    gone_ok = {tuple(g.split("/")) for g in args.gone}
+    if (odd := gone_ok - {(sgg, bjd) for sgg, bjd, _ in dongs}):
+        print(f"[X] --gone 에 준 법정동이 목록에 없습니다: {', '.join('/'.join(g) for g in sorted(odd))}")
+        return 1
     today = dt.date.today().strftime("%Y%m%d")
     print(f"법정동 {len(dongs)}개 · {today}")
 
@@ -140,11 +151,13 @@ def main() -> int:
             dongs = [d for d in dongs if (d[0], d[1]) not in done]
             print(f"  이어받기 — 오늘 받은 {before - len(dongs)}곳 건너뜀")
 
-        # 전에 건축물이 있던 법정동. 여기가 0 으로 오면 빈 동네가 된 것이 아니라 못 받은 것이다.
-        # 0/0 으로 적으면 '기대한 만큼 받음' 이 되어 그 동네 건축물이 전부 멸실로 세어지고,
-        # 단지 대장(`ingest_bld_recap`)은 견줄 필지를 통째로 잃는다.
-        had = {(a, b) for a, b in db.execute(select(
-            BldRun.sigungu_cd, BldRun.bjdong_cd).where(BldRun.expected > 0).distinct()).all()}
+        # 지난번에 건축물이 있던 법정동. 여기가 0 으로 오면 빈 동네가 된 것이 아니라 못 받은 것으로
+        # 본다. 0/0 으로 적으면 '기대한 만큼 받음' 이 되어 그 동네 건축물이 전부 멸실로 세어진다.
+        # **마지막 기록**으로 본다 — '한 번이라도 있었나' 로 보면 `--gone` 으로 0 을 받아들인 동이
+        # 해마다 다시 실패한다.
+        last = {(a, b): n for a, b, n in db.execute(select(
+            BldRun.sigungu_cd, BldRun.bjdong_cd, BldRun.expected).order_by(BldRun.taken_on)).all()}
+        had = {k for k, n in last.items() if n} - gone_ok
 
         t0 = time.perf_counter()
         total_units = mismatch = failed = 0
@@ -153,7 +166,8 @@ def main() -> int:
             try:
                 expected, rem = br.count(sgg, bjd)
                 if not expected and (sgg, bjd) in had:
-                    raise br.BldError("전에 건축물이 있던 법정동인데 0건으로 왔습니다. --resume 으로 다시 돌린다")
+                    raise br.BldError(f"지난번에 {last[(sgg, bjd)]:,}동이던 법정동인데 0건으로 왔습니다. --resume 으로 다시 "
+                                      f"돌린다. 정말 없어진 곳이면 --resume --gone {sgg}/{bjd}")
                 if args.count_only:
                     fetched = 0
                 else:
@@ -199,6 +213,16 @@ def main() -> int:
             gone = db.execute(
                 select(BldUnit).where(BldUnit.last_seen < today)).scalars().all()
             gone = [u for u in gone if (u.sigungu_cd, u.bjdong_cd) in both]
+            # 0 이 된 법정동의 건축물은 헐린 것이 아니라 같은 구의 다른 코드로 옮겨 갔을 수 있다. 그
+            # 줄은 새 동을 받을 때 코드가 바뀌므로, 못 받았거나 모자란 동이 남아 있으면 멸실로 안 센다.
+            emptied = {(a, b) for a, b in db.execute(select(BldRun.sigungu_cd, BldRun.bjdong_cd).where(
+                BldRun.taken_on == today, BldRun.expected == 0)).all()}
+            short = {sgg for sgg, bjd, _ in every if (sgg, bjd) not in now_ok}
+            unsure = {u.pk for u in gone if (u.sigungu_cd, u.bjdong_cd) in emptied and u.sigungu_cd in short}
+            gone = [u for u in gone if u.pk not in unsure]
+            if unsure:
+                print(f"  [!] 0건이 된 법정동의 건축물 {len(unsure):,}동은 옮겨 갔는지 확인하지 못해 멸실에서 뺐습니다 "
+                      "— 그 구에 덜 받은 법정동이 있습니다")
             seats = sum(u.hhld_cnt or 0 for u in gone)
             house = [u for u in gone if u.main_purps in ("단독주택", "공동주택")]
             print(f"  두 번 돌린 법정동 {len(both)}곳 기준 — 사라진 건축물 "

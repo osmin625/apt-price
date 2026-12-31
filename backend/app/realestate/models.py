@@ -41,9 +41,9 @@ class Complex(Base):
     max_floor: Mapped[int | None] = mapped_column(Integer)  # 관측된 최고 거래층 = 최고층 추정
 
     # 단지 규모. 국토부 실거래가 API 에는 없어서 K-apt(공동주택관리정보시스템)에서 받는다.
-    # K-apt 는 의무관리대상 단지만 줘서, 빈 곳은 건축물대장 세대수로 메운다 — 어느 값이
+    # K-apt 로 못 채운 단지(의무관리대상이 아니거나 이름이 안 붙은 곳)는 건축물대장 세대수로 메운다 — 어느 값이
     # 대장에서 왔는지는 `BldRecap.filled_hh` 가 안다(`scripts/ingest_bld_recap.py`). 대장 값은
-    # 법정동 전수 표제부·실거래의 동과 맞을 때만 들어오고, 안 맞으면 빈 채로 둔다.
+    # 법정동 전수 표제부·실거래의 동·K-apt 전수와 어긋나면 들어오지 않고 빈 채로 둔다.
     # 대단지 프리미엄은 한국 아파트 가격의 큰 설명변수다 — 커뮤니티 시설, 관리비 규모의
     # 경제, 거래 유동성, 학군 형성까지 세대수에 딸려 온다.
     household_count: Mapped[int | None] = mapped_column(Integer)
@@ -497,8 +497,8 @@ class BldRecap(Base):
     """단지 하나의 건축물대장 — 총괄표제부, 한 동짜리는 표제부.
 
     `BldUnit` 은 법정동 전수(멸실을 세려고)이고 이것은 **단지의 속성**(세대수·용적률·
-    대지면적)을 읽으려고 단지 지번으로 한 필지씩 물은 것이다. K-apt 는 의무관리대상
-    단지에만 세대수를 줘서 우리 단지의 3분의 2 가 비어 있었다.
+    대지면적)을 읽으려고 단지 지번으로 한 필지씩 물은 것이다. K-apt 는 의무관리대상 단지만
+    주고 그것도 이름이 맞아야 붙어서, 우리 단지의 3분의 2 가 세대수 없이 비어 있었다.
 
     ## 받은 줄을 그대로 둔다
 
@@ -528,7 +528,8 @@ class BldRecap(Base):
     ji: Mapped[str] = mapped_column(String(4), default="")
     # 'recap' 총괄표제부 · 'title' 표제부 · '' 못 받음(왜인지는 `skip`)
     kind: Mapped[str] = mapped_column(String(8), default="", index=True)
-    # 못 물은 까닭 — 'lot'(지번이 숫자 모양이 아님) · 'dong'(법정동 코드를 못 찾음) · 'none'(대장 0건)
+    # 못 물은 까닭 — 'lot'(지번이 숫자 모양이 아님) · 'dong'(법정동 코드를 못 찾음) · 'none'(대장 0건) ·
+    # 'odd'(응답의 앞뒤가 안 맞아 건너뜀 — 받아 둔 대장이 있으면 `kind` 와 줄은 그대로다). 있으면 다시 묻는다
     skip: Mapped[str] = mapped_column(String(8), default="")
     recap_json: Mapped[str] = mapped_column(Text, default="")
     title_json: Mapped[str] = mapped_column(Text, default="")

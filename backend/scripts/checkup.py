@@ -427,8 +427,9 @@ def check_fresh(rep: Report, today: dt.date) -> None:
         half = db.scalar(select(func.count(BldRecap.id)).where(
             BldRecap.kind == "recap", BldRecap.title_json.in_(("", "[]")))) or 0
         none = db.scalar(select(func.count(BldRecap.id)).where(BldRecap.skip == "none")) or 0
+        odd = db.scalar(select(func.count(BldRecap.id)).where(BldRecap.skip == "odd")) or 0
     except Exception:
-        asked = unasked = half = none = None
+        asked = unasked = half = none = odd = None
     if asked is None:
         print(f"  {'단지 대장':<16} 테이블 없음")
         rep.add("!", "신선도", f"단지 대장 테이블이 없습니다 — python -m scripts.migrate 뒤 {cmd}")
@@ -440,12 +441,14 @@ def check_fresh(rep: Report, today: dt.date) -> None:
         # 건너뛰고(종료 코드 1), 그 뒤로 아무도 다시 안 돌리면 세대수는 빈 채로 남는다.
         from scripts import ingest_bld_recap as ing
         add, drop = ing.pending(db)
-        print(f"  {'단지 대장':<16} {asked:,}곳 받음 · 안 물은 단지 {unasked:,}곳 · 동별 표제부가 빈 단지 {half:,}곳 · '0건' {none:,}곳"
+        print(f"  {'단지 대장':<16} {asked:,}곳 받음 · 안 물은 단지 {unasked:,}곳 · 동별 표제부가 빈 단지 {half:,}곳 · '0건' {none:,}곳 · 건너뛴 단지 {odd:,}곳"
               f" · 채울 곳 {add:,} · 비울 곳 {drop:,}")
         if unasked:
             rep.add("!", "신선도", f"단지 대장을 안 물은 단지가 {unasked:,}곳입니다 — {cmd}")
         if half:
             rep.add("!", "신선도", f"총괄표제부만 있고 동별 표제부가 빈 단지가 {half:,}곳입니다(세대수를 안 쓴다) — {cmd}")
+        if odd:
+            rep.add("!", "신선도", f"응답의 앞뒤가 안 맞아 건너뛴 단지가 {odd:,}곳입니다 — {cmd}")
         if add or drop:
             rep.add("!", "신선도", f"대장으로 세대수를 채울 단지 {add:,}곳·도로 비울 단지 {drop:,}곳이 "
                                  f"밀려 있습니다 — {cmd} --check")
