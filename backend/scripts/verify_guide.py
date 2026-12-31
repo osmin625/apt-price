@@ -61,7 +61,8 @@ NUMBER = re.compile(r"\d[\d,.]*\s*(%|퍼센트|억|만\s*원|천만|원|배|㎡|
 NODE_KEYS = {"id", "stage", "who", "by", "label", "one", "doc", "when", "tag", "ask", "guide", "checks", "docs", "links", "see", "post"}
 LABEL_MAX, ONE_MAX, BY_MAX, TAG_MAX = 16, 110, 12, 14
 OPT_LABEL_MAX, OPT_HINT_MAX, GUIDE_MAX = 10, 18, 40
-LANE_MAX = 6  # 한 단계·한 갈래의 칸 수. 넘으면 읽지 않고 넘긴다. 물음 안의 물음에 매인 칸은 안 센다 — 고르기 전에는 안 보인다.
+LANE_MAX = 6  # 한 단계·한 갈래의 줄기 칸 수. 넘으면 읽지 않고 넘긴다. 가지에 매달린 칸은 안 센다 — 고르기 전에는 안 보인다.
+BRANCH_MAX = 4  # 선택지 하나의 가지에 매달 칸 수. 고른 뒤에 펼쳐지는 것도 넘으면 안 읽는다.
 # 매매의 옛 결정 id — PR #112~#116 에서 나간 링크(`#buy-guide/<id>`)와 저장된 체크가 이 이름이다.
 BUY_KEPT = ("afford", "loan", "cost", "new-old", "rebuild", "redevelop", "remodel", "location", "unit", "when", "price",
             "precheck", "tenant", "closing", "move")
@@ -155,7 +156,29 @@ def problems(trees: dict[str, dict], tabs: set[str]) -> list[str]:
                 asks[k] = {o.get("v") for o in a["options"] if isinstance(o, dict)}
                 ask_stage[k] = sids.index(n["stage"]) if n.get("stage") in sids else 0
         order = {n["ask"].get("key"): i for i, n in enumerate(nodes) if isinstance(n.get("ask"), dict)}
-        inner = {n["ask"].get("key") for n in nodes if isinstance(n.get("ask"), dict) and n.get("when")}
+        # 가지에 매달리는 칸 — 갈림 질문 바로 뒤에(같은 갈래·같은 단계) 오는, 그 물음의 선택지 하나에만 매인 칸. 화면이 그 가지에
+        # 그리고, 고르기 전에는 안 그린다(catalog.hungOf 와 같은 규칙 — 한쪽만 고치면 화면이 그리는 칸과 여기서 세는 칸이 갈린다).
+        # when 의 꼴이 틀린 칸은 여기서 넘기고 아래 _when_problems 가 알린다.
+        hung: dict[str, tuple[str, str]] = {}
+        for who in WHO:
+            lane = [n for n in nodes if n.get("who") == who]
+            for i, n in enumerate(lane):
+                if not isinstance(n.get("ask"), dict):
+                    continue
+                key = n["ask"].get("key")
+                for m in lane[i + 1:]:
+                    wh = m.get("when")
+                    if m.get("stage") != n.get("stage") or not isinstance(wh, dict) or list(wh) != [key] \
+                            or not isinstance(wh[key], list) or len(wh[key]) != 1:
+                        break
+                    hung[m.get("id")] = (n.get("id"), str(wh[key][0]))
+        # 여럿 고르는 물음에서 어느 칸의 when 도 가리키지 않는 선택지 — '안 써요' 처럼 '나머지가 아니다' 라는 답이다.
+        pointed: dict[str, set] = {}
+        for n in nodes:
+            if isinstance(n.get("when"), dict):
+                for k, vals in n["when"].items():
+                    if isinstance(vals, list):
+                        pointed.setdefault(k, set()).update(v for v in vals if isinstance(v, str))
         used: set[str] = set()
         for n in nodes:
             w = f"{name}.{n.get('id') or '?'}"
@@ -209,9 +232,20 @@ def problems(trees: dict[str, dict], tabs: set[str]) -> list[str]:
                     if len(set(vs)) != len(vs) or not all(re.fullmatch(r"[a-z][a-z0-9-]*", str(v or "")) for v in vs):
                         out.append(f"{w}: 선택지 값이 겹치거나 꼴이 다르다")
                     for o in opts:
-                        if set(o) - {"v", "label", "hint"} or not _text(o.get("label"), OPT_LABEL_MAX) \
+                        if set(o) - {"v", "label", "hint", "only"} or not _text(o.get("label"), OPT_LABEL_MAX) \
                                 or ("hint" in o and not _text(o["hint"], OPT_HINT_MAX)):
                             out.append(f"{w}: 선택지 {o.get('v')} 의 이름({OPT_LABEL_MAX}자)·한 마디({OPT_HINT_MAX}자)가 비었거나 길다")
+                    # '혼자만'(only) — 여럿 고르는 물음에서 다른 답과 함께 설 수 없는 선택지('안 써요'). 하나 고르는 물음에는
+                    # 뜻이 없고, 둘 이상이면 서로를 지워 '함께 고른다' 가 안 된다.
+                    lone = [o.get("v") for o in opts if "only" in o]
+                    if lone and (not a["multi"] or len(lone) > 1 or any(o.get("only") is not True for o in opts if "only" in o)):
+                        out.append(f"{w}: '혼자만'(only) 선택지는 여럿 고르는 물음에 하나만, true 로 둔다")
+                    # 빠뜨리면 조용하다 — '안 써요' 와 '은행 대출' 이 함께 서고 은행 갈래가 남는다. 어느 칸도 가리키지 않는
+                    # 선택지는 '나머지가 아니다' 라는 답이니 혼자만이어야 한다(따져 볼 것이 가리키는 것은 괜찮다).
+                    if a["multi"]:
+                        for o in opts:
+                            if o.get("v") not in pointed.get(a.get("key"), set()) and o.get("only") is not True:
+                                out.append(f"{w}: 여럿 고르는 물음의 선택지 {o.get('v')} 를 가리키는 칸이 없는데 '혼자만'(only)이 아니다")
             g = n.get("guide", [])
             if not isinstance(g, list) or len(g) > 3 or not all(
                     isinstance(r, list) and len(r) == 2 and _text(r[0], GUIDE_MAX) and _text(r[1], GUIDE_MAX) for r in g):
@@ -275,9 +309,13 @@ def problems(trees: dict[str, dict], tabs: set[str]) -> list[str]:
             if not any(n.get("stage") == s and n.get("who") == "me" for n in nodes):
                 out.append(f"{name}.{s}: 내 칸이 없다")
             for who in WHO:
-                k = sum(1 for n in nodes if n.get("stage") == s and n.get("who") == who and not (set(n.get("when") or {}) & inner))
+                k = sum(1 for n in nodes if n.get("stage") == s and n.get("who") == who and n.get("id") not in hung)
                 if k > LANE_MAX:
                     out.append(f"{name}.{s} · {who}: 칸이 {k}개({LANE_MAX}개까지)")
+        per: dict[tuple[str, str], int] = {}
+        for at_ in hung.values():
+            per[at_] = per.get(at_, 0) + 1
+        out += [f"{name}.{i}: 선택지 {v} 의 가지에 칸이 {k}개({BRANCH_MAX}개까지)" for (i, v), k in per.items() if k > BRANCH_MAX]
         for who in WHO:
             if not any(n.get("who") == who for n in nodes):
                 out.append(f"{name}: {who} 갈래가 비었다")
@@ -384,6 +422,25 @@ def main() -> int:
     broken("만나는 날(meet)이 글자가 아니다", lambda b: b[j]["stages"][0].update(meet=True))
     broken("거래 유형 이름과 겹친다", lambda b: node(b[j]).update(id="rent"))
     broken("서류 목록(docs)이 비었다", lambda b: (lambda n: (n.update(doc=True), n.pop("docs", None)))(node(b[j])))
+    broken("'혼자만'(only) 선택지는", lambda b: next(n for n in b["buy"]["nodes"] if n.get("ask", {}).get("key") == "stay")["ask"]["options"][0].update(only=True))
+    broken("'혼자만'(only) 선택지는", lambda b: [o.update(only=True) for o in next(n for n in b["buy"]["nodes"] if n.get("ask", {}).get("key") == "loan")["ask"]["options"][:2]])
+    # 가지에 매달린 칸(hung)과 '혼자만'(only) — 월세 트리의 '계약을 갱신하나요?'(r-end) 뒤에 칸을 끼워 본다.
+    def put(b, after: str, k: int, **over) -> None:
+        ns = b["rent"]["nodes"]
+        at_ = next(i for i, n in enumerate(ns) if n["id"] == after) + 1
+        ns[at_:at_] = [{**copy.deepcopy(ns[at_]), "id": f"x-probe-{after}-{i}", **over} for i in range(k)]
+
+    broken("의 가지에 칸이 5개", lambda b: put(b, "r-renew", 1))  # r-notice 를 하나 더 — 나갈 때 가지가 넷에서 다섯
+    # 물음과 가지 칸 사이에 조건 없는 칸이 끼면 뒤의 칸은 매달리지 않는다(화면도 꼬리표 가지로 처음부터 그린다) — 줄기로 센다.
+    broken("rent.end · me: 칸이", lambda b: [put(b, "r-end", 1), b["rent"]["nodes"][next(
+        i for i, n in enumerate(b["rent"]["nodes"]) if n["id"] == "x-probe-r-end-0")].pop("when")])
+    # 다음 단계의 칸은 물음 바로 뒤에 적혀 있어도 매달리지 않는다 — 화면의 갈래는 단계별이다.
+    broken("rent.contract · me: 칸이", lambda b: put(b, "r-owner", LANE_MAX, stage="contract"))
+    broken("를 가리키는 칸이 없는데 '혼자만'(only)이 아니다", lambda b: next(
+        n for n in b["buy"]["nodes"] if n.get("ask", {}).get("key") == "loan")["ask"]["options"][-1].pop("only"))
+    broken("true 로 둔다", lambda b: next(
+        n for n in b["rent"]["nodes"] if n.get("ask", {}).get("key") == "fund")["ask"]["options"][-1].update(only=False))
+    broken("when 이 빈 것이거나 객체가 아니다", lambda b: next(n for n in b["rent"]["nodes"] if n["id"] == "r-renew").update(when=["end"]))
     broken("화면의 STAY(3~9년)와 다르다", lambda b: next(o for n in b["buy"]["nodes"] if n.get("ask", {}).get("key") == "stay"
                                                   for o in n["ask"]["options"] if o["v"] == "mid").update(label="3~5년"))
     broken("선택지가 short·mid·long 이 아니다", lambda b: next(n for n in b["buy"]["nodes"] if n.get("ask", {}).get("key") == "stay")["ask"]["options"][0].update(v="soon"))
@@ -392,6 +449,10 @@ def main() -> int:
     ok = copy.deepcopy(trees)
     node(ok[j]).update(one="두세 곳에서 견적을 받아요 — 3~5개 자료를 견줘요", post=BLOG + "posts/jeonse/")
     check(problems(ok, tabs) == p, "셈 숫자와 블로그 글 주소가 있는 멀쩡한 칸은 안 걸린다")
+    # 가지에 넷까지는 된다 — 갱신 가지(r-renew 하나)에 셋을 더 매달아 넷. 전부 걸리게 해 놓고 통과했다고 하지 않게.
+    ok = copy.deepcopy(trees)
+    put(ok, "r-end", 3)
+    check(problems(ok, tabs) == p, f"가지에 칸 {BRANCH_MAX}개까지는 안 걸린다")
 
     print(f"\n{'FAIL ' + str(len(fails)) if fails else '모두 통과'}")
     return 1 if fails else 0

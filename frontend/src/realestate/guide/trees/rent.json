@@ -95,7 +95,7 @@
    "one": "보증금 대출이나 주거 지원을 쓸지 정해요. 쓰려면 집을 고르기 전에 자격부터 알아봐야 해요.",
    "ask": {
     "key": "fund",
-    "multi": false,
+    "multi": true,
     "options": [
      {
       "v": "loan",
@@ -110,7 +110,8 @@
      {
       "v": "none",
       "label": "안 써요",
-      "hint": "은행 갈래가 줄어요"
+      "hint": "은행 갈래가 줄어요",
+      "only": true
      }
     ]
    },

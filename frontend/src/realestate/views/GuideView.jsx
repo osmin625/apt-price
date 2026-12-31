@@ -4,7 +4,7 @@ import Card from '../../shared/Card'
 import ChartLink, { chartDomId } from '../../shared/ChartLink'
 import Hint from '../../shared/Hint'
 import Modal from '../../shared/Modal'
-import { BLOG, KINDS, TREES, WHO, answered, effective, treeOf, visible, withShown } from '../guide/catalog'
+import { BLOG, KINDS, TREES, WHO, answered, effective, hungOf, listOf, treeOf, visible, withShown } from '../guide/catalog'
 import { FH_DEFAULT, FH_QUESTIONS, FH_SMALL, FIRST_HOME, FIRST_HOME_PERKS, firstHomeVerdict } from '../guide/firstHome'
 
 /**
@@ -73,7 +73,7 @@ function cleanAns(v) {
       const vs = new Set(n.ask.options.map((o) => o.v))
       const a = got?.[n.ask.key]
       if (n.ask.multi) {
-        const kept = Array.isArray(a) ? a.filter((x) => vs.has(x)) : []
+        const kept = listOf(a).filter((x) => vs.has(x))
         if (kept.length) mine[n.ask.key] = kept
       } else if (vs.has(a)) mine[n.ask.key] = a
     }
@@ -250,23 +250,19 @@ function Node({ n, done, sel, dim, doneWord, onDone, onOpen }) {
  * 답하지 않은 물음에 매인 칸은 지선(점선)으로 빼고 꼬리표를 붙인다 — 같은 꼬리표가 이어지면 한 지선이다.
  * 답하고 나면 지선이 아니라 본선이다.
  */
-function Lane({ who, nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone, onOpen, onAnswer }) {
+function Lane({ who, nodes, hungTo, state, ans, sel, doneSet, docOnly, doneWord, onDone, onOpen, onAnswer }) {
   if (!nodes.length) return <div className={`gd-col is-${who}${state === 'before' ? '' : ' is-rail'}`} />
-  // 갈림 질문 바로 뒤에 오는, 그 물음의 선택지 하나에만 매인 칸은 그 선택지의 가지에 매단다.
+  // 가지에 매달리는 칸(catalog.hungOf)은 줄기에서 빼고 그 물음의 선택지별로 모은다.
   const hung = new Map()
   const taken = new Set()
-  nodes.forEach((n, i) => {
-    if (!n.ask) return
-    const by = {}
-    for (let j = i + 1; j < nodes.length; j += 1) {
-      const m = nodes[j]
-      const ks = m.when ? Object.keys(m.when) : []
-      if (ks.length !== 1 || ks[0] !== n.ask.key || m.when[ks[0]].length !== 1) break
-      ;(by[m.when[ks[0]][0]] ||= []).push(m)
-      taken.add(m.id)
-    }
-    hung.set(n.id, by)
-  })
+  for (const m of nodes) {
+    const a = hungTo.get(m.id)
+    if (!a) continue
+    taken.add(m.id)
+    const by = hung.get(a.id) || {}
+    ;(by[m.when[a.ask.key][0]] ||= []).push(m)
+    hung.set(a.id, by)
+  }
   const groups = []
   for (const n of nodes) {
     if (taken.has(n.id)) continue
@@ -285,7 +281,7 @@ function Lane({ who, nodes, state, ans, sel, doneSet, docOnly, doneWord, onDone,
   }
   const draw = (n) => (n.ask
     ? answered(n.when, ans) && <Ask key={n.id} n={n} value={ans[n.ask.key]} sel={sel === n.id}
-           branches={hung.get(n.id)} draw={(m) => draw(m)}
+           branches={hung.get(n.id) || {}} draw={(m) => draw(m)}
            onAnswer={onAnswer} onOpen={() => onOpen(n.id)} />
     : <Node key={n.id} n={n} done={doneSet.has(n.id)} sel={sel === n.id} dim={docOnly && !n.doc} doneWord={doneWord}
             onDone={() => onDone(n.id)} onOpen={() => onOpen(n.id)} />)
@@ -430,8 +426,12 @@ export default function GuideView() {
   const toggleDone = (id) => setDone(doneSet.has(id) ? done.filter((x) => x !== id) : [...done, id])
   const answer = (ask, v) => {
     const cur = saved[ask.key]
+    // 여럿 고르는 물음의 '혼자만' 선택지(안 써요, 등기부상 소유자)는 다른 답과 함께 설 수 없다 — 고르면 나머지를 비우고,
+    // 다른 것을 고르면 저것이 빠진다. 없으면 '안 써요 + 은행 대출' 이 같이 서서 은행 갈래가 남는다.
+    const only = new Set(ask.options.filter((o) => o.only).map((o) => o.v))
+    const had = Array.isArray(cur) ? cur : []
     const next = ask.multi
-      ? ((cur || []).includes(v) ? cur.filter((x) => x !== v) : [...(cur || []), v])
+      ? (had.includes(v) ? had.filter((x) => x !== v) : only.has(v) ? [v] : [...had.filter((x) => !only.has(x)), v])
       : (cur === v ? null : v)
     setAllAns({ ...allAns, [tree.id]: { ...saved, [ask.key]: next } })
   }
@@ -520,7 +520,7 @@ export default function GuideView() {
               </div>
               <div className="gd-grid">
                 {lanes.map((w) => (
-                  <Lane key={w.id} who={w.id} nodes={nodes.filter((n) => n.stage === s.id && n.who === w.id)}
+                  <Lane key={w.id} who={w.id} nodes={nodes.filter((n) => n.stage === s.id && n.who === w.id)} hungTo={hungOf(tree)}
                         state={first[w.id] < 0 || i < first[w.id] ? 'before' : i === first[w.id] ? 'start' : 'on'}
                         ans={ans} sel={sel} doneSet={doneSet} docOnly={docOnly} doneWord={w.done}
                         onDone={toggleDone} onOpen={(id) => setSel(sel === id ? null : id)} onAnswer={answer} />

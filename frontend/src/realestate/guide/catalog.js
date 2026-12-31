@@ -22,7 +22,7 @@
  *   label                 칸에 보이는 **유일한 글자** — 짧게. 나머지는 전부 참고 패널에 있다
  *   one                   패널 맨 위 한두 문장
  *   doc                   서류를 떼거나 받는 칸
- *   ask                   갈림 질문 `{ key, multi, options: [{ v, label, hint }] }` — 답이 아래 칸들의 `when` 을 가른다
+ *   ask                   갈림 질문 `{ key, multi, options: [{ v, label, hint, only }] }`(only 는 여럿 고르는 물음에서 혼자만 서는 답) — 답이 아래 칸들의 `when` 을 가른다
  *   when · tag            `{ <ask.key>: [값…] }` 과 답하기 전에 가지에 붙는 꼬리표. **답하지 않은 물음은 아무것도 감추지
  *                         않는다** — 모르면 감추지 않는다. 그래서 꼬리표가 조건을 말로 알려 준다
  *   guide                 '이럴 땐 이렇게' — [내 상황, 이렇게 한다]. 결정 칸과 갈림 질문에만
@@ -86,14 +86,54 @@ export function effective(tree, ans) {
     // 선택지에 없는 답은 버린다 — 물음을 고치면(여럿 고르기 → 하나, 선택지 이름 변경) 저장된 옛 답이 칸을 통째로 감춘다.
     const vs = n.ask.options.map((o) => o.v)
     const got = ans[n.ask.key]
-    const ok = n.ask.multi ? (Array.isArray(got) ? got.filter((v) => vs.includes(v)) : undefined) : (vs.includes(got) ? got : undefined)
+    const ok = n.ask.multi ? listOf(got).filter((v) => vs.includes(v)) : (vs.includes(got) ? got : undefined)
     eff[n.ask.key] = applies(n.when, eff) ? ok : RULED_OUT
   }
   return eff
 }
 
+/**
+ * 여럿 고르는 물음의 답을 목록으로. 하나 고르던 물음을 여럿 고르기로 바꾸면 저장된 옛 답은 글자 하나다 — 버리지 않고
+ * 한 칸 목록으로 올린다(버리면 '안 써요' 로 감췄던 갈래가 말없이 다시 나온다).
+ */
+export const listOf = (got) => (Array.isArray(got) ? got : typeof got === 'string' ? [got] : [])
+
+/**
+ * 가지에 매달리는 칸 — 갈림 질문 바로 뒤에(같은 갈래·같은 단계) 오는, 그 물음의 선택지 **하나**에만 매인 칸. 칸 id → 그 물음.
+ * 물음 안의 물음도 여기 든다. 화면은 이 칸을 그 선택지의 가지에 그리고, 그 물음을 고르기 전에는 그리지 않는다.
+ * 트리에서 한 번만 센다(답과 무관) — 보이는 칸에서 다시 세면 사이의 칸이 답으로 사라질 때 매달리는 칸이 달라진다.
+ * `verify_guide` 의 hung 과 같은 규칙이다.
+ */
+const HUNG = new Map()
+export function hungOf(tree) {
+  if (!HUNG.has(tree.id)) {
+    const m = new Map()
+    for (const w of WHO) {
+      const lane = tree.nodes.filter((n) => n.who === w.id)
+      lane.forEach((n, i) => {
+        if (!n.ask) return
+        for (let j = i + 1; j < lane.length; j += 1) {
+          const x = lane[j]
+          const ks = x.when ? Object.keys(x.when) : []
+          if (x.stage !== n.stage || ks.length !== 1 || ks[0] !== n.ask.key || x.when[ks[0]].length !== 1) break
+          m.set(x.id, n)
+        }
+      })
+    }
+    HUNG.set(tree.id, m)
+  }
+  return HUNG.get(tree.id)
+}
+
+/**
+ * 지금 답으로 보이는 칸. 가지에 매달린 칸은 그 물음을 고른 뒤에야 든다 — 그리지 않는 칸을 진행 수에 세면 보이는 칸을
+ * 다 해도 수가 차지 않는다.
+ */
 export function visible(tree, ans) {
-  return tree.nodes.filter((n) => applies(n.when, ans)).map((n) => withShown(n, ans))
+  const hung = hungOf(tree)
+  return tree.nodes
+    .filter((n) => applies(n.when, ans) && (!hung.has(n.id) || answered(n.when, ans)))
+    .map((n) => withShown(n, ans))
 }
 
 /** 칸에 지금 답으로 보일 따져 볼 것(`shown`)을 붙인다 — 답으로 감춰진 칸도 링크로 들어오면 패널은 연다. */
