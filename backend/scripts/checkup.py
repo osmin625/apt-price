@@ -531,6 +531,21 @@ def check_digest(rep: Report, today: dt.date) -> None:
                              f"frontend/src/stock/reports/digest.js 를 고칩니다(docs/stock/reports.md '주제별 종합')")
 
 
+def check_rules(rep: Report, today: dt.date) -> None:
+    """대출·세금 규칙표(`realestate/services/policy_rules.py`) — 끝난 규칙, 곧 끝날 규칙, 오래 안 본 표.
+
+    `check_digest` 와 같은 까닭으로 여기 있다. 사람이 원문을 읽고 적은 표라 저절로 새로워지지 않고, DB 가 필요 없어
+    CI 에서도 돈다. `[X]` 가 아니라 `[!]` 인 것도 같다 — 정부가 규칙을 바꿨다고 머지 관문이 닫히면 안 된다.
+    끝난 규칙은 계산이 스스로 '모름' 으로 내려가므로 틀린 값이 나가지는 않는다. 한도의 근거는 표 머리에 있다.
+    """
+    from app.realestate.services import policy_rules
+
+    todo = policy_rules.attention(today.isoformat())
+    print(f"  대출·세금 규칙표   {policy_rules.CHECKED} 에 확인 · 볼 것 {len(todo)}개")
+    for text in todo:
+        rep.add("!", "신선도", f"규칙표 — {text}(docs/analysis/funding.md '규칙을 고치는 법')")
+
+
 # ──────────────────────────────────────────────────────────
 # 3) 군살 — 뺀 기능의 잔재는 쌓이고, 이름이 겹치면 멀쩡한 것을 망가뜨린다
 # ──────────────────────────────────────────────────────────
@@ -721,11 +736,12 @@ def main() -> int:
     if "신선도" in want:
         if args.no_db:
             print("\n== 신선도 ==\n  건너뜀 (--no-db) — 적재일은 DB 에 있다")
-            # 아래 보고서 종합은 CI 에서도 돈다 — '안 돌린 검사' 로 세면 거짓이다.
+            # 아래 보고서 종합과 규칙표는 CI 에서도 돈다 — '안 돌린 검사' 로 세면 거짓이다.
             rep.partial.append("신선도(적재일 빠짐)")
         else:
             check_fresh(rep, today)
         check_digest(rep, today)
+        check_rules(rep, today)
     if "군살" in want:
         check_cruft(rep)
 

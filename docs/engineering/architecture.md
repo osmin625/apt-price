@@ -85,6 +85,8 @@ backend/
                             (docs/analysis/supply.md — 서울은 선행성이 없어 가늠하지 않는다)
     realestate/services/regime.py      요인 위치(z)·그때는·기저율·과거 국면(월별)·반영 분해(방향 고정)
     realestate/services/policy.py      부동산 대책·세제 연표 (손으로 쓴 목록 + 출처)
+    realestate/services/policy_rules.py  대출·지역·취득세 규칙표 — 값·시행일·끝나는 날·출처 (손으로 쓴 목록)
+    realestate/services/funding.py     최대 대출·필요한 내 돈·월 상환액 산수 (규칙표만 읽는 순수 모듈)
     realestate/services/tenure.py      매매·전세·월세 재료 — 빈 달 없는 구, 지수로 이은 가격, 금리, 인상기, 인상 뒤 경로
                             (월 비용 곱셈은 화면이 한다 — 대출 비율을 바꾸므로)
 
@@ -112,6 +114,7 @@ backend/
     verify_stage2_factors.py 단지 요인이 적합·카드·매물 분해·계수표까지 빠짐없이 이어지는지, 자료가 비어도 서는지(합성 거래)
     probe_policy.py         정책 연표의 원문 링크(정책브리핑 보도자료)가 아직 그 부처·제목·날짜인지(네트워크)
     model_status.py         지금 모델·데이터 상태 (문서에 숫자를 박지 않기 위해)
+    show_funding.py         집 하나·사람 하나의 자금 조달을 글로 찍는다(화면은 아직 없다)
     verify_guard.py         넣어 둔 검사가 실제로 걸리는지 시험
     verify_docs.py          문서 링크·앵커가 가 닿는지 + 라우팅 표가 다 덮는지 + docs 계층
     verify_absorb.py        고정효과 흡수 vs 더미 회귀
@@ -139,6 +142,7 @@ backend/
     verify_stock_facts.py   12개월 이익(4분기 차·고쳐진 값·빠진 분기)·베타·실제 12개월 합 = 10-K 연간 값
     verify_picks.py         종목 비교 — DCF 표·역 DCF·기준 판정의 '모름'·시장 몫 빼기·화면과 기법 목록 짝·미래 재무를 안 보는지
     verify_charts.py        차트 탭 — 목록 id·단기 매매 연결·그림 선 길이·지표 12개 = 파이썬 식·지그재그가 꺾이는지
+    verify_funding.py       자금 조달 산수·규칙표 — 기관이 적은 예·손으로 푼 예·다른 길로 센 값·검진 알림, 틀리면 걸리는지 · probe_rule_links.py 는 링크가 사는지(손으로)
     verify_guide.py         집 구하기 탭 — 세 트리(JSON)의 단계·칸·갈림 질문·패널 내용·정적 탭·정책 숫자·옛 id·생애최초 조문 · probe_guide_links.py 는 링크가 사는지(손으로)
     verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기·주제별 종합(줄·종합의 숫자·낡음 판정) · probe_report_links.py 는 링크가 사는지(손으로)
     verify_valuation.py     지수 평가가 미래(발표 시차 포함)를 안 보는지·범위가 5% 안팎인지·CAPE 가 실러 열과 같은지
