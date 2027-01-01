@@ -15,7 +15,8 @@
 5. **경계 가격** — 큰 집이 덜 팔린 것을 값이 내린 것으로 읽지 않나, 가격대를 맞추면 심은 답이 나오나, 95% 범위가
    참값을 덮나, 신고가 덜 된 달을 쓰지 않나.
 6. **아직 없던 모양** — 한 달에 지정일이 둘이거나 허가구역이 달을 넘기면 조용히 틀리지 않나.
-7. **걸리는 것까지** — 표와 계산을 일부러 틀리게 하면 위의 검사가 걸리는가.
+7. **거시 탭 카드** — 심은 답이 그대로 실리나, 못 잰 지정이 말없이 빠지지 않나.
+8. **걸리는 것까지** — 표와 계산을 일부러 틀리게 하면 위의 검사가 걸리는가.
 """
 
 from __future__ import annotations
@@ -316,6 +317,34 @@ def base_faults(seeds: int = 40) -> list[str]:
     return out
 
 
+def card_faults() -> list[str]:
+    """거시 탭 카드 — 심은 답이 그대로 실리나, 못 잰 지정이 말없이 빠지지 않나, 평소 크기를 드문 일이라 하지 않나."""
+    out = []
+    d = find("202510")
+    # 달마다 흔들리는 계열에 2025-10 만 심는다. 지정 직전 석 달을 두 배로 몰아, 앞 석 달과 견준 값(−70)이 실리면 걸린다.
+    rng = random.Random(7)
+    data = flat(lambda s, m: 300 * math.exp(rng.gauss(0, 0.02)) * (
+        1 if s not in d.treated else 0.6 if m > d.ym else 2 if 0 < pc.gap(m, d.ym) <= 3 else 1))
+    got = pc.card(data, DISTRICTS)
+    row = {r["ym"]: r for r in got["rows"]}
+    if list(row) != ["202607", "202510", "202006", "202002", "201812", "201808", "201611"]:
+        return [f"지정 줄: {list(row)}"]
+    if not row["202006"]["why"] or any(r["why"] for ym, r in row.items() if ym != "202006"):
+        out.append("못 잰 지정과 잰 지정이 바뀌었다")
+    if (got["measured"], got["episodes"], got["permit_measured"], got["permit_episodes"], got["permit_few"]) != (6, 4, 2, 1, True):
+        out.append(f"센 수: {({k: v for k, v in got.items() if k != 'rows'})}")
+    planted = row["202510"]
+    if abs(planted["value"] + 40) > 2 or not planted["outside"] or abs(planted["treated_change"] + 40) > 2 \
+            or abs(planted["control_change"]) > 2 or abs(planted["before"] - 100) > 6:
+        out.append(f"심은 −40%: {planted}")
+    if row["202607"]["dropped"] != [DONGTAN] or set(row["202607"]["permit"]) != {GIHEUNG, DONGTAN}:
+        out.append(f"2026-07 의 뺀 구·허가구역: {row['202607']}")
+    # 정말 아무 일도 없으면(값이 늘 같으면) 평소 폭 밖이 하나도 없다
+    if pc.card(flat(lambda s, m: 100.0), DISTRICTS)["outside"]:
+        out.append("아무 일도 없는데 평소 폭 밖이라 했다")
+    return out
+
+
 def border_faults(half: int | None = None) -> list[str]:
     out = []
     # 평면 거리 vs 구면 거리(하버사인) — 경기 남부 위도에서 몇 km
@@ -461,6 +490,11 @@ def broken() -> None:
         ("한 구가 멈춘 것을 안 봄", "cover",
          lambda count, sggs, f=pc.cover: f({"x": {m: 1 for s in sggs for m in count[s]}}, ["x"]), border_faults),
         ("면적을 안 가름", "round", lambda x: 0, border_faults),
+        ("카드에 앞 석 달과 견준 값을 실음", "VOLUME", year(pc.volume_after), card_faults),
+        ("카드에서 못 잰 지정을 말없이 뺌", "designations",
+         lambda *a, f=pc.designations: [d for d in f(*a) if d.ym != "202006"], card_faults),
+        ("카드가 적은 사례를 적다고 안 함", "FEW", 0, card_faults),
+        ("카드의 평소 폭이 한없이 넓음", "quantile", lambda xs, q: -999 if q < 0.5 else 999, card_faults),
     )
     for name, attr, fake, faults in codes:
         had = attr in vars(pc)
@@ -479,7 +513,7 @@ def broken() -> None:
 def main() -> int:
     for title, faults in (("표의 모양", lambda: shape_faults(HISTORY)), ("그날의 명단", lambda: roll_faults(HISTORY)),
                           ("누구와 견줬나", group_faults), ("심은 답", planted_faults), ("견줄 폭", base_faults),
-                          ("아직 없던 모양의 지정", designation_faults), ("경계", border_faults),
+                          ("아직 없던 모양의 지정", designation_faults), ("경계", border_faults), ("거시 탭 카드", card_faults),
                           ("해제는 견줄 곳이 없다", lambda: release_faults(HISTORY)), ("덮는 범위", reach_faults)):
         got = faults()
         check(not got, title + (f" — {got[:4]}" if got else ""))

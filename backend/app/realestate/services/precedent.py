@@ -319,6 +319,35 @@ def measure(kind: str, series: Series, sggs: Iterable[str], d: Designation, n: i
     return out
 
 
+def card(series: Series, sggs: Iterable[str], n: int = 3, history: tuple[Change, ...] = HISTORY) -> dict:
+    """거시 탭의 카드 — 지정마다 거래량(전년 같은 달 대비)이 벌어진 폭을 규제가 안 바뀐 달의 폭과 나란히.
+
+    못 잰 지정도 줄을 남긴다. 빼면 '여섯 번 있었다' 로 읽힌다. 가격은 싣지 않는다(2027-01-01 에
+    정했다) — 묶인 곳이 지정 전부터 더 오르고 있어 지정 때문에 달라졌는지 가를 수 없다.
+    """
+    sggs = sorted(sggs)
+    last = max(ym for s in sggs for ym in series.get(s, ()))
+    rows = []
+    for d in designations(sggs, "200401", last, history):
+        r = measure("volume", series, sggs, d, n, history)
+        row = {"ym": d.ym, "day": d.day, "sggs": d.treated, "permit": d.permit, "dropped": r["dropped"],
+               "control": r["control"], "why": r.get("why")}
+        if "why" not in r:
+            y, b = r["year"], r["year"]["base"]
+            row |= {"value": y["value"], "treated_change": y["each"][0], "control_change": y["each"][1],
+                    "before": r["before"]["value"], "similar": y["similar"] and {
+                        k: y["similar"][k] for k in ("months", "episodes", "median", "min", "max")},
+                    "usual": b and {k: b[k] for k in ("low", "high", "months", "apart")},
+                    "outside": bool(b) and not b["low"] <= y["value"] <= b["high"]}
+        rows.append(row)
+    done = [r for r in rows if not r["why"]]
+    eras = lambda got: len(episodes(r["ym"] for r in got))
+    permit = [r for r in done if r["permit"]]
+    return {"months": n, "last": last, "rows": rows[::-1],
+            "measured": len(done), "episodes": eras(done), "outside": sum(r["outside"] for r in done),
+            "permit_measured": len(permit), "permit_episodes": eras(permit), "permit_few": eras(permit) <= FEW}
+
+
 # ── 경계 — 맞닿은 단지끼리
 
 

@@ -5,6 +5,7 @@ import ErrorState from '../../../shared/ErrorState'
 import useApi from '../../../shared/useApi'
 import { HistoryTable, PolicyList } from './History'
 import { Overlay } from './Overlay'
+import { Precedents } from './Precedents'
 import { Reflect } from './Reflect'
 import { FactorTile } from './Tiles'
 
@@ -99,6 +100,8 @@ export default function RegimeView() {
       <Card title="과거 국면 표" hint={[data.history.note]} linkId="history">
         <HistoryTable h={data.history} factors={data.factors} />
       </Card>
+
+      <Precedents p={data.precedents} />
 
       <Card
         title="정책과 세금"
