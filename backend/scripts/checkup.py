@@ -348,6 +348,21 @@ def check_fresh(rep: Report, today: dt.date) -> None:
     say("최신 실거래", days_since(last_trade, today), STALE["trade_days"],
         "python -m scripts.ingest_trades --months 3")
 
+    # 옛 실거래(past.db). 끝난 기간이라 **날짜로 보지 않는다** — 썩는 것은 빠진 달이다. 화면·적합이 안 읽으므로
+    # 없어도 틀린 값이 나가지는 않는다. 그래서 [!] 다.
+    from app.realestate import past_store
+
+    cmd = "python -m scripts.ingest_past_trades"
+    try:
+        with past_store.reader() as past:
+            gone = len(past_store.missing(past))
+        print(f"  {'옛 실거래':<16} {past_store.FIRST}~{past_store.LAST} · 빠진 (구, 월) {gone}개")
+        if gone:
+            rep.add("!", "신선도", f"옛 실거래에 못 받은 (구, 월)이 {gone}개입니다 — {cmd}")
+    except past_store.PastMissing:
+        print(f"  {'옛 실거래':<16} 없음")
+        rep.add("!", "신선도", f"옛 실거래 파일(past.db)이 없습니다 — {cmd}")
+
     reb_date = None
     if last_reb:
         y, m = int(last_reb[:4]), int(last_reb[4:6])

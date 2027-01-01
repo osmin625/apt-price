@@ -1,4 +1,4 @@
-"""apt.db 옆에 두는 DB 파일 하나(macro.db·stock.db) — 열기·만들기·없을 때 실패하기.
+"""apt.db 옆에 두는 DB 파일 하나(macro.db·stock.db·past.db) — 열기·만들기·없을 때 실패하기.
 
 거시가 처음 이 모양을 썼고(`app/macro/store.py`), 주식이 두 번째로 같은 것을 쓰게 되어
 여기로 뽑았다('겹치면 그때 뽑는다').

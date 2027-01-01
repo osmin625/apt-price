@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     macro_database_url: str = ""
     # 주식 일봉(stock.db). 같은 규칙으로 비우면 apt.db 옆이다.
     stock_database_url: str = ""
+    # 옛 실거래(past.db, 2021-01~2024-09). 같은 규칙으로 비우면 apt.db 옆이다.
+    past_database_url: str = ""
 
     # 공공데이터포털 '아파트 매매 실거래가 상세 자료'(15126468) 활용신청 후 받는
     # 일반 인증키(Decoding). https://www.data.go.kr/data/15126468/openapi.do
@@ -68,6 +70,10 @@ class Settings(BaseSettings):
     @property
     def stock_url(self) -> str:
         return self.sibling_url("stock.db", self.stock_database_url)
+
+    @property
+    def past_url(self) -> str:
+        return self.sibling_url("past.db", self.past_database_url)
 
     @property
     def cors_origin_list(self) -> list[str]:

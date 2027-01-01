@@ -20,6 +20,7 @@
 | | 용적률·세대당 대지(건축물대장) 요인, 대장으로 메운 세대수를 건드린다 | [model/density.md](../../../docs/model/density.md) |
 | | 이웃 단지의 잔차(동네 몫)를 예측에 더할지 정한다 | [model/neighbors.md](../../../docs/model/neighbors.md) |
 | `data/` 출처 | 데이터를 채우거나 지역을 넓힌다 | [data/pipeline.md](../../../docs/data/pipeline.md) |
+| | 2024-10 앞의 옛 실거래(past.db)를 받거나 쓴다 | [data/past-trades.md](../../../docs/data/past-trades.md) |
 | | 공표 통계(한국부동산원·한국은행)를 건드린다 | [data/reb.md](../../../docs/data/reb.md) |
 | | 경기 남부 공급·멸실을 직접 세는 자료(K-apt·건축물대장 전수, 스냅샷)를 건드린다 | [data/south-supply.md](../../../docs/data/south-supply.md) |
 | | 붙여넣은 매물을 단지·평형에 맞추거나 메모를 읽는 규칙을 바꾼다 | [data/listings.md](../../../docs/data/listings.md) |

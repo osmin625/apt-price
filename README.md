@@ -25,6 +25,7 @@
 | [docs/model/density.md](docs/model/density.md) | 용적률·세대당 대지를 재고 넣은 기록 — 표본 밖 오차, 다른 계수의 변화 | 밀도 요인이나 대장으로 메운 세대수를 건드릴 때 |
 | [docs/model/neighbors.md](docs/model/neighbors.md) | 이웃 단지의 잔차가 표본 밖에서 얼마나 듣나(실험 기록) | 동네 몫을 예측에 더할지 정할 때 |
 | [docs/data/pipeline.md](docs/data/pipeline.md) | 공공 API 적재와 그 함정, 대상 지역 넓히기 | 데이터를 채우거나 지역을 늘릴 때 |
+| [docs/data/past-trades.md](docs/data/past-trades.md) | 2024-10 앞의 옛 실거래 — 지금 추정과 나눠 둔 파일 | 내린 기간의 거래가 필요할 때 |
 | [docs/data/listings.md](docs/data/listings.md) | 붙여넣은 매물을 단지·평형에 맞추기, 중개사 메모 | 매물이 엉뚱한 단지에 붙거나 안 붙을 때 |
 | [docs/data/reb.md](docs/data/reb.md) | 한국부동산원·한국은행 공표 통계 (시군구 가격 탭, 거시 요인) | 공표 통계를 건드릴 때 |
 | [docs/data/south-supply.md](docs/data/south-supply.md) | 공표 통계가 없는 경기 남부 공급·멸실을 직접 세기 (K-apt·건축물대장 전수, 해마다 스냅샷) | 경기 남부 공급·멸실 자료를 건드릴 때 |

@@ -14,8 +14,8 @@ backend/
     main.py                 FastAPI 앱 — 자산 라우터 등록, 적합 예열(FIT_WARM), /api/health
     core/config.py          설정(.env) — DATABASE_URL 로 DB 사본을 걸 수 있다
     core/scrub.py           예외 글에서 API 키를 지운다 — 서버 문구는 scrub(), 요청은 scrub_errors() 로 감싼다(키를 보내는 client 전부)
-    core/db.py              엔진·세션 — make_engine 은 DB 파일마다(apt.db·macro.db·stock.db) 같은 설정을 건다
-    core/dbfile.py          apt.db 옆 DB 파일 하나 — 없으면 빈 파일을 만들지 않고 DbMissing(macro·stock 이 같이 쓴다)
+    core/db.py              엔진·세션 — make_engine 은 DB 파일마다(apt.db·macro.db·stock.db·past.db) 같은 설정을 건다
+    core/dbfile.py          apt.db 옆 DB 파일 하나 — 없으면 빈 파일을 만들지 않고 DbMissing(macro·stock·past 가 같이 쓴다)
 
     macro/                  거시 — 자산을 건너 쓰는 공표 계열. 어느 자산도 import 하지 않는다
     macro/store.py          macro.db(apt.db 옆) 읽기·쓰기 — 파일이 없으면 빈 계열 대신 MacroMissing
@@ -56,6 +56,8 @@ backend/
                              Station / Trade / Quote / QuoteNote /
                              MemoTagPref / DongTag / RebStat /
                              KaptUnit / KaptRun / BldUnit / BldRun / BldRecap)
+
+    realestate/past_store.py  past.db(apt.db 옆) — 지금 추정이 쓰지 않는 옛 실거래. 화면·적합은 안 읽는다
 
     realestate/routers/     HTTP 만 맡는다 — 입력 검증, 서비스 호출, 오류를 상태 코드로.
                             해석 규칙·집계는 services 에 둔다(아래 '라우터는 얇게').
@@ -149,6 +151,7 @@ backend/
     verify_charts.py        차트 탭 — 목록 id·단기 매매 연결·그림 선 길이·지표 12개 = 파이썬 식·지그재그가 꺾이는지
     verify_funding.py       자금 조달 산수·규칙표 — 기관이 적은 예·손으로 푼 예·다른 길로 센 값·검진 알림, 틀리면 걸리는지 · probe_rule_links.py 는 링크가 사는지(손으로)
     verify_precedents.py    규제지역 이력표를 따로 적은 명단과, 전례 계산을 답을 심은 계열과 견준다. 틀리면 걸리는지
+    verify_past_trades.py   옛 실거래가 빠짐없이 들었는지·지금 추정에 새지 않는지
     verify_guide.py         집 구하기 탭 — 세 트리(JSON)의 단계·칸·갈림 질문·패널 내용·정적 탭·정책 숫자·옛 id·생애최초 조문 · probe_guide_links.py 는 링크가 사는지(손으로)
     verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기·주제별 종합(줄·종합의 숫자·낡음 판정) · probe_report_links.py 는 링크가 사는지(손으로)
     verify_valuation.py     지수 평가가 미래(발표 시차 포함)를 안 보는지·범위가 5% 안팎인지·CAPE 가 실러 열과 같은지
@@ -157,6 +160,7 @@ backend/
     seed_stations.py        역 테이블 + 강남 접근성 (수기 관리)
     route_walk.py           단지↔역 도보 경로 (TMap, 없으면 추정치)
     ingest_trades.py        실거래 적재
+    ingest_past_trades.py   옛 실거래(2021-01~2024-09)를 past.db 에 — apt.db 는 안 건드린다
     geocode.py              좌표·역거리 채우기
     geocode_dongs.py        동별 좌표·도보시간
     fetch_complexes.py      카카오 POI 로 단지 목록 채우기
