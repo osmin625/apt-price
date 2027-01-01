@@ -11,6 +11,7 @@ https://www.data.go.kr/data/15126468/openapi.do
 
 from __future__ import annotations
 
+import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
@@ -61,6 +62,12 @@ DISTRICTS: dict[str, str] = {
 
 
 
+# 접속 오류·5xx 를 다시 묻는 횟수와 간격(초). 재시도가 없으면 잠깐 끊긴 달이 통째로 빠진다 —
+# K-apt 에서 그렇게 시군구 6곳이 빠졌다.
+NET_RETRY = 4
+NET_WAIT = 2.0
+
+
 class MolitError(RuntimeError):
     pass
 
@@ -89,6 +96,17 @@ class RawTrade:
     # Stage 1 에 더미를 넣어 할인만 흡수하게 한다(세대수 결측을 버리지 않고
     # 표시자로 처리한 것과 같은 발상이다).
     deal_type: str | None
+    # 국토부의 단지 일련번호(`41117-123`). 이름이 바뀌어도 같은 단지를 잇는 열쇠라 옛 실거래에 담아 둔다.
+    apt_seq: str | None = None
+
+
+@dataclass
+class Month:
+    """한 구·한 달의 응답. `total` 은 국토부가 말한 건수, `cancelled` 는 그중 계약이 해제된 건."""
+
+    trades: list[RawTrade]
+    total: int
+    cancelled: int
 
 
 def _text(item: ET.Element, tag: str) -> str:
@@ -138,50 +156,82 @@ def _parse_item(item: ET.Element) -> RawTrade | None:
         deal_month=month,
         deal_day=day,
         deal_type=_text(item, "dealingGbn") or None,
+        apt_seq=_text(item, "aptSeq") or None,
     )
 
 
-def fetch_month(lawd_cd: str, deal_ymd: str, rows: int = 1000) -> list[RawTrade]:
-    """특정 시군구·특정 월의 실거래를 모두 가져온다. deal_ymd 형식은 'YYYYMM'."""
+def _get(params: dict) -> ET.Element:
+    """한 쪽을 받아 XML 뿌리를 준다. 접속 오류·5xx 는 다시 묻고, 끝내 안 되면 그 예외를 그대로 올린다."""
+    for left in reversed(range(NET_RETRY)):
+        try:
+            with scrub_errors():
+                resp = httpx.get(settings.molit_base_url + "/getRTMSDataSvcAptTradeDev",
+                                 params=params, timeout=30.0)
+                resp.raise_for_status()
+            break
+        except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+            # 4xx(키·한도)는 다시 물어도 같다.
+            if not left or (isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code < 500):
+                raise
+            time.sleep(NET_WAIT * (NET_RETRY - left))
+
+    try:
+        root = ET.fromstring(resp.text)
+    except ET.ParseError as exc:
+        raise MolitError(f"응답 파싱 실패: {scrub(resp.text, 200)}") from exc
+
+    code = root.findtext(".//resultCode") or ""
+    if code not in ("00", "000", ""):
+        msg = root.findtext(".//resultMsg") or "알 수 없는 오류"
+        raise MolitError(scrub(f"API 오류 [{code}] {msg}"))
+    # 포털 관문의 오류(한도 초과·미등록 키)는 `resultCode` 없이 다른 칸으로 온다. 그대로 두면 거래 0건으로
+    # 읽힌다 — 정말 0건인 응답에는 `totalCount` 가 0 으로 들어 있다.
+    if not (root.findtext(".//totalCount") or "").strip().isdigit():
+        msg = root.findtext(".//returnAuthMsg") or root.findtext(".//errMsg") or resp.text
+        raise MolitError(f"응답에 totalCount 가 없습니다: {scrub(msg, 200)}")
+    return root
+
+
+def fetch_month_full(lawd_cd: str, deal_ymd: str, rows: int = 1000) -> Month:
+    """특정 시군구·특정 월의 실거래와 건수. deal_ymd 형식은 'YYYYMM'.
+
+    받은 건수가 국토부가 말한 건수(`totalCount`)와 다르면 올린다. 쪽 하나가 비어 와도 오류가 아니라
+    거래가 적은 달로 보이기 때문이다.
+    """
     if not settings.molit_service_key:
         raise MolitError(
             "MOLIT_SERVICE_KEY 가 설정되지 않았습니다. backend/.env 를 확인하세요."
         )
 
-    collected: list[RawTrade] = []
+    trades: list[RawTrade] = []
+    got = cancelled = 0
     page = 1
     while True:
-        params = {
+        root = _get({
             "serviceKey": settings.molit_service_key,
             "LAWD_CD": lawd_cd,
             "DEAL_YMD": deal_ymd,
             "pageNo": page,
             "numOfRows": rows,
-        }
-        with scrub_errors():
-            resp = httpx.get(settings.molit_base_url + "/getRTMSDataSvcAptTradeDev",
-                             params=params, timeout=30.0)
-            resp.raise_for_status()
-
-        try:
-            root = ET.fromstring(resp.text)
-        except ET.ParseError as exc:
-            raise MolitError(f"응답 파싱 실패: {scrub(resp.text, 200)}") from exc
-
-        code = root.findtext(".//resultCode") or ""
-        if code not in ("00", "000", ""):
-            msg = root.findtext(".//resultMsg") or "알 수 없는 오류"
-            raise MolitError(scrub(f"API 오류 [{code}] {msg}"))
-
+        })
         items = root.findall(".//item")
+        got += len(items)
         for item in items:
+            cancelled += _text(item, "cdealType").upper() == "O"
             parsed = _parse_item(item)
             if parsed:
-                collected.append(parsed)
+                trades.append(parsed)
 
         total = int(root.findtext(".//totalCount") or 0)
         if page * rows >= total or not items:
             break
         page += 1
 
-    return collected
+    if got != total:
+        raise MolitError(f"{lawd_cd} {deal_ymd}: {total}건이라는데 {got}건만 왔습니다")
+    return Month(trades, total, cancelled)
+
+
+def fetch_month(lawd_cd: str, deal_ymd: str, rows: int = 1000) -> list[RawTrade]:
+    """`fetch_month_full` 의 거래만."""
+    return fetch_month_full(lawd_cd, deal_ymd, rows).trades
