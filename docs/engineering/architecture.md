@@ -119,7 +119,7 @@ backend/
     probe_policy.py         정책 연표의 원문 링크(정책브리핑 보도자료)가 아직 그 부처·제목·날짜인지(네트워크)
     model_status.py         지금 모델·데이터 상태 (문서에 숫자를 박지 않기 위해)
     show_funding.py         집 하나·사람 하나의 자금 조달을 글로 찍는다(화면은 아직 없다)
-    show_precedents.py      규제지역 지정 전례를 글로 찍는다(--border 는 경계 단지의 실거래, 화면은 아직 없다)
+    show_precedents.py      규제지역 지정 전례를 글로 찍는다(--border 는 경계 단지의 실거래. 거래량은 거시 탭 카드로도 나간다)
     verify_guard.py         넣어 둔 검사가 실제로 걸리는지 시험
     verify_docs.py          문서 링크·앵커가 가 닿는지 + 라우팅 표가 다 덮는지 + docs 계층
     verify_absorb.py        고정효과 흡수 vs 더미 회귀

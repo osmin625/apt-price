@@ -53,6 +53,7 @@ from ..clients.molit import DISTRICTS
 from ...macro import store as macro_store
 from ...macro.clients import ecos
 from ..models import RebStat
+from . import precedent
 from .policy import (ASSEMBLIES, ASSEMBLY_SOURCE, COVERS_FROM, GOV_SOURCE, GOVERNMENTS, POLICY,
                      government_at)
 
@@ -770,6 +771,32 @@ def policy_summary(rows: list[dict]) -> list[dict]:
     return out
 
 
+# ──────────────────────────────────────────────────────────
+# 전례 — 규제지역 지정 전후 거래량
+# ──────────────────────────────────────────────────────────
+def precedents(db: Session) -> dict:
+    """세는 법은 전부 `precedent.card` 에 있다. 여기서는 구마다의 거래량을 꺼내고 이름을 붙인다.
+
+    `_raw` 는 구를 합쳐 버려 못 쓴다 — 묶인 구와 안 묶인 구를 갈라야 한다.
+    """
+    series: dict[str, dict[str, float]] = {}
+    for sgg, ym, v in db.execute(select(RebStat.sgg_cd, RebStat.ym, RebStat.value)
+                                 .where(RebStat.metric == "trade_volume", RebStat.sgg_cd.in_(DISTRICTS))):
+        series.setdefault(sgg, {})[ym] = float(v)
+    if not series:
+        return {"available": False}
+    got = precedent.card(series, DISTRICTS)
+
+    def tidy(v):
+        if isinstance(v, float):
+            return round(v, 1)
+        return {k: tidy(x) for k, x in v.items()} if isinstance(v, dict) else v
+
+    rows = [{k: [DISTRICTS[s].split()[-1] for s in v] if k in ("sggs", "permit", "dropped", "control") else tidy(v)
+             for k, v in r.items()} for r in got["rows"]]
+    return got | {"available": True, "rows": rows}
+
+
 def overview(db: Session) -> dict:
     factors = factor_rows(db)
     policy = policy_rows(db)
@@ -810,6 +837,7 @@ def overview(db: Session) -> dict:
         "assemblies_source": ASSEMBLY_SOURCE,
         "history": history(db),
         "reflect": reflect(db),
+        "precedents": precedents(db),
         # '가장 센 것도 0.50 이라 어느 요인도 혼자서는 설명하지 못한다' 를 적었었다.
         # 값은 그 자리에서 쟀지만 **판정('못한다')은 그날의 값에 묶여** 있어, 센 요인이
         # 생기면 숫자만 바뀌고 문장은 틀린다. 판정은 빼고 방법과 지역만 남긴다.

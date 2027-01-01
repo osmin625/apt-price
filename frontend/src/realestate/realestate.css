@@ -504,6 +504,35 @@ p.cx-rental { margin-top: 10px; }
 .rg-kind.is-loose { background: color-mix(in srgb, var(--series-1) 16%, transparent); color: var(--series-1); }
 .rg-kind.is-supply { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
 
+/* 규제지역 지정 전후 거래량 — 회색 띠가 평소 폭, 점이 그때 벌어진 폭. 띠 안의 점은 속을 비운다(평소에도 있는 크기). */
+.rg-zn-note { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-primary); }
+.rg-zn-note b { color: var(--warning); }
+.rg-zn-legend .rg-zn-sw-usual { width: 18px; background: var(--axis); }
+.rg-zn-legend .rg-zn-sw-dot { background: var(--text-primary); }
+.rg-zn { list-style: none; margin: 10px 0 0; padding: 0; }
+.rg-zn li {
+  display: grid; grid-template-columns: minmax(150px, 230px) 1fr 140px; gap: 4px 16px; align-items: center;
+  padding: 9px 0; border-top: 1px solid var(--grid);
+}
+.rg-zn-who .badge { margin-left: 6px; }
+.rg-zn-none { grid-column: 2 / -1; }
+.rg-zn-track { position: relative; height: 16px; margin: 0 6px 2px; }
+.rg-zn-usual { position: absolute; top: 3px; height: 10px; background: var(--axis); }
+.rg-zn-zero { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text-muted); }
+.rg-zn-dot {
+  position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid var(--text-primary); background: var(--surface-1);
+}
+.rg-zn-dot.is-out { background: var(--text-primary); }
+.rg-zn-each { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.rg-zn-each span { white-space: nowrap; }
+.rg-zn-val { text-align: right; font-variant-numeric: tabular-nums; }
+.rg-zn-val b { font-size: var(--fs-lg); }
+@media (max-width: 720px) {
+  .rg-zn li { grid-template-columns: 1fr auto; align-items: start; }
+  .rg-zn-mid, .rg-zn-none { grid-column: 1 / -1; order: 3; }
+}
+
 .rg-hist td, .rg-hist th { white-space: nowrap; }
 /* 과거 국면 표의 칸. 색은 백분위 그대로(`heatVars` 가 넘기는 --heat-*), 글자는 다섯 단계다.
    예전에는 높음·보통·낮음 세 색이라 자기 역사 71% 와 99% 가 같은 칸으로 보였다. */

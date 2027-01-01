@@ -232,6 +232,9 @@ CPI 전년비의 12개월 차. 0m 시차, 괄호는 겹치지 않는 12월 표�
    85%(2013-12~)다. '비슷했던 때 다 올랐다' 는 이것과 견주기 전에는 말하는 것이 없다.
 3. **지금과 이어진 최근 24개월은 뺀다.** 요인은 천천히 움직여 지난 1~2년이 늘 가장 비슷하다.
 
+사건을 놓고 보는 카드도 하나 있다 — **규제지역 지정 전후 거래량**. 묶인 구와 안 묶인 구가 얼마나 벌어졌는지를 규제가
+안 바뀐 달의 폭과 나란히 둔다. 세는 법과 무엇을 왜 안 싣는지는 [전례](precedents.md#어디에-싣나) 에 있다.
+
 재 보면 요인 하나로 본 '그때는' 은 대개 기저율과 비슷하고, 갈리는 경우는 시기가 한두 번이다
 (그날 공급은 한 시기 −14.2%, 2021-07~2022-08 — 2022년 금리 급등과 겹쳤다). 그래서 시기가 둘
 이하면 화면이 '사례 적음' 을 붙인다. **전례이지 예보가 아니다.** z 는 전체 기간으로 낸다 — 예측이
@@ -293,6 +296,7 @@ python -m scripts.ingest_macro --metric m2
 |---|---|
 | 요인 정의·평균 기준 위치(z)·그때는·기저율·과거 국면 | `backend/app/realestate/services/regime.py` |
 | 정책·세제 연표 | `backend/app/realestate/services/policy.py` |
+| 규제지역 지정 전후 거래량 | `backend/app/realestate/services/precedent.py` 의 `card` |
 | R-ONE 거시 표 | `backend/app/realestate/clients/reb.py` 의 `MACRO_TABLES` |
 | ECOS | `backend/app/macro/clients/ecos.py` |
 | API | `backend/app/realestate/routers/regime.py` (`/api/regime/overview` 하나) |
