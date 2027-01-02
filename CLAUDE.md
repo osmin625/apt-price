@@ -123,7 +123,7 @@
 - `scripts/verify_past_trades.py` — 옛 실거래(past.db)가 빠진 달 없이 들었는지, 국토부 응답이 모자라거나 관문 오류일 때 0건으로 안 읽는지, 화면·적합이 안 읽는지, `trades` 와 겹치거나 벌어지지 않는지, 공표 거래량과 맞는지
 - `scripts/verify_segments.py` — 세그먼트 민감도가 심은 답을 내는지, 가격대를 앞 창으로 가르면 생기는 가짜 차이를 막는지, 95% 범위, 내림 국면의 창이 꼭대기·바닥인지
 - `scripts/verify_docs.py` — 문서 링크·앵커, 라우팅 표가 문서를 다 덮는지, docs 가 묶음 한 단계인지, 코드 주석이 가리키는 `docs/…` 경로와 `'절 제목'` 이 아직 있는지
-- `scripts/cv_model.py` — 요인을 넣을지 말지를 표본 밖 오차로 정한다. `scripts/cv_spatial.py` 는 같은 겹·가중으로 이웃 단지의 잔차를(좌표를 섞는 위약까지), `scripts/cv_catalyst.py` 는 호재·악재 후보를 수준·변화로 잰다
+- `scripts/cv_model.py` — 요인을 넣을지 말지를 표본 밖 오차로 정한다. `scripts/cv_spatial.py` 는 같은 겹·가중으로 이웃 단지의 잔차를(좌표를 섞는 위약까지), `scripts/cv_catalyst.py` 는 호재·악재 후보를 수준·변화로, `scripts/cv_planned.py` 는 예정 역 둘레의 잔차를 가짜 역과 견줘 잰다
 - `scripts/cv_macro.py` — 거시 합산 모델(화면에서 걷음)의 합치는 법을 같은 백테스트 + DM 검정으로 견준다
 - `scripts/cv_reflect.py` — 반영 분해의 이론 시차 판과 같은 달 판을 나란히 견준다
 
