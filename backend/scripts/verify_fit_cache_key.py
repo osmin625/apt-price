@@ -105,10 +105,11 @@ def check_columns() -> tuple[bool, list[str]]:
     read |= {("Station", a) for a in re.findall(r"stations\[\w+\]\.(\w+)|near\.(\w+)",
                                                   inspect.getsource(hedonic.load_rows))
              for a in a if a}
-    read |= {("ComplexAmenity", a) for a in re.findall(r"a\.(\w+)",
+    # `\b` 가 없으면 `planned.km_to_nearest` 의 끝 글자가 동 표의 변수 `d.` 로 읽힌다
+    read |= {("ComplexAmenity", a) for a in re.findall(r"\ba\.(\w+)",
                                                          inspect.getsource(hedonic.load_rows))
              if a != "complex_id"}
-    read |= {("ComplexDong", a) for a in re.findall(r"d\.(\w+)",
+    read |= {("ComplexDong", a) for a in re.findall(r"\bd\.(\w+)",
                                                       inspect.getsource(hedonic.load_rows))
              if a not in {"complex_id", "dong"}}
     stamp_src = inspect.getsource(hedonic.input_stamp)

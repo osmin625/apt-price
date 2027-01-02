@@ -57,6 +57,7 @@ backend/
                              MemoTagPref / DongTag / RebStat /
                              KaptUnit / KaptRun / BldUnit / BldRun / BldRecap)
 
+    realestate/planned.py   예정 역의 자리·대조 근거와 거리 셈 (의존성 없음 — 역이 열면 지우고 `Station` 으로)
     realestate/past_store.py  past.db(apt.db 옆) — 지금 추정이 쓰지 않는 옛 실거래. 화면·적합은 안 읽는다
 
     realestate/routers/     HTTP 만 맡는다 — 입력 검증, 서비스 호출, 오류를 상태 코드로.
@@ -109,7 +110,7 @@ backend/
     cv_model.py             Stage 2 교차검증 — 요인을 넣을지 정하는 자
     cv_spatial.py           이웃 단지의 잔차를 같은 자로 — 동네 몫 실험(모델에는 없다)
     cv_catalyst.py          호재·악재 후보 표를 수준·변화로 — 같은 자(모델에는 없다)
-    cv_planned.py           예정 역 둘레에 남는 잔차 — 역마다·거리대마다, 가짜 역과 견준다(모델에는 없다)
+    cv_planned.py           예정 역 둘레에 남는 잔차 — 역마다·거리대마다, 가짜 역과 견준다(그 요인을 뺀 모델이 기준)
     cv_macro.py             거시 합산 모델(화면에서 걷음) — 같은 백테스트 + DM 검정
     cv_reflect.py           반영 분해 — 이론 시차 판과 같은 달 판을 나란히
     verify_supply_cum.py    거시 '누적 공급'(월별) vs 공급 탭 누적 차이(연별) 대조
@@ -156,6 +157,7 @@ backend/
     verify_precedents.py    규제지역 이력표를 따로 적은 명단과, 전례 계산을 답을 심은 계열과 견준다. 틀리면 걸리는지
     verify_segments.py      세그먼트 민감도가 심은 답을 내는지, 가격대를 앞 창으로 가르는 함정을 막는지
     verify_past_trades.py   옛 실거래가 빠짐없이 들었는지·지금 추정에 새지 않는지
+    verify_planned.py       예정 역 목록에 이미 연 역이 남지 않았는지·거리 셈이 맞는지
     verify_guide.py         집 구하기 탭 — 세 트리(JSON)의 단계·칸·갈림 질문·패널 내용·정적 탭·정책 숫자·옛 id·생애최초 조문 · probe_guide_links.py 는 링크가 사는지(손으로)
     verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기·주제별 종합(줄·종합의 숫자·낡음 판정) · probe_report_links.py 는 링크가 사는지(손으로)
     verify_valuation.py     지수 평가가 미래(발표 시차 포함)를 안 보는지·범위가 5% 안팎인지·CAPE 가 실러 열과 같은지

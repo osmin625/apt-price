@@ -38,6 +38,7 @@ const SHORT = {
   top_floor: '최고층',
   log_far: '용적률',
   log_land_hh: '세대당 대지',
+  planned_near: '예정 역',
   elem_dist: '초교',
   mid_dist: '중학교',
   academy: '학원',
@@ -327,8 +328,8 @@ function Detail({ id, fit, setPick }) {
           </p>
         ) : (
           <p>
-            단지마다 하나인 값이라 Stage 2 에서 잽니다. 곡선 없이 <b>직선 하나</b>로 들어가서, 계수
-            하나가 곧 기울기입니다. {fit.linearity?.[v]?.note}
+            단지마다 하나인 값이라 Stage 2 에서 잽니다. 모양을 정해 두고 <b>계수
+            하나</b>로 크기만 추정합니다. {fit.linearity?.[v]?.note}
           </p>
         )}
         <p className="muted small">

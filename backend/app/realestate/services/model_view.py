@@ -19,7 +19,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from .. import pricing
+from .. import planned, pricing
 from ...core.config import BASE_DIR
 from ..models import Complex, ComplexDong, ComplexStation, Station, Trade
 from . import fit_worker, hedonic
@@ -97,7 +97,7 @@ def _code_fingerprint() -> str:
     """적합 결과를 좌우하는 모듈들의 소스 해시."""
     h = hashlib.sha256()
     here = Path(__file__).resolve().parent
-    for rel in ("hedonic.py", "model_view.py", "../pricing.py"):
+    for rel in ("hedonic.py", "model_view.py", "../pricing.py", "../planned.py"):
         try:
             h.update((here / rel).resolve().read_bytes())
         except OSError:
@@ -447,6 +447,8 @@ FACTOR_REF = {
     # 둘 다 중위 근처다.
     "far": 200.0,
     "land_hh": 50.0,
+    # 예정 역(km). 이만큼 떨어지면 몫이 거의 0 이라 '예정 역이 없는 곳' 과 같다.
+    "planned": planned.FAR_KM,
     # 주변 입지. 기준은 전부 **중위 근처의 읽기 쉬운 값**으로 잡았다.
     # (실측 중위: 초등 314m · 중등 506m · 학원 44개 · 유흥주점 0개)
     "elem_dist": 300.0,
@@ -475,6 +477,8 @@ _FAR_POINTS = [(100, "100%"), (150, "150%"), (200, "200%"), (250, "250%"),
                (300, "300%"), (400, "400%"), (600, "600%")]
 _LAND_POINTS = [(20, "20㎡"), (30, "30㎡"), (40, "40㎡"), (50, "50㎡"),
                 (65, "65㎡"), (80, "80㎡"), (100, "100㎡")]
+_PLANNED_POINTS = [(0.3, "300m"), (0.5, "500m"), (1, "1km"), (1.5, "1.5km"),
+                   (2, "2km"), (3, "3km"), (5, "5km")]
 _ELEM_POINTS = [(80, "80m"), (150, "150m"), (300, "300m"), (500, "500m"),
                 (800, "800m"), (1200, "1200m"), (1500, "1500m+")]
 _MID_POINTS = [(150, "150m"), (300, "300m"), (500, "500m"), (800, "800m"),
@@ -487,6 +491,7 @@ _BLANKABLE = (
     ("top_floor", "top_floor", "최고층", "top_floor_missing"),
     ("log_far", "far", "용적률", "log_far_missing"),
     ("log_land_hh", "land_hh", "세대당 대지", "log_land_hh_missing"),
+    ("planned_near", "planned", "예정 역 거리", "planned_near_missing"),
     ("elem_dist", "elem_dist", "초등학교", "elem_dist_missing"),
     ("mid_dist", "mid_dist", "중학교", "mid_dist_missing"),
     ("academy", "academy", "학원", "academy_missing"),
@@ -513,6 +518,8 @@ _CURVE_RANGE = {
     "top_floor": (5.0, 40.0),
     "far": (100.0, 700.0),
     "land_hh": (15.0, 110.0),
+    # 관측 범위로 덮지 않는다. 먼 단지는 수십 km 라 곡선이 거의 다 0 인 선이 된다.
+    "planned": (0.2, 5.0),
     "elem_dist": (60.0, 1500.0),
     "mid_dist": (100.0, 1500.0),
     "academy": (0.0, 300.0),
@@ -827,6 +834,13 @@ def factor_payload(fit: dict) -> dict:
          "단지의 대지면적을 세대수로 나눈 값이다. 집마다의 등기 대지지분이 아니라 단지 평균이다. "
          "같은 용적률이면 큰 평형이 많은 단지일수록 넓다. 상가·업무 동과 한 대지를 쓰는 단지는 그 "
          "땅까지 세어 넓게 나온다. 로그를 직선으로 넣어 모양은 정해 둔 것이다.", lambda x: math.log(x)),
+        ("planned", "planned_near", "예정 역까지", "km", "가장 가까운 예정 역까지(km)",
+         FACTOR_REF["planned"], _PLANNED_POINTS,
+         f"공사 중이거나 승인된 새 역({'·'.join(dict.fromkeys(p[0] for p in planned.PLANNED))}의 {len(planned.PLANNED)}곳)"
+         "까지의 직선거리다. 이미 있는 역에 노선만 더 들어오는 곳은 세지 않는다. "
+         "멀수록 일정한 비율로 줄어드는 모양은 정해 둔 것이다. 개통 기대가 미리 얹힌 몫인지, 큰길과 상권이 "
+         "모인 자리라 원래 비싼 것인지는 가르지 못한다. 개통하면 오른다는 뜻으로 읽으면 안 된다.",
+         planned.nearness),
         ("elem_dist", "elem_dist", "초등학교까지", "m", "가장 가까운 초등학교(m)",
          FACTOR_REF["elem_dist"], _ELEM_POINTS,
          "직선거리다. 길을 건너는지는 보지 않는다 — '초품아' 라고 부르는 것의 핵심은 "
@@ -861,7 +875,10 @@ def factor_payload(fit: dict) -> dict:
             head = terms.get(sterms[var][0])
             if head:
                 t = {**t, "linear_coef": head["coef"], "linear_se": head.get("se")}
-        if t.get("linear_coef") is not None:
+        if key == "planned":  # '1km 당' 은 가까운 곳과 먼 곳에서 다르다
+            pu = _per_unit(planned.CONTRAST_LABEL, cs[0] * planned.CONTRAST,
+                           (t.get("linear_se") or 0) * planned.CONTRAST or None)
+        elif t.get("linear_coef") is not None:
             # '1m 당 -0.014%' 는 읽을 수 없다. 거리는 100m, 로그로 넣은 요인은 2배로 읽는다.
             mult, label_ = (
                 (math.log(2), f"{_LOG_NAMES[key]} 2배당") if key in _LOG_NAMES
@@ -876,7 +893,7 @@ def factor_payload(fit: dict) -> dict:
         lo, hi = spans[key]
         out.append(_factor(
             key, label, unit, xlab, ref, fx, cs, knots.get(var), t,
-            _points_in(points, lo, hi, unit, vranges.get(_RANGE_VAR[key])),
+            _points_in(points, lo, hi, unit, vranges.get(_RANGE_VAR.get(key))),
             note, pu, span=(lo, hi),
         ))
 
@@ -946,6 +963,7 @@ def factor_payload(fit: dict) -> dict:
             f"연식 {FACTOR_REF['age']:.0f}년 · {FACTOR_REF['households']:.0f}세대 · "
             f"최고 {FACTOR_REF['top_floor']:.0f}층 · "
             f"용적률 {FACTOR_REF['far']:.0f}% · 세대당 대지 {FACTOR_REF['land_hh']:.0f}㎡ · 브랜드 없음 · "
+            f"예정 역 {FACTOR_REF['planned']:.0f}km · "
             f"초등 {FACTOR_REF['elem_dist']:.0f}m · 중등 {FACTOR_REF['mid_dist']:.0f}m · "
             f"학원 {FACTOR_REF['academy']:.0f}개 · 유흥주점 없음"
         ),
@@ -1125,6 +1143,14 @@ def model_price(db, fit: dict, side: dict) -> dict | None:
             "key": key, "label": label,
             "value": fmt_.format(math.exp(float(v))), "pct": _pct(d),
         })
+    near = row.get("planned_near")
+    if near is not None and near == near and "planned_near" in sterms:
+        d = spline_val("planned_near", float(near)) - spline_val("planned_near", planned.nearness(FACTOR_REF["planned"]))
+        km = planned.km_of(float(near))
+        complex_parts.append({
+            "key": "planned", "label": "예정 역까지",
+            "value": f"{km:.1f}km" if km < 10 else "10km 넘음", "pct": _pct(d),
+        })
     for key, label, fmt_ in (
         ("elem_dist", "초등학교까지", "{:.0f}m"),
         ("mid_dist", "중학교까지", "{:.0f}m"),
@@ -1150,7 +1176,8 @@ def model_price(db, fit: dict, side: dict) -> dict | None:
             continue
         ref = FACTOR_REF[key]
         mid = float(fit["alpha"][var].astype(float).median())
-        d += spline_val(var, mid) - spline_val(var, math.log(ref) if var.startswith("log_") else ref)
+        at_ref = (math.log(ref) if var.startswith("log_") else planned.nearness(ref) if key == "planned" else ref)
+        d += spline_val(var, mid) - spline_val(var, at_ref)
         d += (terms.get(flag) or {}).get("coef", 0.0)
         blank.append(label)
     if blank:
