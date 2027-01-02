@@ -30,6 +30,7 @@
 | | 매매·전세·월세 탭(같은 집 월 비용·금리와 세 가격·월세 쏠림·순서)을 건드린다 | [analysis/tenure.md](../../../docs/analysis/tenure.md) |
 | | 대출 한도·취득세·필요한 내 돈을 세거나, 바뀐 규제를 규칙표에 적는다 | [analysis/funding.md](../../../docs/analysis/funding.md) |
 | | 규제지역 지정·해제 이력을 고치거나, 지정 전후를 견준 전례를 쓴다 | [analysis/precedents.md](../../../docs/analysis/precedents.md) |
+| | 내릴 때 가격대·연식·면적 가운데 무엇이 더 내렸는지(세그먼트 민감도)를 쓰거나 다시 잰다 | [analysis/segments.md](../../../docs/analysis/segments.md) |
 
 탭 id 와 화면 이름이 어긋난 곳(`macro` 가 '시군구 가격' 이다), 단지 안의 동과 법정동처럼
 헷갈리는 이름은 [용어집](../../../docs/engineering/glossary.md) 에 있다.
