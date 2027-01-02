@@ -118,13 +118,14 @@
 - `scripts/verify_charts.py` — 차트 탭 목록의 id·단기 매매 연결, 예시 그림의 선 길이·빈 값, 지표 12개가 파이썬으로 따로 쓴
   식과 같은지(단순 평균 ATR 은 걸리는지), 지그재그·카기가 실제로 꺾이는지
 - `scripts/verify_funding.py` — 대출·세금 규칙표의 출처·날짜·판 겹침, 자금 조달 산수가 기관이 적어 둔 예·손으로 푼 예와 같은지, 만원 더 빌리면 규제에 걸리는지, 규칙이 없는 날에 값을 안 내는지, 끝나기 전에 검진이 알리는지, 집 구하기 탭의 생애최초 숫자와 같은지. 링크는 `scripts/probe_rule_links.py` 를 손으로. `scripts/verify_precedents.py` 는 규제지역 이력표가 따로 적은 그날의 명단·규칙표와 같은지, 전례 계산이 심은 답을 내는지, 규제가 바뀐 달이 견줄 폭에 안 섞이는지, 거시 탭 카드가 못 잰 지정을 말없이 빼지 않는지
+- `scripts/verify_jobs.py` — 업무지구 측정의 일자리·통근 표가 멀쩡한지, 구마다의 합이 출근 도착량과 같은지, 통근으로 잰 거리 감쇠가 심은 답을 내는지(표를 망가뜨리면 걸리는지까지)
 - `scripts/verify_guide.py` — 집 구하기 탭의 세 트리(단계·칸 이름 길이·주체·갈래 칸 수·갈림 질문과 `when`·패널 내용·https·정적 탭·정책 숫자·옛 id·생애최초 조문), 틀리면 그 까닭으로 걸리는지. 링크는 `scripts/probe_guide_links.py` 를 손으로
 - `scripts/verify_reports.py` — 보고서 탭 목록의 묶음·지역·날짜·https 주소·이어 보기 탭, 묶음 안에서 미국이 먼저인지, '미란보고서' 처럼 붙여 써도 찾는지(틀린 목록을 넣으면 걸리는지까지). 주제별 종합의 줄·판 날짜, 종합의 숫자가 줄에 있는지, 화면과 검진의 낡음 판정이 같은지. 링크가 사는지는 `scripts/probe_report_links.py` 를 손으로
 - `scripts/verify_valuation.py` — 장기 지수 평가가 뒤 달·발표 시차 안의 값을 흔들어도 그대로인지, 관계가 없을 때 범위 밖이 5% 안팎인지(옛 범위 둘은 너무 자주 걸린다), CAPE 가 실러 열과 같은지
 - `scripts/verify_past_trades.py` — 옛 실거래(past.db)가 빠진 달 없이 들었는지, 국토부 응답이 모자라거나 관문 오류일 때 0건으로 안 읽는지, 화면·적합이 안 읽는지, `trades` 와 겹치거나 벌어지지 않는지, 공표 거래량과 맞는지
 - `scripts/verify_segments.py` — 세그먼트 민감도가 심은 답을 내는지, 가격대를 앞 창으로 가르면 생기는 가짜 차이를 막는지, 95% 범위, 내림 국면의 창이 꼭대기·바닥인지
 - `scripts/verify_docs.py` — 문서 링크·앵커, 라우팅 표가 문서를 다 덮는지, docs 가 묶음 한 단계인지, 코드 주석이 가리키는 `docs/…` 경로와 `'절 제목'` 이 아직 있는지
-- `scripts/cv_model.py` — 요인을 넣을지 말지를 표본 밖 오차로 정한다. `scripts/cv_spatial.py` 는 같은 겹·가중으로 이웃 단지의 잔차를(좌표를 섞는 위약까지), `scripts/cv_catalyst.py` 는 호재·악재 후보를 수준·변화로, `scripts/cv_planned.py` 는 예정 역 둘레의 잔차를 가짜 역과 견줘 잰다
+- `scripts/cv_model.py` — 요인을 넣을지 말지를 표본 밖 오차로 정한다. `scripts/cv_spatial.py` 는 같은 겹·가중으로 이웃 단지의 잔차를(좌표를 섞는 위약까지), `scripts/cv_catalyst.py` 는 호재·악재 후보를 수준·변화로, `scripts/cv_planned.py` 는 예정 역 둘레의 잔차를 가짜 역과 견줘, `scripts/cv_jobs.py` 는 업무지구를 지도의 아무 점과 견줘 잰다
 - `scripts/cv_macro.py` — 거시 합산 모델(화면에서 걷음)의 합치는 법을 같은 백테스트 + DM 검정으로 견준다
 - `scripts/cv_reflect.py` — 반영 분해의 이론 시차 판과 같은 달 판을 나란히 견준다
 

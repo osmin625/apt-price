@@ -18,6 +18,7 @@
 | | 추정 방법·수식을 건드린다 | [model/method.md](../../../docs/model/method.md) |
 | | 호재·악재(정비사업·규제 지정·예정 노선을 처음 잰 기록)를 요인으로 넣을지 정한다 | [model/catalysts.md](../../../docs/model/catalysts.md) |
 | | 예정 역 거리 요인·역 목록을 고치거나, 예정이던 역이 열었다 | [model/planned.md](../../../docs/model/planned.md) |
+| | 업무지구·일자리·통근을 요인으로 넣으려 하거나, 일하는 사람이 어디 사는지를 쓴다 | [model/jobs.md](../../../docs/model/jobs.md) |
 | | 용적률·세대당 대지(건축물대장) 요인, 대장으로 메운 세대수를 건드린다 | [model/density.md](../../../docs/model/density.md) |
 | | 이웃 단지의 잔차(동네 몫)를 예측에 더하려 한다 — 안 쓰기로 정했다 | [model/neighbors.md](../../../docs/model/neighbors.md) |
 | `data/` 출처 | 데이터를 채우거나 지역을 넓힌다 | [data/pipeline.md](../../../docs/data/pipeline.md) |

@@ -24,6 +24,7 @@
 | [docs/model/catalysts.md](docs/model/catalysts.md) | 예정 노선·선도지구·허가구역이 가격에 들어 있는지(실험 기록) | 호재·악재를 요인으로 넣을지 정할 때 |
 | [docs/model/density.md](docs/model/density.md) | 용적률·세대당 대지를 재고 넣은 기록 — 표본 밖 오차, 다른 계수의 변화 | 밀도 요인이나 대장으로 메운 세대수를 건드릴 때 |
 | [docs/model/planned.md](docs/model/planned.md) | 예정 역 거리를 재고 넣은 기록 — 좌표 대조, 가짜 역과의 견줌, 넣는 모양 | 예정 역 목록을 고치거나 역이 열었을 때 |
+| [docs/model/jobs.md](docs/model/jobs.md) | 업무지구마다 일하는 사람이 어디 사는지, 가격이 어느 업무지구를 따라가는지(실험 기록) | 일자리·통근을 요인으로 넣을지 정할 때 |
 | [docs/model/neighbors.md](docs/model/neighbors.md) | 이웃 단지의 잔차가 표본 밖에서 얼마나 듣나(실험 기록 — 안 쓰기로 정했다) | 이웃으로 보정하자는 생각이 들 때 |
 | [docs/data/pipeline.md](docs/data/pipeline.md) | 공공 API 적재와 그 함정, 대상 지역 넓히기 | 데이터를 채우거나 지역을 늘릴 때 |
 | [docs/data/past-trades.md](docs/data/past-trades.md) | 2024-10 앞의 옛 실거래 — 지금 추정과 나눠 둔 파일 | 내린 기간의 거래가 필요할 때 |
