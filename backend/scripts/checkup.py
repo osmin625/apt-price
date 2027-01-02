@@ -65,6 +65,9 @@ STALE = {
     "reb_days": 75,
     # 소상공인 상가정보는 분기 갱신이다. 두 분기를 넘기지 않는다.
     "amenity_days": 180,
+    # 예정 역 목록(`realestate/planned.py`)을 사람이 고시와 다시 본 날. 공사 지연·역 추가는 검사가 모른다.
+    # 실시계획 변경 고시가 노선마다 한 해에 한두 번이라 반년으로 둔다.
+    "planned_days": 180,
     # 손으로 받는 CSV(경기도기본통계 주택 현황). **연 단위 통계**라 1년에 한 번
     # 새 해가 붙는다. 400일을 넘겼으면 한 해를 통째로 놓쳤다는 뜻이다.
     # API 가 없어 자동 갱신이 안 된다 — 사람이 받아야 하므로 알려 주는 것이 전부다.
@@ -438,6 +441,11 @@ def check_fresh(rep: Report, today: dt.date) -> None:
     amen_age = days_since(oldest_amen.date() if oldest_amen else None, today)
     say("입지 수집", amen_age, STALE["amenity_days"],
         f"python -m scripts.ingest_amenity --older-than {STALE['amenity_days']}")
+
+    from app.realestate import planned
+
+    say("예정 역 확인", days_since(dt.date.fromisoformat(planned.CHECKED), today), STALE["planned_days"],
+        "app/realestate/planned.py 의 역을 고시와 다시 보고 CHECKED 를 고친다")
 
     # 손으로 받은 자료. 파일 이름의 날짜를 본다 — 파일 수정 시각은 복사할 때마다
     # 바뀌어서 '언제 받은 자료인가' 를 말해 주지 않는다.

@@ -23,19 +23,8 @@
 
 가짜 역은 '노선이 지나는 동네가 원래 비싼가' 는 못 거른다. 노선은 아무 데나 긋지 않는다.
 
-## 좌표는 고시와 대조했다
-
-점은 공개 지도(© OpenStreetMap contributors, ODbL)의 공사 중인 역이고, 그 점이 국토교통부 실시계획 고시가 적은
-자리인지 하나씩 봤다. 무엇으로 봤는지를 `PLANNED` 의 끝 칸에 적는다.
-
-- **지번** — 고시 조서가 '(○○○정거장)' 이나 '역사' 로 적은 필지가 그 점이거나 150m 안에 있다
-- **도면** — 고시 지형도면에 그려진 정거장 둘레의 지번이 그 점 둘레의 지번과 같다
-- **조서** — 점 둘레의 지번이 수용·사용할 토지 조서에 있다. 노선 위라는 것까지만 말한다
-- **지도** — 고시로 못 봤다. 둘 다 실시계획 뒤에 더하기로 한 역이다
-
-처음에는 가칭 역명의 사거리·구청을 카카오로 찾은 점을 썼다. 만안이 3.6km, 반월·호매실이 1km 안팎 어긋나 있었다 —
-'만안' 으로 찾은 것은 만안구청이었다. 이미 있는 역과 겹치는 예정 역(인덕원·영통·동탄·화서
-등)은 지금의 역 요인과 못 갈라 뺐다.
+예정 역의 자리와 대조한 근거는 `app/realestate/planned.py` 에 있다. **예정 역 거리는 이제 모델의 요인이다.** 여기서는
+그것을 뺀 모델을 기준으로 쓴다 — 넣은 채로 재면 이미 가져간 몫을 다시 찾는 셈이다.
 
 ## 단계
 
@@ -57,36 +46,11 @@ from sqlalchemy import select  # noqa: E402
 
 from app.core.db import SessionLocal  # noqa: E402
 from app.realestate.models import Complex  # noqa: E402
+from app.realestate.planned import CONTRAST, DECAY_KM, KM_LAT, KM_LNG, PLANNED  # noqa: E402
 from app.realestate.services import hedonic  # noqa: E402
 from scripts import cv_model  # noqa: E402
 
-# (노선, 역, 위도, 경도, 단계, 무엇으로 대조했나) — 2027-01-03. 역 이름은 고시의 정거장 번호 순서로 붙인 가칭이다
-BUILDING, ADDED = "공사 중", "더한 역"
-PLANNED = (
-    ("인동선", "안양농수산물시장", 37.38394, 126.97232, BUILDING, "지번"),
-    ("인동선", "호계사거리", 37.37088, 126.96048, BUILDING, "지번"),
-    ("인동선", "오전", 37.35871, 126.96529, BUILDING, "지번"),
-    ("인동선", "의왕시청", 37.34835, 126.97387, BUILDING, "조서"),
-    ("인동선", "북수원", 37.31189, 126.98993, BUILDING, "지번"),
-    ("인동선", "장안구청", 37.30333, 127.00619, BUILDING, "지번"),
-    ("인동선", "수원월드컵경기장", 37.28880, 127.03232, BUILDING, "도면"),
-    ("인동선", "아주대삼거리", 37.27493, 127.04348, BUILDING, "지번"),
-    ("인동선", "원천", 37.27084, 127.05909, BUILDING, "지번"),
-    ("인동선", "흥덕", 37.27617, 127.07186, BUILDING, "지번"),
-    ("인동선", "서천", 37.23856, 127.07336, BUILDING, "조서"),
-    ("인동선", "반월", 37.22404, 127.05868, BUILDING, "지번"),
-    ("인동선", "능동", 37.21169, 127.05567, BUILDING, "지번"),
-    ("인동선", "반송", 37.20574, 127.06994, BUILDING, "지번"),
-    ("신분당연장", "수성중사거리", 37.29326, 127.01096, BUILDING, "도면"),
-    ("신분당연장", "구운", 37.28163, 126.97358, ADDED, "지도"),
-    ("신분당연장", "호매실", 37.27422, 126.95408, BUILDING, "도면"),
-    ("월판선", "만안", 37.41357, 126.90903, BUILDING, "조서"),
-    ("월판선", "안양운동장", 37.40178, 126.95004, BUILDING, "지번"),
-    ("월판선", "청계", 37.38897, 126.99758, BUILDING, "지번"),
-    ("1호선연장", "솔빛나루", 37.19494, 127.07502, ADDED, "지도"),
-)
 FOLDS, REPS = 5, 5
-KM_LAT, KM_LNG = 110.57, 88.55  # 위도 37.3도에서 1도의 길이(km)
 RINGS = ((0, 1), (1, 2))
 FINE = ((0, 0.5), (0.5, 1), (1, 1.5), (1.5, 2), (2, 3))
 
@@ -100,6 +64,8 @@ class Field:
         self.np = np
         with SessionLocal() as db:
             rows = hedonic.load_rows(db, months=600 if change else months)  # 오른 폭은 있는 거래를 다 읽고 달로 자른다
+            for r in rows:
+                r["planned_km"] = None  # 예정 역 요인을 뺀 모델이 기준이다
             home = {r[0]: r[1:] for r in db.execute(
                 select(Complex.id, Complex.sgg_name, Complex.umd_nm, Complex.lat, Complex.lng))}
         if change:
@@ -153,6 +119,10 @@ class Field:
         d = self.km(lat, lng).min(1)
         return self.np.column_stack([(d <= hi) & ((d > lo) | (lo == 0)) for lo, hi in bands]).astype(float)
 
+    def factor(self, lat, lng):
+        """모델에 든 요인과 같은 모양의 열. 계수가 '500m 단지가 5km 단지보다' 로 읽히게 나눠 둔다."""
+        return self.np.exp(-self.km(lat, lng).min(1) / DECAY_KM)[:, None] / CONTRAST
+
     def _plus(self, f):
         """겹마다 후보 열을 얹은 쪽의 시험 오차. 기준에 직교인 몫만 새로 푼다 — 처음부터 푼 것과 같은 답이다."""
         np = self.np
@@ -204,7 +174,9 @@ def scores(fd: Field, lat, lng) -> dict[str, float]:
     f, fine = fd.rings(lat, lng), fd.coef(fd.rings(lat, lng, FINE))
     near, ring = f[:, 0] == 1, f.sum(1) > 0
     c = fd.coef(f)
-    return {"오차 변화(%)": fd.gain(f), "1km 안 계수(%)": c[0][0], "1~2km 계수(%)": c[1][0],
+    one = fd.factor(lat, lng)
+    return {"모델 요인 — 오차 변화(%)": fd.gain(one), "모델 요인 — 500m 대 5km(%)": fd.coef(one)[0][0],
+            "오차 변화(%)": fd.gain(f), "1km 안 계수(%)": c[0][0], "1~2km 계수(%)": c[1][0],
             "0.5km 안 − 1.5~2km": fine[0][0] - fine[3][0],  # 역이 까닭이면 가까울수록 커야 한다
             "1km 안 평균 잔차(%)": fd.mean(near), "1km 안 오차 ÷ 2km 밖": fd.rmse(near) / fd.rmse(~ring)}
 
@@ -310,7 +282,7 @@ def main() -> int:
             print(f"가짜 역 {args.placebo}벌, {label} (1km 안 단지 가운데 {np.median(count):.0f}곳, 실제 {near.sum()}곳)")
             for k, v in real.items():
                 xs = np.array(got[k])
-                more = (xs <= v) if k.startswith("오차 변화") else (xs >= v)
+                more = (xs <= v) if "오차 변화" in k else (xs >= v)
                 print(f"  {k:<18} 실제 {v:+6.2f} | 가짜 5~95% {np.quantile(xs, .05):+6.2f} ~ {np.quantile(xs, .95):+6.2f}"
                       f" | 실제만큼 센 것 {100 * more.mean():.1f}%")
     return 0

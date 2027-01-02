@@ -35,17 +35,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
-from app.realestate import pricing  # noqa: E402
+from app.realestate import planned, pricing  # noqa: E402
 from app.realestate.models import Base, Complex  # noqa: E402
 from app.realestate.services import hedonic, model_view  # noqa: E402
 
 FRONT = Path(__file__).resolve().parents[2] / "frontend" / "src" / "realestate" / "components"
 N = 320
-# 로그 1 에 대한 참값. 실제로 잰 것과 같은 부호·비슷한 크기.
-TRUE = {"log_far": -0.12, "log_land_hh": 0.18}
+# 모델 값 1 에 대한 참값(밀도는 로그). 실제로 잰 것과 같은 부호·비슷한 크기.
+TRUE = {"log_far": -0.12, "log_land_hh": 0.18, "planned_near": 0.30}
 
 
-def rows(blank_amenity: int = 0, blank_density: int = 0, blank_land: int = 0, density: bool = True,
+def rows(blank_amenity: int = 0, blank_density: int = 0, blank_land: int = 0, blank_planned: int = 0, density: bool = True,
          twin: bool = False, blank_sgg: str = "", blank_dong: str = "") -> list[dict]:
     """단지 `N` 곳 x 거래 6건. 앞 `blank_*` 곳은 그 자료가 없다. `twin` 이면 두 밀도가 거의 같은 값이다.
     `blank_sgg`·`blank_dong` 은 그 구·법정동의 입지와 대장이 통째로 없다."""
@@ -61,8 +61,10 @@ def rows(blank_amenity: int = 0, blank_density: int = 0, blank_land: int = 0, de
         walk, gang = float(rng.uniform(2, 28)), float(rng.integers(25, 75))
         amen = {"elem_dist": float(rng.uniform(80, 1200)), "mid_dist": float(rng.uniform(100, 1400)),
                 "academy": float(rng.integers(0, 200)), "adult": float(rng.integers(0, 40))}
+        km = float(rng.uniform(0.1, 6))
         level = (7.8 - 0.012 * walk - 0.008 * gang - 0.012 * (2026 - year) + 0.06 * math.log(hh / 400) + 0.006 * top
-                 + TRUE["log_far"] * math.log(far / 210) + TRUE["log_land_hh"] * math.log(land / 50) + rng.normal(0, 0.05))
+                 + TRUE["log_far"] * math.log(far / 210) + TRUE["log_land_hh"] * math.log(land / 50)
+                 + TRUE["planned_near"] * planned.nearness(km) + rng.normal(0, 0.05))
         dong = i % 2 * 100 + int(rng.integers(0, 6))  # 법정동은 구 하나에 속하고, 노선과는 따로 논다
         none = ("41117", "41461")[i % 2] == blank_sgg or f"동{dong}" == blank_dong
         if i < blank_amenity or none:
@@ -79,7 +81,8 @@ def rows(blank_amenity: int = 0, blank_density: int = 0, blank_land: int = 0, de
                 "deal_amount": ppp * pricing.to_pyeong(area), "build_year": year, "walk_min": walk,
                 "gangnam_min": gang, "household_count": hh, "deal_type": "중개거래", "lat": 37.2, "lng": 127.0,
                 "far_pct": far if density and not none and i >= blank_density else None,
-                "land_hh_m2": land if density and not none and i >= max(blank_density, blank_land) else None, **amen})
+                "land_hh_m2": land if density and not none and i >= max(blank_density, blank_land) else None,
+                "planned_km": km if density and i >= blank_planned else None, **amen})
     return out
 
 
@@ -133,7 +136,7 @@ def main() -> int:
     out["연속 요인이 다 적합에 든다"] = bool(f) and set(f["spline_terms"]) == every
     out["스플라인 요인에는 매듭이 있고 직선 요인에는 없다"] = bool(f) and (
         {v for v, k in f["knots"].items() if k} == set(hedonic.SPLINE_VARS))
-    out["심은 용적률·세대당 대지 효과가 돌아온다"] = bool(f) and all(
+    out["심은 용적률·세대당 대지·예정 역 효과가 돌아온다"] = bool(f) and all(
         abs(terms[v]["coef"] - b) < 4 * terms[v]["se"] and abs(terms[v]["coef"]) > 4 * terms[v]["se"]
         for v, b in TRUE.items())
     out["요인마다 카드가 하나씩 있다"] = bool(f) and len(cards(f)) == len(every)
@@ -162,7 +165,9 @@ def main() -> int:
         got = {p["key"]: p["pct"] for p in parts(f, 5)}
         want = {k: (math.exp(terms[v]["coef"] * (row[v] - math.log(model_view.FACTOR_REF[k]))) - 1) * 100
                 for k, v in (("far", "log_far"), ("land_hh", "log_land_hh"))}
-        out["분해의 밀도 줄이 계수에서 나온 값과 같다"] = all(k in got and abs(got[k] - want[k]) < 0.02 for k in want)
+        want["planned"] = (math.exp(terms["planned_near"]["coef"] * (
+            row["planned_near"] - planned.nearness(model_view.FACTOR_REF["planned"]))) - 1) * 100
+        out["분해의 밀도·예정 역 줄이 계수에서 나온 값과 같다"] = all(k in got and abs(got[k] - want[k]) < 0.02 for k in want)
 
     # 60곳과 64곳이라 두 밀도 표시자가 거의 겹친다. 실제 자료도 그렇다 — 그것까지 경고하면 늘 뜬다.
     g = fit(blank_amenity=12, blank_density=60, blank_land=64)
@@ -175,6 +180,19 @@ def main() -> int:
         keys.keys() & {"far", "land_hh"}) and "용적률·세대당 대지" in keys["blank"]["value"]
     # 5번은 입지도 대장도 없고 201번은 다 있다. 표시자의 몫을 빠뜨리면 여기서 어긋난다.
     out["자료가 없는 단지도 분해 줄을 다 더하면 맞는다"] = bool(g) and adds_up(g, 5, 201)
+
+    # 좌표에서 세는 요인이라 실제로는 안 비지만, 비었을 때 조용히 틀리면 안 된다.
+    p = fit(blank_planned=12)
+    out["예정 역 거리가 비어도 분해 줄을 다 더하면 맞는다"] = p is not None and adds_up(p, 5, 201) and (
+        "예정 역 거리" in next(x for x in parts(p, 5) if x["key"] == "blank")["value"])
+
+    # 카드의 '500m 단지가 5km 단지보다' 와 곡선의 두 점, 계수표의 글이 같은 값이어야 한다.
+    if f:
+        card = next(c for c in cards(f) if c["key"] == "planned")
+        at = {lv["x"]: lv["premium_pct"] for lv in card["levels"]}
+        out["예정 역 카드의 한 줄이 곡선·계수표와 같다"] = (
+            abs(at[planned.NEAR_KM] - card["per_unit"]["pct"]) < 0.02 and at[planned.FAR_KM] == 0
+            and f"{card['per_unit']['pct']:+.2f}%" in terms["planned_near"]["interpretation"])
 
     # 빈 단지가 두엇이면 표시자가 그 단지의 잔차를 먹는다(예측이 관측과 같아져 '프리미엄 0' 이 된다).
     few = fit(blank_amenity=1)
@@ -193,13 +211,14 @@ def main() -> int:
     out["안 겹치면 경고하지 않는다"] = bool(f and g) and not said(f) and not said(g)
 
     h = fit(density=False)
-    out["대장이 하나도 없으면 밀도만 빠지고 나머지는 남는다"] = h is not None and (
+    out["대장도 예정 역도 하나도 없으면 그것만 빠지고 나머지는 남는다"] = h is not None and (
         set(h["spline_terms"]) == set(hedonic.SPLINE_VARS) and len(cards(h)) == len(hedonic.SPLINE_VARS))
 
     # 화면 쪽 목록. 모르는 요인은 오류 없이 '1단위당'·긴 라벨로 그려진다.
     unit, logs = js_keys("CoefTable.jsx", "UNIT"), js_keys("CoefTable.jsx", "LOG_NAME")
-    lost = every - unit - logs
-    out["계수표가 요인마다 단위를 안다"] = not lost
+    told = {v for v in every if "단독 해석 불가" not in terms.get(v, {}).get("interpretation", "단독 해석 불가")}
+    lost = every - unit - logs - told  # 백엔드가 읽는 글을 보내는 요인은 단위가 없어도 된다
+    out["계수표가 요인마다 단위나 읽는 글을 안다"] = not lost
     out["계수표가 로그 요인을 '2배당' 으로 읽는다"] = {v for v in every if v.startswith("log_")} == logs
     out["식이 요인마다 짧은 이름을 안다"] = every <= js_keys("ModelFormula.jsx", "SHORT")
 

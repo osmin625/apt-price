@@ -16,9 +16,10 @@
 | | 그 화면이 왜 그렇게 됐는지 찾는다 | [screens/ui-log.md](../../../docs/screens/ui-log.md) |
 | `model/` 추정 | 모델에 요인을 더하거나 뺀다 | [model/factors.md](../../../docs/model/factors.md) |
 | | 추정 방법·수식을 건드린다 | [model/method.md](../../../docs/model/method.md) |
-| | 호재·악재(예정 노선·정비사업·규제 지정)를 요인으로 넣을지 정한다 | [model/catalysts.md](../../../docs/model/catalysts.md) |
+| | 호재·악재(정비사업·규제 지정·예정 노선을 처음 잰 기록)를 요인으로 넣을지 정한다 | [model/catalysts.md](../../../docs/model/catalysts.md) |
+| | 예정 역 거리 요인·역 목록을 고치거나, 예정이던 역이 열었다 | [model/planned.md](../../../docs/model/planned.md) |
 | | 용적률·세대당 대지(건축물대장) 요인, 대장으로 메운 세대수를 건드린다 | [model/density.md](../../../docs/model/density.md) |
-| | 이웃 단지의 잔차(동네 몫)를 예측에 더할지 정한다 | [model/neighbors.md](../../../docs/model/neighbors.md) |
+| | 이웃 단지의 잔차(동네 몫)를 예측에 더하려 한다 — 안 쓰기로 정했다 | [model/neighbors.md](../../../docs/model/neighbors.md) |
 | `data/` 출처 | 데이터를 채우거나 지역을 넓힌다 | [data/pipeline.md](../../../docs/data/pipeline.md) |
 | | 2024-10 앞의 옛 실거래(past.db)를 받거나 쓴다 | [data/past-trades.md](../../../docs/data/past-trades.md) |
 | | 공표 통계(한국부동산원·한국은행)를 건드린다 | [data/reb.md](../../../docs/data/reb.md) |

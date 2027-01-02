@@ -44,7 +44,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from .. import pricing
+from .. import planned, pricing
 
 PYEONG_REF_AREA = 84.0  # 전용 84㎡ = 국민평형, α_c의 기준점
 FLOOR_REF = "중층"
@@ -70,11 +70,14 @@ MIN_MAX_AREA_M2 = 40.0
 SPLINE_VARS = ("walk_min", "gangnam_min", "age", "log_households", "top_floor",
                "elem_dist", "mid_dist", "academy", "adult")
 
-# 로그를 **직선으로** 넣는 요인 — 용적률과 세대당 대지. 다른 요인처럼 스플라인으로도 재 봤는데
+# 모양을 정해 두고 열 하나로 넣는 요인. 용적률과 세대당 대지는 로그를 **직선으로** 넣는다. 다른 요인처럼 스플라인으로도 재 봤는데
 # 표본 밖 오차가 네 칸 모두 직선보다 조금 나빴다(5겹 x 5회, 12개월 M3 −6.77% 대 −6.39%, 36개월
 # −6.00% 대 −5.65%). 둘은 서로 상관이 −0.77 이라(용적률이 높으면 세대당 대지가 좁다) 곡선을 둘 다
 # 주면 겹치는 만큼이 두 곡선 사이에서 흔들린다. 네 열이면 될 것을 열네 열로 늘릴 까닭이 없다.
-LINEAR_VARS = ("log_far", "log_land_hh")
+#
+# 예정 역까지의 거리도 열 하나다. 멀수록 0 으로 주는 값으로 바꿔 넣으므로(`planned.nearness`) 거리로 그리면 굽어 있다.
+DENSITY_VARS = ("log_far", "log_land_hh")
+LINEAR_VARS = (*DENSITY_VARS, "planned_near")
 CONTINUOUS_VARS = SPLINE_VARS + LINEAR_VARS
 
 # 스플라인 동반항은 설계상 서로 상관이 높다. 구조적이라 VIF 를 경고할 일이 아니고, 진짜 문제는
@@ -243,6 +246,8 @@ class Spec:
     use_amenity: bool = False
     # 밀도(용적률·세대당 대지). 건축물대장이 없으면 자동으로 빠진다.
     use_density: bool = False
+    # 공사 중이거나 승인된 역까지의 거리(`realestate/planned.py`).
+    use_planned: bool = False
 
 
 # 스펙 사다리 — 통제를 늘려가며 도보계수가 어떻게 변하는지 보여준다.
@@ -259,10 +264,10 @@ SPECS: dict[str, Spec] = {
         # 통제한 것을 덜 적고 있었다.
         "M2", "+ 단지 요인 전부·노선·구 FE",
         True, True, True, True, False, True, True,
-        use_top_floor=True, use_brand=True, use_amenity=True, use_density=True,
+        use_top_floor=True, use_brand=True, use_amenity=True, use_density=True, use_planned=True,
     ),
     "M3": Spec("M3", "+ 법정동 FE", True, True, True, True, True, True, True,
-               use_top_floor=True, use_brand=True, use_amenity=True, use_density=True),
+               use_top_floor=True, use_brand=True, use_amenity=True, use_density=True, use_planned=True),
 }
 DEFAULT_SPEC = "M2"
 
@@ -295,7 +300,7 @@ def available() -> bool:
 #   deal_ym('YYYY-MM'), exclusive_area, floor, max_floor, deal_amount,
 #   build_year, walk_min(float|None), gangnam_min(float|None), lat, lng,
 #   elem_dist(float|None), mid_dist(float|None), academy(int|None), adult(int|None),
-#   far_pct(float|None), land_hh_m2(float|None),
+#   far_pct(float|None), land_hh_m2(float|None), planned_km(float|None — 가장 가까운 예정 역까지),
 #   deal_type('중개거래'|'직거래'|'')
 #
 # 시드 생성기도 **이 스키마 그대로** 소비해야 한다. 시드가 모델과 다른 컬럼을
@@ -332,6 +337,7 @@ def load_rows(db, months: int = 24) -> list[dict]:
                 d.walk_seconds
             )
 
+    planned_km: dict[int, float | None] = {}  # 단지마다 한 번만 센다
     rows = []
     # **엔티티가 아니라 컬럼만 읽는다.** `select(Trade, Complex)` 는 행마다 ORM 객체
     # 두 개를 만들어 식별 맵에 넣는데, 여기서 쓰는 것은 열 열여섯 개뿐이다. 경기
@@ -363,6 +369,8 @@ def load_rows(db, months: int = 24) -> list[dict]:
                 break
         near = stations.get(near_sid)
         dong = (apt_dong or "").strip()
+        if cx_id not in planned_km:
+            planned_km[cx_id] = planned.km_to_nearest(lat, lng)
         rows.append(
             {
                 "complex_id": cx_id,
@@ -381,6 +389,7 @@ def load_rows(db, months: int = 24) -> list[dict]:
                 "household_count": households,
                 "far_pct": far_pct,
                 "land_hh_m2": land_hh_m2,
+                "planned_km": planned_km[cx_id],
                 "line": near.line if near else None,
                 "lat": lat,
                 "lng": lng,
@@ -513,6 +522,9 @@ def _build_frame(rows, ref_year: int):
                 "log_far": math.log(float(r["far_pct"])) if r.get("far_pct") else np.nan,
                 "log_land_hh": (
                     math.log(float(r["land_hh_m2"])) if r.get("land_hh_m2") else np.nan
+                ),
+                "planned_near": (
+                    planned.nearness(float(r["planned_km"])) if r.get("planned_km") is not None else np.nan
                 ),
                 # 단지 최고층. 지금까지는 **층 구간을 만드는 데만** 썼다
                 # (`pricing.floor_band` 위에서). 단지 수준 요인으로는 안 들어갔는데,
@@ -1216,13 +1228,22 @@ def _stage2_design(alpha, spec: Spec, knots: dict):
     #
     # 표시자는 둘이다. 대장이 없는 단지는 둘 다 비고, 세대수 칸이 틀린 대장은 세대당 대지만 빈다.
     if spec.use_density:
-        for var in LINEAR_VARS:
+        for var in DENSITY_VARS:
             v = alpha[var].astype(float)
             if not v.notna().any():
                 continue
             spline_terms[var] = _spline_cols(cols, var, v.fillna(v.median()), knots.get(var))
             if v.isna().any():
                 add_flag(f"{var}_missing", v.isna())
+
+    # 예정 역까지의 거리. 노선을 통째로 옮긴 가짜 역에서는 드문 차이라 넣었다(docs/model/planned.md). 기대가
+    # 미리 얹힌 몫인지 그 자리(큰길·상권)가 원래 비싼 것인지는 못 가른다. 좌표에서 세므로 좌표가 없을 때만 빈다.
+    if spec.use_planned:
+        v = alpha["planned_near"].astype(float)
+        if v.notna().any() and v.nunique() > 1:
+            spline_terms["planned_near"] = _spline_cols(cols, "planned_near", v.fillna(v.median()), None)
+            if v.isna().any():
+                add_flag("planned_near_missing", v.isna())
 
     X = pd.DataFrame(cols, index=alpha.index)
 
@@ -1389,8 +1410,10 @@ def _linearity_tests(res, spline_terms: dict) -> dict:
         if not nl:
             out[var] = {
                 "testable": False,
-                "verdict": "선형(가정)",
-                "note": ("로그를 직선으로 넣었습니다. 곡선으로 넣은 것과 표본 밖 오차를 견주어 더 나을 것이 "
+                "verdict": "모양 고정" if var == "planned_near" else "선형(가정)",
+                "note": ("멀수록 일정한 비율로 줄어드는 모양입니다. 거리대를 잘게 나눠 넣은 것과 "
+                         "표본 밖 오차를 견주어 더 나을 것이 없을 때 그렇게 합니다." if var == "planned_near" else
+                         "로그를 직선으로 넣었습니다. 곡선으로 넣은 것과 표본 밖 오차를 견주어 더 나을 것이 "
                          "없을 때 그렇게 합니다." if var in LINEAR_VARS
                          else "변동이 적어 비선형항을 넣지 않았습니다."),
                 **_joint_fields(joint),
@@ -1476,6 +1499,8 @@ LABELS = {
     "log_far_missing": "용적률 결측 표시자",
     "log_land_hh": "log(세대당 대지)",
     "log_land_hh_missing": "세대당 대지 결측 표시자",
+    "planned_near": "예정 역과 가까움",
+    "planned_near_missing": "예정 역 거리 결측 표시자",
     "deal_direct": "직거래",
     "top_floor": "단지 최고층(층)",
     "top_floor_missing": "최고층 결측 표시자",
@@ -1567,6 +1592,11 @@ def _fit_stage2(alpha, spec: Spec, knots, truth=None):
                 f"1분당 변화율은 별도 선형 스펙 값을 참조."
                 if len(walk_terms) > 1
                 else f"도보 1분 멀어질 때 평당가 {(math.exp(c) - 1) * 100:+.2f}%"
+            )
+        elif name == "planned_near":
+            # 0~1 로 바꾼 값이라 '1 늘 때' 는 뜻이 없다. 두 거리의 차이로 읽는다.
+            row["interpretation"] = (
+                f"{planned.CONTRAST_LABEL} {(math.exp(c * planned.CONTRAST) - 1) * 100:+.2f}%"
             )
         terms.append(row)
 

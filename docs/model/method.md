@@ -163,12 +163,12 @@ $$
 ### Stage 2 — 단지 단위, 가중최소제곱
 
 $$
-\hat\alpha_c \;=\; \beta_0 + f_W(W_c) + f_G(G_c) + f_A(A_c) + f_H(\log H_c) + f_T(T_c) + \cdots + \theta_F \log F_c + \theta_L \log L_c + \sum_b \delta_b \mathbb{1}[\text{브랜드}_c=b] + \sum_\ell \lambda_\ell \mathbb{1}[\text{노선}_c=\ell] + \sum_g \gamma_g \mathbb{1}[\text{구}_c=g] + u_c
+\hat\alpha_c \;=\; \beta_0 + f_W(W_c) + f_G(G_c) + f_A(A_c) + f_H(\log H_c) + f_T(T_c) + \cdots + \theta_F \log F_c + \theta_L \log L_c + \theta_P e^{-P_c} + \sum_b \delta_b \mathbb{1}[\text{브랜드}_c=b] + \sum_\ell \lambda_\ell \mathbb{1}[\text{노선}_c=\ell] + \sum_g \gamma_g \mathbb{1}[\text{구}_c=g] + u_c
 $$
 
-$W$=도보분, $G$=강남 소요분, $A$=연식, $H$=세대수, $T$=단지 최고층, $\cdots$ 는 입지 요인, $F$=용적률, $L$=세대당 대지. $f_\bullet$ 는
+$W$=도보분, $G$=강남 소요분, $A$=연식, $H$=세대수, $T$=단지 최고층, $\cdots$ 는 입지 요인, $F$=용적률, $L$=세대당 대지, $P$=가장 가까운 예정 역까지(km). $f_\bullet$ 는
 RCS 다. 직선은 셋이다 — 용적률·세대당 대지는 굽혀도 표본 밖이 나아지지 않아 로그 직선으로 두었고([density.md](density.md#모델에-넣은-뒤)),
-유흥주점은 0곳인 단지가 많아 매듭이 겹친다. $b$ 는 브랜드다.
+유흥주점은 0곳인 단지가 많아 매듭이 겹친다. 예정 역은 멀수록 0 으로 주는 모양을 정해 두었다([planned.md](planned.md)). $b$ 는 브랜드다.
 
 요인별로 무엇을 왜 넣고 뺐는지는 [요인](factors.md) 에 있다.
 

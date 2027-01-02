@@ -104,6 +104,7 @@
 - `scripts/verify_fit_cache_key.py` — 적합 캐시 키가 표본을 정하는 것(거래·날짜)을 다 담는지
 - `scripts/verify_macro_store.py` — macro.db 가 없으면 빈 파일을 만들지 않고 시끄럽게 실패하는지, 쓴 값을 그대로 읽는지. `scripts/verify_apt_db.py` 는 apt.db 도 같은지(없으면 `AptDbMissing`, 만드는 것은 `allow_create()` 를 부른 적재 스크립트만)
 - `scripts/verify_bld_recap.py` — 단지 대장(총괄표제부)의 틀린 칸·접속 오류·빈 응답을 막는지, K-apt 세대수를 안 덮는지(규칙을 무르게 하면 걸리는지까지). `scripts/verify_stage2_factors.py` 는 단지 요인이 적합·카드·매물 분해·계수표까지 이어지는지, 자료가 비어도 적합이 서는지. `scripts/verify_scrub.py` 는 client 의 실패 글에 API 키가 안 실리는지 — `app/*/clients/*.py` 를 찾아 가짜 키로 실패시켜 본다(새 client 도, 가리는 것을 걷어도 걸리는지까지)
+- `scripts/verify_planned.py` — 예정 역 목록에 이미 연 역이 남아 도보 요인과 두 번 세이지 않는지, 거리가 하버사인과 같은지, 목록을 고치면 적합 캐시가 바뀌는지(틀린 목록을 넣으면 걸리는지까지)
 - `scripts/verify_lookahead.py` — 지수 예측이 기점 뒤 값(종가·금리)을 바꿔도 그대로인지, 기점 달 안을 바꾸면 달라지는지
 - `scripts/verify_index_effects.py` — 지표 영향의 95% 범위가 합성 참값을 덮는지(300·120개월), 관계가 없을 때 '뚜렷함' 이 드문지, 발표 시차
 - `scripts/verify_short_rules.py` — 단기 기법·패턴 신호가 잘라 낸 계열에서도 같은지(미래를 안 보나), 엿보는 규칙이 걸리는지, 비용·체결, 기저율 범위, 목표에 닿은 비율의 무작위 기준선, 지표·목록이 화면 쪽과 같은지
