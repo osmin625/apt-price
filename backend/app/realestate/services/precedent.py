@@ -440,7 +440,7 @@ def same_home_change(deals: Iterable[tuple[int, float, str, float]], ids: Iterab
     return out
 
 
-def _solve(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+def solve(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
     """작은 연립방정식 a·x = b (가우스 소거, 부분 피벗)."""
     k = len(a)
     m = [list(r) + list(q) for r, q in zip(a, b)]
@@ -471,14 +471,14 @@ def _side(homes: Iterable[tuple[int, float, list[Cell]]], level: bool) -> tuple[
         mid = sum(w * x[2] for _, w, x, _ in rows) / sum(w for _, w, _, _ in rows)
         rows = [(g, w, [x[0], x[1], x[2] - mid], y) for g, w, x, y in rows]
     xx = [[sum(w * x[i] * x[j] for _, w, x, _ in rows) for j in range(k)] for i in range(k)]
-    beta = [r[0] for r in _solve(xx, [[sum(w * x[i] * y for _, w, x, y in rows)] for i in range(k)])]
+    beta = [r[0] for r in solve(xx, [[sum(w * x[i] * y for _, w, x, y in rows)] for i in range(k)])]
     score: dict[int, list[float]] = {}
     for g, w, x, y in rows:
         e = y - sum(b * v for b, v in zip(beta, x))
         s = score.setdefault(g, [0.0] * k)
         for i in range(k):
             s[i] += w * x[i] * e
-    row = [r[0] for r in _solve(xx, [[float(i == 1)] for i in range(k)])]
+    row = [r[0] for r in solve(xx, [[float(i == 1)] for i in range(k)])]
     return beta[1], math.sqrt(sum(sum(a * b for a, b in zip(row, s)) ** 2 for s in score.values()))
 
 

@@ -92,6 +92,7 @@ backend/
     realestate/services/funding.py     최대 대출·필요한 내 돈·월 상환액 산수 (규칙표만 읽는 순수 모듈)
     realestate/services/zone_history.py  규제지역 지정·해제 이력 — 구마다 전체/일부, 출처 (손으로 쓴 목록)
     realestate/services/precedent.py   지정 전후 거래량·가격이 안 묶인 구와 벌어진 폭, 아무 일 없던 달의 폭 (순수 모듈)
+    realestate/services/segments.py    내리고 오를 때 가격대·연식·면적 묶음이 다르게 움직인 폭 (순수 모듈, 화면에 없다)
     realestate/services/tenure.py      매매·전세·월세 재료 — 빈 달 없는 구, 지수로 이은 가격, 금리, 인상기, 인상 뒤 경로
                             (월 비용 곱셈은 화면이 한다 — 대출 비율을 바꾸므로)
 
@@ -122,6 +123,7 @@ backend/
     model_status.py         지금 모델·데이터 상태 (문서에 숫자를 박지 않기 위해)
     show_funding.py         집 하나·사람 하나의 자금 조달을 글로 찍는다(화면은 아직 없다)
     show_precedents.py      규제지역 지정 전례를 글로 찍는다(--border 는 경계 단지의 실거래. 거래량은 거시 탭 카드로도 나간다)
+    show_segments.py        세그먼트 민감도를 글로 찍는다(--check 는 내림 국면을 흔들어 본다). past.db + apt.db
     verify_guard.py         넣어 둔 검사가 실제로 걸리는지 시험
     verify_docs.py          문서 링크·앵커가 가 닿는지 + 라우팅 표가 다 덮는지 + docs 계층
     verify_absorb.py        고정효과 흡수 vs 더미 회귀
@@ -151,6 +153,7 @@ backend/
     verify_charts.py        차트 탭 — 목록 id·단기 매매 연결·그림 선 길이·지표 12개 = 파이썬 식·지그재그가 꺾이는지
     verify_funding.py       자금 조달 산수·규칙표 — 기관이 적은 예·손으로 푼 예·다른 길로 센 값·검진 알림, 틀리면 걸리는지 · probe_rule_links.py 는 링크가 사는지(손으로)
     verify_precedents.py    규제지역 이력표를 따로 적은 명단과, 전례 계산을 답을 심은 계열과 견준다. 틀리면 걸리는지
+    verify_segments.py      세그먼트 민감도가 심은 답을 내는지, 가격대를 앞 창으로 가르는 함정을 막는지
     verify_past_trades.py   옛 실거래가 빠짐없이 들었는지·지금 추정에 새지 않는지
     verify_guide.py         집 구하기 탭 — 세 트리(JSON)의 단계·칸·갈림 질문·패널 내용·정적 탭·정책 숫자·옛 id·생애최초 조문 · probe_guide_links.py 는 링크가 사는지(손으로)
     verify_reports.py       보고서 탭 — 목록 필드·묶음 안 미국이 먼저·찾기·주제별 종합(줄·종합의 숫자·낡음 판정) · probe_report_links.py 는 링크가 사는지(손으로)
