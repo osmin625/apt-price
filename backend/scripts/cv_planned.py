@@ -58,13 +58,14 @@ FINE = ((0, 0.5), (0.5, 1), (1, 1.5), (1.5, 2), (2, 3))
 class Field:
     """단지마다의 α̂·가중·좌표와, 겹마다 한 번 풀어 둔 기준 모델. 후보 열은 나중에 얹는다."""
 
-    def __init__(self, months: int, spec: str, without: list[str], change: list[str] | None = None):
+    def __init__(self, months: int, spec: str, without: list[str], change: list[str] | None = None,
+                 keep_planned: bool = False, region: bool = True, drop: tuple[str, ...] = ()):
         import numpy as np
 
         self.np = np
         with SessionLocal() as db:
             rows = hedonic.load_rows(db, months=600 if change else months)  # 오른 폭은 있는 거래를 다 읽고 달로 자른다
-            for r in rows:
+            for r in rows if not keep_planned else ():
                 r["planned_km"] = None  # 예정 역 요인을 뺀 모델이 기준이다
             home = {r[0]: r[1:] for r in db.execute(
                 select(Complex.id, Complex.sgg_name, Complex.umd_nm, Complex.lat, Complex.lng))}
@@ -79,7 +80,10 @@ class Field:
         else:
             fit = hedonic.fit(rows, spec=spec)
             a = fit["alpha"].reset_index(drop=True)
-        x = cv_model._design(hedonic, a, hedonic.SPECS[spec], hedonic.stage2_knots(a)).to_numpy()
+        x = cv_model._design(hedonic, a, hedonic.SPECS[spec], hedonic.stage2_knots(a), drop)
+        if not region:  # 구·법정동 더미를 걷는다 — 지역 사이의 차이까지 후보에게 맡겨 볼 때
+            x = x[[c for c in x.columns if not c.startswith(("sgg_", "umd_"))]]
+        x = x.to_numpy()
         ids = [int(i) for i in a["complex_id"]]
         keep = np.array([home[i][0] not in without for i in ids])
         if not keep.any() or any(w not in {home[i][0] for i in ids} for w in without):
